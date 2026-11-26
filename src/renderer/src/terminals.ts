@@ -4,6 +4,9 @@ import '@xterm/xterm/css/xterm.css'
 import { wireClipboard } from './terminal-clipboard'
 import { api } from './api'
 import { exitNotice } from './terminal-exit'
+import { themeStore } from './theme.ts'
+import { terminalTheme } from './themes/terminal-theme.ts'
+import { readVar } from './themes/read-var.ts'
 
 /**
  * xterm instances live outside React, one per project, so the scrollback
@@ -25,6 +28,11 @@ let wired = false
 function wire(): void {
   if (wired) return
   wired = true
+  // open terminals are recolored in place, so their scrollback stays
+  themeStore.subscribe(() => {
+    const theme = terminalTheme(readVar)
+    for (const e of entries.values()) e.term.options.theme = theme
+  })
   api.term.onData(({ id, data }) => entries.get(id)?.term.write(data))
   api.term.onExit(({ id, exitCode }) => {
     const e = entries.get(id)
@@ -45,7 +53,7 @@ export function terminalFor(id: string): Entry {
     cursorBlink: true,
     scrollback: 5000,
     allowProposedApi: false,
-    theme: { background: '#0c0c10', foreground: '#dcdce6', cursor: '#8b7cf6', selectionBackground: 'rgba(139,124,246,.35)' }
+    theme: terminalTheme(readVar)
   })
   const fit = new FitAddon()
   term.loadAddon(fit)

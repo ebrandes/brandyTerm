@@ -7,8 +7,6 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const BRAND_OR_DRAWING = ['PresetIcon.tsx', 'ImageMarkup.tsx']
-// A Task 4 faz o terminal ler as variáveis e remove esta linha.
-const PENDING = ['terminals.ts']
 
 const LITERAL = String.raw`#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(`
 const IN_CSS = new RegExp(String.raw`${LITERAL}|:[^;]*\b(white|black)\b(?!-)`)
@@ -22,7 +20,7 @@ test('nenhuma cor fixa fora dos arquivos de tema', () => {
     const css = name.endsWith('.css')
     if (!css && !/\.tsx?$/.test(name)) continue
     if (path.startsWith('themes/') || /\.test\.tsx?$/.test(name)) continue
-    if (BRAND_OR_DRAWING.includes(name) || PENDING.includes(path)) continue
+    if (BRAND_OR_DRAWING.includes(name)) continue
     readFileSync(root + path, 'utf8').split('\n').forEach((line, i) => {
       if ((css ? IN_CSS : IN_CODE).test(line) && !line.includes('cor fixa:')) offenders.push(`${path}:${i + 1}`)
     })
