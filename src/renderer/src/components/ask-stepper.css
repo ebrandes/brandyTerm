@@ -8,7 +8,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ask .ask-opt[aria-pressed='true'] { border-color: var(--accent); background: var(--card-hi); }
-.ask .ask-opt[aria-pressed='true'] .ask-num { border-color: var(--accent); background: var(--accent); color: #fff; }
+.ask .ask-opt[aria-pressed='true'] .ask-num { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
 .ask-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 10px; }
 .ask-nav button {
@@ -22,6 +22,6 @@
   font-weight: 600;
 }
 .ask-nav .ask-back { border: 1px solid var(--line-hi); background: var(--card); color: var(--text); }
-.ask-nav .ask-go { margin-left: auto; background: var(--accent); color: #fff; }
+.ask-nav .ask-go { margin-left: auto; background: var(--accent); color: var(--on-accent); }
 .ask-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ask-nav button:disabled { opacity: .4; cursor: default; }

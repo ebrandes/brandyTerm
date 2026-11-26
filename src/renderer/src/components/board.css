@@ -1,4 +1,4 @@
-.board-back { position: absolute; inset: 0; z-index: 30; background: rgba(6,6,9,.7); display: flex; padding: 28px; }
+.board-back { position: absolute; inset: 0; z-index: 30; background: color-mix(in srgb, var(--scrim) 70%, transparent); display: flex; padding: 28px; }
 .board { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 14px; padding: 18px 18px 0; }
 .board-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .board-head > div:first-child { margin-right: auto; }
@@ -38,14 +38,14 @@
 .board-todos li { display: flex; gap: 6px; align-items: flex-start; }
 .board-todos li svg { flex: none; margin-top: 2px; }
 .board-todos li.completed { color: var(--muted); text-decoration: line-through; }
-.board-todos .ok { color: var(--green, #6cc58a); }
+.board-todos .ok { color: var(--green); }
 .board-todos .run { color: var(--yellow); }
 .board-steps { list-style: none; display: flex; flex-direction: column; gap: 3px; font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
 .board-steps li { word-break: break-all; }
 .board-steps li:first-child { color: var(--text); }
 .board-detail footer { display: flex; gap: 8px; margin-top: auto; }
 .board-detail footer button { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line-hi); }
-.board-detail footer .danger { background: #8a3a3a; border-color: #8a3a3a; color: #fff; }
+.board-detail footer .danger { background: var(--danger-bg); border-color: var(--danger-bg); color: var(--on-danger); }
 .board-link { font: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; padding: 0; }
 .board-link:hover, .board-link[aria-expanded="true"] { color: var(--text); }
 .board-more { flex: none; font-size: 12px; color: var(--muted); padding: 7px; border: 1px dashed var(--line-hi); border-radius: 9px; }

@@ -4,4 +4,4 @@
 .rfp-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 6px; text-align: left; font-size: 13px; }
 .rfp-item:hover { background: var(--line); }
 .rfp-note { padding: 8px; }
-.rfp-error { color: #e0777d; margin-top: 8px; }
+.rfp-error { color: var(--red-soft); margin-top: 8px; }

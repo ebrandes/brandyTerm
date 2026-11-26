@@ -19,7 +19,7 @@
 .conn-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 5px; }
 .conn-actions button, .conn-else button, .conn-pairs button { font-size: 12px; padding: 3px 9px; border-radius: 7px; border: 1px solid var(--line-hi); display: inline-flex; align-items: center; gap: 4px; }
 .conn-actions button:disabled { opacity: .45; }
-.conn-actions .primary-sm { background: var(--accent); border-color: var(--accent); color: #fff; }
+.conn-actions .primary-sm { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .conn-actions .danger-link { color: var(--red); }
 /* sidebar row: only Entrar / Corrigir stay on the row, full width; the rest is in the row's menu */
 .conn-row > .conn-actions { min-width: 0; }

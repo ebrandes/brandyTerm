@@ -37,13 +37,13 @@
 .acct-field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .acct-field input, .acct-paste-row input { background: var(--card); border: 1px solid var(--line-hi); border-radius: 8px; padding: 8px 10px; color: var(--text); font-size: 13.5px; }
 .acct-help { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
-.acct-primary { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; background: var(--accent); color: #fff; padding: 8px 14px; border-radius: 9px; font-weight: 500; }
+.acct-primary { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; background: var(--accent); color: var(--on-accent); padding: 8px 14px; border-radius: 9px; font-weight: 500; }
 .acct-primary:hover { filter: brightness(1.1); }
 .acct-paste summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
 .acct-paste-row { display: flex; gap: 8px; margin-top: 8px; }
 .acct-paste-row input { flex: 1; }
 .acct-paste-row button { padding: 0 14px; border-radius: 8px; background: var(--card-hi); }
 .acct-paste-row button:disabled { opacity: .4; }
-.acct-term { height: 300px; background: #0c0c10; border-radius: 10px; padding: 8px; overflow: hidden; }
+.acct-term { height: 300px; background: var(--term-bg); border-radius: 10px; padding: 8px; overflow: hidden; }
 .acct-term .term-host { height: 100%; }
 .acct-error { color: var(--red); font-size: 12.5px; }

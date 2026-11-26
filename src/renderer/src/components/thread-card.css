@@ -73,9 +73,9 @@
   transition: color 0.12s, background 0.12s, border-color 0.12s;
 }
 .tcard-cancel:hover {
-  color: #ffb4b4;
-  border-color: rgba(239, 106, 106, 0.35);
-  background: rgba(239, 106, 106, 0.1);
+  color: var(--red-text);
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
 }
 
 /* title: up to two lines; its button covers the whole card (one tab stop, one target) */
@@ -155,7 +155,7 @@
   overflow: hidden;
   font-size: 12.5px;
   line-height: 1.5;
-  color: #b4b4c2;
+  color: var(--text-dim);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }

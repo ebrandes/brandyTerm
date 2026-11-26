@@ -12,6 +12,22 @@
   --ansi-blue: #1d5fbf; --ansi-magenta: #8e3fa8; --ansi-cyan: #0f7280; --ansi-white: #6b6b76;
   --ansi-bright-black: #55555f; --ansi-bright-red: #b42318; --ansi-bright-green: #17663f; --ansi-bright-yellow: #735100;
   --ansi-bright-blue: #1a4fa3; --ansi-bright-magenta: #772f8f; --ansi-bright-cyan: #0b5f6b; --ansi-bright-white: #44444e;
+  --text-soft: color-mix(in srgb, var(--text) 70%, var(--muted));
+  --text-dim: color-mix(in srgb, var(--text) 40%, var(--muted)); --dot-off: var(--line-hi);
+  --knob: #ffffff; --red-text: var(--red); --red-soft: var(--red); --orange-text: #a8481f;
+  --warn: #9a6700; --danger-bg: var(--red); --on-danger: #ffffff; --danger-hover: var(--red);
+  --toast-bg: #fbe3e0; --toast-line: var(--red); --on-toast: var(--text); --scrim: #3a342c;
+  --scrim-art: #3a342c; --shadow: rgba(0,0,0,.35); --overlay: #000000; --media-bg: var(--side);
+  --checker-a: var(--line); --checker-b: var(--card-hi); --code-bg: var(--term-bg);
+  --code-head-bg: var(--side); --code-text: var(--term-fg);
+  --code-dim: color-mix(in srgb, var(--term-fg) 85%, var(--muted)); --diff-text: var(--term-fg);
+  --md-text: var(--term-fg); --md-h3: color-mix(in srgb, var(--accent) 25%, var(--text));
+  --md-marker: color-mix(in srgb, var(--accent) 80%, var(--muted)); --md-strong: var(--text);
+  --md-em: var(--text); --md-link: var(--accent);
+  --md-link-hover: color-mix(in srgb, var(--accent) 70%, var(--text)); --md-code: #8f4310;
+  --md-quote: color-mix(in srgb, var(--text) 55%, var(--muted)); --md-th-bg: var(--card);
+  --hl-keyword: #7b2fa0; --hl-string: #2f6b33; --hl-number: #8f4310; --hl-comment: #6f6f7a;
+  --hl-title: #1d5fbf; --hl-attr: #735100; --hl-meta: #0b5f6b;
 }
 
 :root[data-theme='claro'] {
@@ -27,4 +43,20 @@
   --ansi-blue: #1d5fbf; --ansi-magenta: #8e3fa8; --ansi-cyan: #0f7280; --ansi-white: #6b6b76;
   --ansi-bright-black: #55555f; --ansi-bright-red: #b42318; --ansi-bright-green: #17663f; --ansi-bright-yellow: #735100;
   --ansi-bright-blue: #1a4fa3; --ansi-bright-magenta: #772f8f; --ansi-bright-cyan: #0b5f6b; --ansi-bright-white: #44444e;
+  --text-soft: color-mix(in srgb, var(--text) 70%, var(--muted));
+  --text-dim: color-mix(in srgb, var(--text) 40%, var(--muted)); --dot-off: var(--line-hi);
+  --knob: #ffffff; --red-text: var(--red); --red-soft: var(--red); --orange-text: #a8481f;
+  --warn: #9a6700; --danger-bg: var(--red); --on-danger: #ffffff; --danger-hover: var(--red);
+  --toast-bg: #fbe3e0; --toast-line: var(--red); --on-toast: var(--text); --scrim: #2c2c38;
+  --scrim-art: #2c2c38; --shadow: rgba(0,0,0,.35); --overlay: #000000; --media-bg: var(--side);
+  --checker-a: var(--line); --checker-b: var(--card-hi); --code-bg: var(--term-bg);
+  --code-head-bg: var(--side); --code-text: var(--term-fg);
+  --code-dim: color-mix(in srgb, var(--term-fg) 85%, var(--muted)); --diff-text: var(--term-fg);
+  --md-text: var(--term-fg); --md-h3: color-mix(in srgb, var(--accent) 25%, var(--text));
+  --md-marker: color-mix(in srgb, var(--accent) 80%, var(--muted)); --md-strong: var(--text);
+  --md-em: var(--text); --md-link: var(--accent);
+  --md-link-hover: color-mix(in srgb, var(--accent) 70%, var(--text)); --md-code: #8f4310;
+  --md-quote: color-mix(in srgb, var(--text) 55%, var(--muted)); --md-th-bg: var(--card);
+  --hl-keyword: #7b2fa0; --hl-string: #2f6b33; --hl-number: #8f4310; --hl-comment: #6f6f7a;
+  --hl-title: #1d5fbf; --hl-attr: #735100; --hl-meta: #0b5f6b;
 }

@@ -5,7 +5,7 @@
   max-width: 70ch;
   font-size: 14px;
   line-height: 1.6;
-  color: #dcdce6;
+  color: var(--md-text);
   overflow-wrap: break-word;
 }
 .rich > :first-child { margin-top: 0; }
@@ -25,7 +25,7 @@
 .rich h4 { margin: 18px 0 6px; line-height: 1.35; font-weight: 650; color: var(--text); letter-spacing: -.005em; }
 .rich h1 { font-size: 16px; }
 .rich h2 { font-size: 15px; }
-.rich h3 { font-size: 14px; color: #c9c6e8; }
+.rich h3 { font-size: 14px; color: var(--md-h3); }
 .rich h4 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .rich h1 + *,
 .rich h2 + *,
@@ -39,7 +39,7 @@
 .rich ul ul { list-style: circle; }
 .rich li { margin: 0; padding-left: .2em; }
 .rich li + li { margin-top: 4px; }
-.rich li::marker { color: #8f84d8; }
+.rich li::marker { color: var(--md-marker); }
 .rich ol > li::marker { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .92em; }
 .rich li > ul,
 .rich li > ol { margin: 4px 0 0; }
@@ -49,11 +49,11 @@
 .rich input[type='checkbox'] { margin: 0 6px 0 0; vertical-align: -1px; accent-color: var(--accent); }
 
 /* Inline text */
-.rich strong { color: #f3f1ff; font-weight: 650; }
-.rich em { color: #e6e4f4; }
+.rich strong { color: var(--md-strong); font-weight: 650; }
+.rich em { color: var(--md-em); }
 .rich del { color: var(--muted); }
-.rich a { color: #a99eff; text-decoration: none; border-bottom: 1px solid rgba(169, 158, 255, .35); }
-.rich a:hover { color: #c7c0ff; border-bottom-color: #c7c0ff; }
+.rich a { color: var(--md-link); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--md-link) 35%, transparent); }
+.rich a:hover { color: var(--md-link-hover); border-bottom-color: var(--md-link-hover); }
 .rich :not(pre) > code {
   font-family: var(--md-mono);
   font-size: .875em;
@@ -61,7 +61,7 @@
   border-radius: 5px;
   background: var(--card-hi);
   border: 1px solid var(--line);
-  color: #f0b98a;
+  color: var(--md-code);
   overflow-wrap: anywhere;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -73,8 +73,8 @@
   padding: 6px 12px;
   border-left: 3px solid var(--accent-line);
   border-radius: 0 8px 8px 0;
-  background: rgba(139, 124, 246, .06);
-  color: #b8b6c8;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--md-quote);
 }
 .rich blockquote > :last-child { margin-bottom: 0; }
 .rich hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
@@ -87,21 +87,21 @@
 .rich th + th,
 .rich td + td { border-left: 1px solid var(--line); }
 .rich tr:last-child td { border-bottom: 0; }
-.rich th { background: #15151b; font-weight: 600; color: var(--text); white-space: nowrap; }
-.rich tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .015); }
+.rich th { background: var(--md-th-bg); font-weight: 600; color: var(--text); white-space: nowrap; }
+.rich tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--overlay) 1.5%, transparent); }
 
-.msg-error .rich { color: #ffb4b4; }
+.msg-error .rich { color: var(--red-text); }
 
 /* Fenced code blocks (CodeBlock.tsx) */
-.code-block { margin: 4px 0 var(--md-gap, 10px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #0c0c10; }
+.code-block { margin: 4px 0 var(--md-gap, 10px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--code-bg); }
 .rich > .code-block:last-child { margin-bottom: 0; }
-.code-head { display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); background: #111116; font-size: 11.5px; color: var(--muted); }
+.code-head { display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); background: var(--code-head-bg); font-size: 11.5px; color: var(--muted); }
 .code-head span { margin-right: auto; text-transform: lowercase; letter-spacing: .03em; }
 .code-head button { display: inline-flex; flex-direction: row; white-space: nowrap; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; color: var(--muted); font-size: 11.5px; }
 .code-head button:hover { background: var(--card-hi); color: var(--text); }
 .code-head button:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
 .code-head button.code-run { color: var(--green); }
-.code-head button.code-run:hover { background: rgba(76, 195, 138, .14); }
+.code-head button.code-run:hover { background: color-mix(in srgb, var(--green) 14%, transparent); }
 .code-block pre {
   margin: 0;
   padding: 11px 14px;
@@ -109,21 +109,21 @@
   font-family: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   font-size: 12.5px;
   line-height: 1.55;
-  color: #d6d6e2;
+  color: var(--code-text);
   white-space: pre;
   overflow-wrap: normal;
   tab-size: 2;
 }
 
 /* highlight.js tokens, tuned to the app palette */
-.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type { color: #c792ea; }
-.hljs-string, .hljs-attr-value, .hljs-template-tag, .hljs-addition { color: #a5d6a7; }
-.hljs-number, .hljs-literal, .hljs-symbol { color: #f0b98a; }
-.hljs-comment, .hljs-quote { color: #6b6b7b; font-style: italic; }
-.hljs-title, .hljs-title.function_, .hljs-section { color: #82aaff; }
-.hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable, .hljs-params { color: #ffcb6b; }
-.hljs-meta, .hljs-tag, .hljs-name { color: #89ddff; }
-.hljs-deletion { color: #ef6a6a; }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type { color: var(--hl-keyword); }
+.hljs-string, .hljs-attr-value, .hljs-template-tag, .hljs-addition { color: var(--hl-string); }
+.hljs-number, .hljs-literal, .hljs-symbol { color: var(--hl-number); }
+.hljs-comment, .hljs-quote { color: var(--hl-comment); font-style: italic; }
+.hljs-title, .hljs-title.function_, .hljs-section { color: var(--hl-title); }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable, .hljs-params { color: var(--hl-attr); }
+.hljs-meta, .hljs-tag, .hljs-name { color: var(--hl-meta); }
+.hljs-deletion { color: var(--red); }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 650; }
 
