@@ -1,0 +1,30 @@
+/* Temas claros. */
+:root[data-theme='papel'] {
+  color-scheme: light;
+  --bg: #f7f2e9; --side: #eee7da; --panel: #fdf9f1; --card: #fffcf5; --card-hi: #f1ebdf;
+  --line: #ddd3c2; --line-hi: #c9bda8; --text: #2e2720; --muted: #756a5c; --faint: #9c9180;
+  --accent: #a4561f; --accent-soft: rgba(164,86,31,.14); --accent-line: rgba(164,86,31,.45); --on-accent: #ffffff;
+  --yellow: #8a6400; --green: #39743a; --red: #b23a2e;
+  --amber: #a85a00; --amber-soft: rgba(168,90,0,.2);
+  --claude: #b0532a; --codex: #4a4d8c; --antigravity: #1f63c9;
+  --term-bg: #fbf7ee; --term-fg: #332b23; --term-cursor: #a4561f; --term-selection: rgba(164,86,31,.35);
+  --ansi-black: #22222c; --ansi-red: #c0343a; --ansi-green: #1f7a4d; --ansi-yellow: #8a6100;
+  --ansi-blue: #1d5fbf; --ansi-magenta: #8e3fa8; --ansi-cyan: #0f7280; --ansi-white: #6b6b76;
+  --ansi-bright-black: #55555f; --ansi-bright-red: #b42318; --ansi-bright-green: #17663f; --ansi-bright-yellow: #735100;
+  --ansi-bright-blue: #1a4fa3; --ansi-bright-magenta: #772f8f; --ansi-bright-cyan: #0b5f6b; --ansi-bright-white: #44444e;
+}
+
+:root[data-theme='claro'] {
+  color-scheme: light;
+  --bg: #ffffff; --side: #f3f3f7; --panel: #fcfcfe; --card: #fafafc; --card-hi: #efeff5;
+  --line: #dfdfe7; --line-hi: #c9c9d5; --text: #1c1c24; --muted: #62626f; --faint: #9696a3;
+  --accent: #5f4bd8; --accent-soft: rgba(95,75,216,.14); --accent-line: rgba(95,75,216,.45); --on-accent: #ffffff;
+  --yellow: #8a6100; --green: #1f7a4d; --red: #c0343a;
+  --amber: #a85800; --amber-soft: rgba(168,88,0,.2);
+  --claude: #b0532a; --codex: #4a4d8c; --antigravity: #1f63c9;
+  --term-bg: #fbfbfd; --term-fg: #22222c; --term-cursor: #5f4bd8; --term-selection: rgba(95,75,216,.35);
+  --ansi-black: #22222c; --ansi-red: #c0343a; --ansi-green: #1f7a4d; --ansi-yellow: #8a6100;
+  --ansi-blue: #1d5fbf; --ansi-magenta: #8e3fa8; --ansi-cyan: #0f7280; --ansi-white: #6b6b76;
+  --ansi-bright-black: #55555f; --ansi-bright-red: #b42318; --ansi-bright-green: #17663f; --ansi-bright-yellow: #735100;
+  --ansi-bright-blue: #1a4fa3; --ansi-bright-magenta: #772f8f; --ansi-bright-cyan: #0b5f6b; --ansi-bright-white: #44444e;
+}
