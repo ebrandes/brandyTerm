@@ -19,6 +19,7 @@ export function mermaidConfig(id: ThemeId, read: ReadVar): MermaidConfig {
       primaryBorderColor: read('--accent'),
       lineColor: read('--muted'),
       textColor: read('--text'),
+      edgeLabelBackground: read('--card'),
     },
   }
 }

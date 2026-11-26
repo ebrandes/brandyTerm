@@ -48,3 +48,9 @@ test('os outros temas colorem o diagrama com as próprias cores', () => {
     )
   }
 })
+
+test('o fundo dos rótulos das setas é o do cartão, onde o diagrama fica', () => {
+  for (const { id } of THEMES.filter((t) => t.id !== 'brandy')) {
+    assert.equal(mermaidConfig(id, reader(id)).themeVariables!.edgeLabelBackground, reader(id)('--card'), id)
+  }
+})
