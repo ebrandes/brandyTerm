@@ -20,7 +20,7 @@ import { VersionBadge } from './VersionBadge'
 import { MachineGroupHead } from './MachineGroupHead'
 import { showGroups, type MachineGroup } from '../machine-groups'
 import { readyLabel } from '../side-summary'
-import logo from '../assets/logo.png'
+import { Logo } from './Logo'
 import { api } from '../api'
 import './machine.css'
 
@@ -101,7 +101,7 @@ export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugi
   return (
     <aside className="sidebar" id="sidebar">
       <div className="brand-row">
-        <img className="brand" src={logo} alt="BrandyTerm" draggable={false} />
+        <Logo className="brand" />
         <VersionBadge />
       </div>
       <div className="side-head">

@@ -3,6 +3,7 @@ import { contextLabel, formatTokens } from '../health'
 import { coordinatorWarn, rotateAt } from '../../../shared/context-limit.ts'
 import { api } from '../api'
 import { report } from '../notice'
+import { ThemeSelect } from './ThemeSelect'
 import './overview-footer.css'
 
 // what the switch really does: listing and the app's file calls, not what a visible project's coordinator can reach
@@ -72,6 +73,7 @@ export function OverviewFooter({ project, context, hidden, allowAllThreads, keep
         <span>Compactar coordenador ocioso</span>
         <input type="checkbox" checked={idleCompact} onChange={(e) => void api.setSettings({ idleCompact: { enabled: e.target.checked, minutes: 4, minTokens: 40_000 } })} />
       </label>
+      <ThemeSelect />
       <div className="overview-footer-row" title="Tokens gastos no projeto. Soma de tudo que o coordenador e as threads já gastaram neste projeto (entrada nova e saída; leitura de cache não conta)">
         <span>Tokens do projeto{measured ? '' : ' (sem medição)'}</span>
         <strong>{formatTokens(projectTokens(project))}</strong>

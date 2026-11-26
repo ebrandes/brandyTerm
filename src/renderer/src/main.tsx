@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { api } from './api'
+import './theme.ts'
 import './themes/dark.css'
 import './themes/light.css'
 import './styles.css'

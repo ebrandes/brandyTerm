@@ -9,7 +9,7 @@ import { useDraftFiles } from './useDraftFiles'
 import { useResizablePanel } from './useResizablePanel'
 import { useLastSeen } from './useLastSeen'
 import { ResizeHandle } from './components/ResizeHandle'
-import logo from './assets/logo.png'
+import { Logo } from './components/Logo'
 import { ArtifactViewer } from './components/ArtifactViewer'
 import { closeArtifact, useArtifact } from './artifacts'
 import { useNotifications } from './useNotifications'
@@ -152,7 +152,7 @@ export function App() {
       <div className="app empty-app">
         <div className="titlebar" />
         <div className="empty-hero">
-          <img className="hero-logo" src={logo} alt="BrandyTerm" draggable={false} />
+          <Logo className="hero-logo" />
           <p>Abra uma pasta para começar um projeto.</p>
           <button className="primary" onClick={() => void openFolder()}>Abrir pasta</button>
         </div>
