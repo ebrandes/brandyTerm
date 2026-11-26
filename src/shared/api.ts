@@ -1,3 +1,4 @@
+import type { ThemeId } from './themes.ts'
 import type { StopResult } from './proc-stop-labels.ts'
 import type { LogArea, LogSummary, LogsRead } from './logs.ts'
 import type { UpdateApi } from './update.ts'
@@ -41,6 +42,8 @@ export interface BrandyApi {
   revealProject(args: { projectId: string }): Promise<ActionResult>
   /** saves app preferences (merged into the current ones) */
   setSettings(patch: Partial<AppSettings>): Promise<void>
+  /** the window takes the colors of the theme in use (this machine only) */
+  setWindowTheme(id: ThemeId): Promise<void>
   /** `answerTo`: the question a card answers; ignored if the thread no longer waits on it */
   send(args: { projectId: string; text: string; threadId?: string; attachments?: Attachment[]; answerTo?: string }): Promise<void>
   /** stores a pasted/dropped/picked file for the project; images may carry the user's marks */

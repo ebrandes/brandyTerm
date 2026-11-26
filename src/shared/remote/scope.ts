@@ -33,7 +33,8 @@ export const UNSCOPED = new Set([
   'fs:browse', 'project:add-path',
   'skills:setLibrary',
   'update:get', 'update:open-release',
-  'notify:view', 'notify:take-target'
+  'notify:view', 'notify:take-target',
+  'window:set-theme'
 ])
 
 /** The project id a scoped call refers to; null when the channel is unscoped or the id is not a string. */

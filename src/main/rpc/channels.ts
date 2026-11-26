@@ -42,7 +42,7 @@ export const RULES = {
   'term:write': 'terminal',
   'term:resize': 'terminal',
   'term:kill': 'terminal',
-  'settings:set': 'deny',
+  'settings:set': 'deny', 'window:set-theme': 'deny',
   // approving changes this machine's project folders: only its own user does it
   'apply:approve': 'deny',
   'apply:cancel': 'deny',

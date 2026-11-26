@@ -23,6 +23,7 @@ const api: BrandyApi = {
   clearCoordinatorContext: (a) => ipcRenderer.invoke('project:clear-context', a),
   revealProject: (a) => ipcRenderer.invoke('project:reveal', a),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  setWindowTheme: (id) => ipcRenderer.invoke('window:set-theme', id),
   setRemoteHidden: (a) => ipcRenderer.invoke('project:set-remote-hidden', a),
   send: (a) => ipcRenderer.invoke('chat:send', a),
   saveAttachment: (a) => ipcRenderer.invoke('attach:save', a),

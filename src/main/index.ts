@@ -37,6 +37,8 @@ import { appGateway } from './apply-gateway.ts'
 import { registerApplyIpc } from './apply-ipc.ts'
 import { registerLogsIpc } from './logs-ipc.ts'
 import { startNotifications } from './notify/index.ts'
+import { loadWindowTheme } from './window-theme.ts'
+import { registerWindowThemeIpc } from './window-theme-ipc.ts'
 
 const isMac = process.platform === 'darwin'
 
@@ -61,20 +63,24 @@ function pushState(): void {
   }, 40)
 }
 
+/** the renderer's theme, kept for the colors the window has before the page paints */
+const themeFile = (): string => join(app.getPath('userData'), 'window-theme.json')
+
 function createWindow(): void {
+  const colors = loadWindowTheme(themeFile()).window
   win = new BrowserWindow({
     width: 1672,
     height: 941,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: '#17121c',
+    backgroundColor: colors.background,
     show: false,
     title: 'BrandyTerm',
     icon: iconPath(),
     titleBarStyle: 'hidden',
     ...(isMac
       ? { trafficLightPosition: { x: 18, y: 16 } }
-      : { titleBarOverlay: { color: '#17121c', symbolColor: '#cfc6dc', height: 40 } }),
+      : { titleBarOverlay: { color: colors.background, symbolColor: colors.symbol, height: 40 } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -154,6 +160,7 @@ app.whenReady().then(async () => {
   registerAppIpc({ engine, getWin: () => win, pushState })
   registerAttachmentIpc()
   registerLogsIpc()
+  registerWindowThemeIpc({ file: themeFile(), getWin: () => win })
   registerUpdateIpc(() => win)
   const projectRoot = (id: string) => {
     const p = engine.state.projects.find((x) => x.id === id)
