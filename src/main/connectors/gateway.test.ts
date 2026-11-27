@@ -7,6 +7,7 @@ import net from 'node:net'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { startGatewayServer, type GwHandler } from './gateway-server.ts'
+import { BROWSER_TOOL_NAMES } from './browser-tools.ts'
 import { createCalls, RESULT_CAP } from './calls.ts'
 import { MAX_REPLY } from './gateway-protocol.ts'
 import type { Connector } from '../../shared/connectors.ts'
@@ -46,7 +47,7 @@ const listHandler: GwHandler = async (_c, req) => {
 test('lists the connector and app tools', async () => {
   await withGateway(listHandler, async c => {
     const { tools } = await c.listTools()
-    assert.deepEqual(tools.map(t => t.name), ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply'])
+    assert.deepEqual(tools.map(t => t.name), ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', ...BROWSER_TOOL_NAMES])
   })
 })
 
@@ -56,7 +57,7 @@ test('the skills tools are listed only with the skills flag, and reach main as o
   await withGateway(h, async c => {
     const { tools } = await c.listTools()
     assert.deepEqual(tools.map(t => t.name), [
-      'list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply',
+      'list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', ...BROWSER_TOOL_NAMES,
       'skills_catalog', 'skills_add', 'skills_remove', 'skills_resolve', 'skills_import', 'skills_push',
     ])
     assert.equal(text(await c.callTool({ name: 'skills_add', arguments: { id: 'x', motivo: 'y' } })), 'ok')

@@ -1,10 +1,14 @@
 import { codexEconomy } from '../codex-economy.ts'
+import { codexOutdated } from '../codex-version.ts'
 import { filesFromCodex } from '../artifact-files.ts'
 import { execFile } from 'node:child_process'
 import type { AgentAdapter, AgentEvent, RunHandle, RunOpts } from './types.ts'
 import { resolveCli, spawnCli } from './proc.ts'
 import { attachmentText } from '../attach-content.ts'
+import { BROWSER_TOOL_NAMES, isBrowserTool } from '../connectors/browser-tools.ts'
 import { gatewayFor } from './gateway-launch.ts'
+import { LOCAL_NET } from './codex-net.ts'
+import { CODEX_LOCK_ARGS } from './codex-lock.ts'
 
 function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
   return new Promise((resolve) => {
@@ -14,7 +18,10 @@ function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
   })
 }
 
+const CODEX_TOOLS = ['command_execution', 'file_change', 'mcp_tool_call', 'web_search']
+
 export function codexArgs(opts: RunOpts, hookArgs: string[] = []): string[] {
+  if (opts.locked && opts.tools !== 'none') throw new Error('locked run must not have tools')
   const args = ['exec']
   if (opts.sessionId) args.push('resume', opts.sessionId)
   // -i takes several values, so it goes before the other flags and never swallows the final "-"
@@ -22,10 +29,11 @@ export function codexArgs(opts: RunOpts, hookArgs: string[] = []): string[] {
   for (const a of atts) if (a.kind === 'image') args.push('-i', a.path)
   args.push('--json', '--skip-git-repo-check')
   // headless runs cannot ask for approval: a working thread gets codex's sandbox (writes only
-  // inside the project, no network), everything else stays read-only
+  // inside the project, local network only), everything else stays read-only
   const mode = opts.tools === 'work' ? 'workspace-write' : 'read-only'
   if (opts.sessionId) args.push('-c', `sandbox_mode="${mode}"`)
   else args.push('-s', mode, '-C', opts.cwd)
+  if (opts.tools === 'work') for (const v of LOCAL_NET) args.push('-c', v)
   if (opts.model) args.push('-m', opts.model)
   if (opts.effort) args.push('-c', `model_reasoning_effort="${opts.effort}"`)
   if (opts.autocompact) args.push('-c', `model_auto_compact_token_limit=${opts.autocompact}`)
@@ -37,8 +45,10 @@ export function codexArgs(opts: RunOpts, hookArgs: string[] = []): string[] {
     args.push('-c', `mcp_servers.brandy.args=${JSON.stringify(gw.args)}`)
     args.push('-c', `mcp_servers.brandy.env={ ${env} }`)
     args.push('-c', 'mcp_servers.brandy.tool_timeout_sec=960')
+    // headless codex refuses a call that would need its approval; only the browser tools are cleared
+    for (const name of BROWSER_TOOL_NAMES) args.push('-c', `mcp_servers.brandy.tools.${name}.approval_mode="approve"`)
   }
-  args.push(...hookArgs, '-')
+  args.push(...(opts.locked ? CODEX_LOCK_ARGS : hookArgs), '-')
   return args
 }
 
@@ -50,7 +60,7 @@ export const codexAdapter: AgentAdapter = {
     const cli = resolveCli('codex')
     if (!cli) return { id: 'codex', name: 'Codex', installed: false, note: 'não instalado' }
     const version = await versionOf(cli.cmd, cli.prefix)
-    return { id: 'codex', name: 'Codex', installed: true, version, note: 'codex exec --json, sandbox na pasta do projeto' }
+    return { id: 'codex', name: 'Codex', installed: true, outdated: codexOutdated(version), version, note: 'codex exec --json, sandbox na pasta do projeto' }
   },
 
   run(opts: RunOpts, onEvent: (e: AgentEvent) => void): RunHandle {
@@ -59,7 +69,7 @@ export const codexAdapter: AgentAdapter = {
       onEvent({ kind: 'done', ok: false, text: '', error: 'Codex CLI não encontrado' })
       return { done: Promise.resolve(), cancel() {} }
     }
-    const economy = codexEconomy(opts)
+    const economy = opts.locked ? { args: [], env: {} } : codexEconomy(opts)
     const args = codexArgs(opts, economy.args)
     const atts = opts.attachments ?? []
 
@@ -101,11 +111,15 @@ export const codexAdapter: AgentAdapter = {
               })
             } else if (it.type === 'agent_message' && it.text && ev.type === 'item.completed') lastText = it.text
             else if (it.type === 'command_execution' && ev.type === 'item.started') {
-              onEvent({ kind: 'activity', text: `$ ${String(it.command ?? '').slice(0, 140)}` })
+              onEvent({ kind: 'activity', text: `$ ${String(it.command ?? '').slice(0, 140)}`, id: it.id })
             } else if (it.type === 'file_change' || it.type === 'mcp_tool_call' || it.type === 'web_search') {
-              if (ev.type === 'item.started') onEvent({ kind: 'activity', text: it.type })
+              // the browser's own steps come from main, which says what each one does
+              if (ev.type === 'item.started' && !isBrowserTool(it.tool)) {
+                onEvent({ kind: 'activity', text: it.type, id: it.id })
+              }
               if (it.type === 'file_change' && ev.type === 'item.completed') for (const f of filesFromCodex(it)) onEvent({ kind: 'file', ...f })
             }
+            if (ev.type === 'item.completed' && CODEX_TOOLS.includes(it.type)) onEvent({ kind: 'tool-end', id: it.id })
             break
           }
           case 'turn.completed': {

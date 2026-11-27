@@ -16,3 +16,43 @@ test('a file card is emitted only after the Write/Edit call succeeded', () => {
   s.handle(result('2', true))
   assert.deepEqual(events.filter((e) => e.kind === 'file'), [{ kind: 'file', path: '/p/ok.md', op: 'write' }])
 })
+
+const use = (id: string, name: string, input: object, parent: string | null = null, usage?: object) => ({
+  type: 'assistant',
+  parent_tool_use_id: parent,
+  message: { id: 'm' + id, usage, content: [{ type: 'tool_use', id, name, input }] }
+})
+
+function collect(...messages: object[]): AgentEvent[] {
+  const events: AgentEvent[] = []
+  const s = claudeStream((e) => events.push(e), 'acc')
+  for (const m of messages) s.handle(m)
+  return events
+}
+const texts = (events: AgentEvent[]) => events.flatMap((e) => (e.kind === 'activity' ? [e.text] : []))
+const agent = use('a1', 'Agent', { subagent_type: 'Explore', description: 'Mapear', prompt: 'p' })
+
+test('agent calls and what their subagents run show up as named activity', () => {
+  const events = collect(agent, use('2', 'Bash', { command: 'ls' }, 'a1'), use('3', 'Bash', { command: 'pwd' }))
+  assert.deepEqual(texts(events), ['Agente Explore: Mapear', '↳ Explore · Bash ls', 'Bash pwd'])
+})
+
+test("a subagent's own task list does not replace the thread's steps", () => {
+  const events = collect(
+    use('1', 'TaskCreate', { subject: 'etapa da thread' }),
+    agent,
+    use('2', 'TaskCreate', { subject: 'do subagente' }, 'a1'),
+    use('3', 'TaskUpdate', { taskId: '1', status: 'completed' }, 'a1'),
+    use('4', 'TodoWrite', { todos: [{ content: 'outra', status: 'pending' }] }, 'a1')
+  )
+  assert.deepEqual(events.filter((e) => e.kind === 'todos'), [{ kind: 'todos', items: [{ text: 'etapa da thread', status: 'pending' }] }])
+  assert.deepEqual(texts(events), ['Agente Explore: Mapear'])
+})
+
+test("a subagent's usage does not replace the thread's context", () => {
+  const events = collect(
+    use('1', 'Bash', { command: 'ls' }, null, { input_tokens: 100 }),
+    use('2', 'Bash', { command: 'ls' }, 'a1', { input_tokens: 9 })
+  )
+  assert.deepEqual(events.filter((e) => e.kind === 'context'), [{ kind: 'context', used: 100 }])
+})

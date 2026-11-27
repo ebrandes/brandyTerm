@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createThemeStore } from './theme-store.ts'
+import { createThemeStore, createThemeSync } from './theme-store.ts'
 
 const fakeStorage = (saved?: string) => {
   const values = new Map(saved === undefined ? [] : [['brandy.theme', saved]])
@@ -58,4 +58,36 @@ test('set grava, muda o atributo antes de avisar e a inscrição pode ser cancel
   stop()
   store.set('papel')
   assert.deepEqual(seen, ['grafite:grafite'])
+})
+
+const synced = (local: string) => {
+  const store = createThemeStore({ storage: fakeStorage(local), root: fakeRoot() })
+  const sent: string[] = []
+  return { store, sent, sync: createThemeSync(store, (id) => void sent.push(id)) }
+}
+
+test('sem tema no arquivo de configurações, o tema em uso vai para ele', () => {
+  const { store, sent, sync } = synced('papel')
+  sync(undefined)
+  assert.deepEqual(sent, ['papel'])
+  assert.equal(store.get(), 'papel')
+})
+
+test('o tema do arquivo (edição à mão ou importação) vale na tela, sem voltar para o arquivo', () => {
+  const { store, sent, sync } = synced('papel')
+  sync('brandy')
+  assert.equal(store.get(), 'brandy')
+  sync('brandy-flat')
+  assert.equal(store.get(), 'brandy-flat')
+  assert.deepEqual(sent, [])
+})
+
+test('um estado atrasado não desfaz o tema recém-escolhido', () => {
+  const { store, sync } = synced('papel')
+  sync('papel')
+  store.set('brandy')
+  sync('papel')
+  assert.equal(store.get(), 'brandy')
+  sync('brandy')
+  assert.equal(store.get(), 'brandy')
 })

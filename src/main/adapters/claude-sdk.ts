@@ -1,14 +1,19 @@
+import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
-import type { CanUseTool, Options, PermissionResult, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { CanUseTool, Options, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import { SdkSession } from './claude-session.ts'
 import { resolveCli } from './proc.ts'
 import type { AgentEvent, RunHandle, RunOpts } from './types.ts'
 import { LIMIT_RE, claudeAuth } from './auth.ts'
 import { claudeStream, describeTool } from './claude-events.ts'
-import { attachmentText, claudeUserMessage } from '../attach-content.ts'
+import { claudePush } from './claude-push.ts'
+import { sdkMessage } from './claude-message.ts'
 import { gatewayFor } from './gateway-launch.ts'
+import { BROWSER_TOOL_NAMES } from '../connectors/browser-tools.ts'
 import { claudeEnv } from './claude-env.ts'
-import { readOnlyBashRules, rtkBin, rtkSettings } from '../rtk.ts'
+import { runSettings } from './claude-settings.ts'
+import { conciseStyle } from './claude-style.ts'
+import { readOnlyBashRules, rtkBin } from '../rtk.ts'
 
 /**
  * Claude runs through the Agent SDK. Same session files and flags as the CLI path, plus:
@@ -22,7 +27,8 @@ const TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'Edit', 'Write', 'NotebookEdit', 
 const FREE = ['Read', 'Grep', 'Glob', 'Skill', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TodoWrite']
 
 /** the gateway's tools: approval happens in the hub, so they are never asked here */
-const BRANDY_TOOLS = ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply'].map((n) => `mcp__brandy__${n}`)
+const BRANDY_TOOLS = ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', ...BROWSER_TOOL_NAMES]
+  .map((n) => `mcp__brandy__${n}`)
 /** a connector call may wait for the user (approval, login): longer than the 60 s default */
 const MCP_TOOL_TIMEOUT_MS = '960000'
 
@@ -76,6 +82,8 @@ export function buildOptions(opts: RunOpts, env: Record<string, string | undefin
   const gw = work ? gatewayFor(opts.thread) : null
   const rtk = work ? rtkBin() : null
   const atts = opts.attachments ?? []
+  const style = conciseStyle(opts)
+  const plugins = [...(opts.plugins ?? []), ...(style ? [style.plugin] : [])]
   return {
     cwd: opts.cwd,
     env: gw ? { ...env, MCP_TOOL_TIMEOUT: MCP_TOOL_TIMEOUT_MS } : env,
@@ -83,6 +91,8 @@ export function buildOptions(opts: RunOpts, env: Record<string, string | undefin
     model: opts.model,
     effort: opts.effort,
     resume: opts.sessionId,
+    // threads: signs of life while the model writes, and the Code Mode script (claude-script.ts)
+    ...(work ? { includePartialMessages: true } : {}),
     // the user's global hooks/plugins stay out; plugins the user turned on come in as plugin dirs
     settingSources: ['project'],
     strictMcpConfig: true,
@@ -92,11 +102,11 @@ export function buildOptions(opts: RunOpts, env: Record<string, string | undefin
     ...(gw ? { mcpServers: { brandy: { type: 'stdio' as const, command: gw.command, args: gw.args, env: gw.env, alwaysLoad: true, timeout: Number(MCP_TOOL_TIMEOUT_MS) } } } : {}),
     permissionMode: 'default',
     ...(work ? { canUseTool } : {}),
-    plugins: (opts.plugins ?? []).map((path) => ({ type: 'local' as const, path })),
+    plugins: plugins.map((path) => ({ type: 'local' as const, path })),
     // threads may re-read an attachment by path
     additionalDirectories: [...new Set(atts.map((a) => dirname(a.path)))],
     ...(opts.schema ? { outputFormat: { type: 'json_schema' as const, schema: opts.schema as Record<string, unknown> } } : {}),
-    ...(rtk ? { settings: rtkSettings(rtk) } : {}),
+    settings: runSettings(opts.tools, rtk, env, style?.style),
     ...extraArgs(opts)
   }
 }
@@ -104,7 +114,7 @@ export function buildOptions(opts: RunOpts, env: Record<string, string | undefin
 export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): RunHandle {
   const account = claudeAuth().pick()
   const env: Record<string, string | undefined> = claudeEnv(account.env)
-  const stream = claudeStream(onEvent, account.id)
+  const stream = claudeStream(onEvent, account.id, opts.sessionId ? opts.tasks : undefined)
   let finished = false
   const finish = (e: Extract<AgentEvent, { kind: 'done' }>) => {
     if (finished) return
@@ -137,13 +147,16 @@ export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): R
   const session = l?.session ?? new SdkSession(buildOptions(opts, env, canUseTool))
   if (key && !l) live.set(key, { session, account: account.id, model: opts.model })
 
-  const atts = opts.attachments ?? []
-  const m = JSON.parse(claudeUserMessage(opts.prompt + attachmentText(atts), atts))
-  const message = { type: 'user', message: m.message, parent_tool_use_id: null } as SDKUserMessage
+  const first = randomUUID()
+  const pushes = claudePush(first)
+  // the folders the session may read were set with the first message's files
+  const folders = new Set((opts.attachments ?? []).map((a) => dirname(a.path)))
 
   const done = session
-    .send(message, (ev) => {
-      const d = stream.handle(ev)
+    .send(sdkMessage(opts.prompt, opts.attachments ?? [], { uuid: first }), (ev) => {
+      const released = pushes.observe(ev)
+      const result = stream.handle(ev)
+      const d = released ?? (result && pushes.result(result))
       if (d) finish(d)
       return !!d
     })
@@ -162,6 +175,12 @@ export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): R
 
   return {
     done,
+    push: (text, atts) => {
+      if (finished || atts.some((a) => !folders.has(dirname(a.path)))) return false
+      const uuid = randomUUID()
+      const read = pushes.add(uuid)
+      return !!read && session.push(sdkMessage(text, atts, { uuid, priority: 'next' })) && read
+    },
     cancel: () => {
       session.close()
       if (key && live.get(key)?.session === session) live.delete(key)

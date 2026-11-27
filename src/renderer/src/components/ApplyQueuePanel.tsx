@@ -1,40 +1,28 @@
 import type { ApplyItem, ApplyQueueView } from '../../../shared/apply-queue.ts'
-import { waitingLabel } from '../../../shared/apply-queue.ts'
-import { api } from '../api'
-import { report } from '../notice'
+import { statusLine } from '../../../shared/apply-queue.ts'
 import type { Project } from '../types'
+import { ApplyActions } from './ApplyActions'
 import './apply-queue.css'
 
-/** the line under a request's title; `ahead` are the approved or failed ones before it */
-function statusLine(item: ApplyItem, running: number, ahead: ApplyItem[]): string {
-  if (item.status === 'approval') return 'aguardando sua aprovação: reinicia o app'
-  if (item.status === 'applying') return 'aplicando…'
-  if (item.status === 'applied') return item.auto ? 'aplicado automaticamente' : 'aplicado'
-  if (item.status === 'failed') return item.error ?? 'falhou'
-  if (ahead.some((i) => i.status === 'failed')) return 'parada: resolva a que falhou antes'
-  return ahead.length ? `na fila (${ahead.length + 1}ª)` : waitingLabel(running)
+/** who the request is waiting on, when it is waiting */
+function tag(item: ApplyItem): string | undefined {
+  if (item.status === 'approval') return item.deferredAt ? 'para depois' : 'precisa de você'
+  if (item.status === 'pending' && item.auto) return 'automático'
+  return undefined
 }
 
 function Row({ item, project, line }: { item: ApplyItem; project?: string; line: string }) {
-  const run = (action: (id: string) => Promise<void>) => () => void action(item.id).catch(report)
   const files = `${item.worktree}\n${item.branch} · ${item.head.slice(0, 8)}\n\n${item.files.join('\n')}`
+  const label = tag(item)
   return (
-    <li className={`aq-item aq-${item.status}`}>
+    <li className={`aq-item aq-${item.status}${item.deferredAt ? ' aq-deferred' : ''}`}>
+      {label && <span className="aq-tag">{label}</span>}
       <div className="aq-title" title={files}>{item.title}</div>
       <div className="aq-sub" title={files}>
         {project ? `${project} · ` : ''}{item.files.length === 1 ? '1 arquivo' : `${item.files.length} arquivos`}
-        {item.auto && item.status !== 'applied' ? ' · automático' : ''}
       </div>
       <div className="aq-status" role="status" title={line}>{line}</div>
-      {item.status !== 'applying' && (
-        <div className="aq-actions">
-          {item.status === 'approval' && <button className="aq-main" onClick={run((id) => api.approveApply(id))}>Aprovar</button>}
-          {item.status === 'failed' && <button className="aq-main" onClick={run((id) => api.retryApply(id))}>Tentar de novo</button>}
-          <button onClick={run((id) => api.cancelApply(id))}>
-            {item.status === 'applied' ? 'OK' : item.status === 'pending' ? 'Cancelar' : 'Descartar'}
-          </button>
-        </div>
-      )}
+      {item.status !== 'applying' && <ApplyActions item={item} />}
     </li>
   )
 }

@@ -7,23 +7,16 @@ import { claudeStream } from './claude-events.ts'
 import { runClaudeSdk } from './claude-sdk.ts'
 import { claudeEnv } from './claude-env.ts'
 import { dirname } from 'node:path'
-import { readOnlyBashRules, rtkBin, rtkSettings } from '../rtk.ts'
+import { runSettings } from './claude-settings.ts'
+import { conciseStyle } from './claude-style.ts'
+import { readOnlyBashRules, rtkBin } from '../rtk.ts'
 
 function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
   return new Promise((resolve) => {
-    execFile(cmd, [...prefix, '--version'], { timeout: 15000, windowsHide: true }, (err, out) =>
+    execFile(cmd, [...prefix, '--version'], { env: claudeEnv({}), timeout: 15000, windowsHide: true }, (err, out) =>
       resolve(err ? undefined : out.trim().split('\n')[0])
     )
   })
-}
-
-const SCAN_SANDBOX = { sandbox: { enabled: true, autoAllowBashIfSandboxed: true } }
-
-/** one `--settings` per run: the scan's sandbox and the RTK hook travel together */
-export function runSettings(tools: RunOpts['tools'], rtk: string | null): string | null {
-  const extra = tools === 'scan' ? SCAN_SANDBOX : undefined
-  if (rtk) return rtkSettings(rtk, extra)
-  return extra ? JSON.stringify(extra) : null
 }
 
 export const claudeAdapter: AgentAdapter = {
@@ -62,8 +55,6 @@ export const claudeAdapter: AgentAdapter = {
     // Bash only for read-only commands (headless mode denies the rest), compressed by RTK when installed
     // Skill loads plugin skills (superpowers…) on demand; without it threads cannot use them
     if (opts.tools === 'readonly') args.push('--allowedTools', ['Skill', ...readOnlyBashRules(!!rtk)].join(','))
-    const settings = runSettings(opts.tools, rtk)
-    if (settings) args.push('--settings', settings)
     // scan: edits only inside its throwaway folder, every Bash call inside Claude Code's sandbox
     if (opts.tools === 'scan') args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'Workflow,Read,Glob,Grep')
     if (opts.sessionId) args.push('--resume', opts.sessionId)
@@ -72,7 +63,8 @@ export const claudeAdapter: AgentAdapter = {
     if (opts.schema) args.push('--json-schema', JSON.stringify(opts.schema))
     if (opts.autocompact) args.push('--autocompact', String(opts.autocompact))
     if (opts.appendSystem) args.push('--append-system-prompt', opts.appendSystem)
-    for (const dir of opts.plugins ?? []) args.push('--plugin-dir', dir)
+    const style = conciseStyle(opts)
+    for (const dir of [...(opts.plugins ?? []), ...(style ? [style.plugin] : [])]) args.push('--plugin-dir', dir)
     const atts = opts.attachments ?? []
     const prompt = opts.prompt + attachmentText(atts)
     // images and PDFs travel as content blocks, which only the stream-json input carries
@@ -84,6 +76,7 @@ export const claudeAdapter: AgentAdapter = {
     // the account is fixed for the whole run; a token account only changes this child's env
     const account = claudeAuth().pick()
     const env = claudeEnv(account.env)
+    args.push('--settings', runSettings(opts.tools, rtk, env, style?.style))
     let finished = false
     const finish = (e: Extract<AgentEvent, { kind: 'done' }>) => {
       if (finished) return

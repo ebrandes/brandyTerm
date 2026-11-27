@@ -1,6 +1,7 @@
 // Renderer IPC for the multi-machine feature (host and client side). Every channel is `deny` for remotes.
 import { app, shell, type BrowserWindow } from 'electron'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
 import { MAX_ATTACHMENT } from '../attachment-scope.ts'
 import type { Engine } from '../engine.ts'
@@ -8,6 +9,9 @@ import { registry } from '../rpc/registry.ts'
 import { ruleOf } from '../rpc/channels.ts'
 import { browseMdns } from './browse.ts'
 import { deviceCalls } from './device-calls.ts'
+import { adapterDescriptions } from './adapters.ts'
+import { lanAddresses } from './lan.ts'
+import { openPhonePairing, peerList } from './phone-pairing.ts'
 import { RemoteHosts } from './hosts.ts'
 import { loadIdentity, renameMachine } from './identity.ts'
 import type { Remote } from './index.ts'
@@ -61,12 +65,16 @@ export function startClient({ engine, remote, getWin }: ClientIpcDeps): RemoteHo
     } else shell.showItemInFolder(file)
   })
   add('remote:status', () => remote.status())
-  add('remote:open-pairing', () => {
+  const running = (): NonNullable<ReturnType<Remote['server']>> => {
     const server = remote.server()
     const s = remote.status()
     if (!server) throw new Error(s.state === 'failed' ? portFailed(s.port) : 'Acesso remoto desligado')
-    return server.openPairing()
-  })
+    return server
+  }
+  add('remote:open-pairing', () => running().openPairing())
+  add('remote:open-phone-pairing', () => openPhonePairing({
+    server: running(), pub: trust.ownKey().pub, addresses: lanAddresses(networkInterfaces(), adapterDescriptions())
+  }))
   add('remote:close-pairing', () => { remote.server()?.closePairing() })
   const devices = deviceCalls(trust)
   add('remote:devices', () => devices.devices())
@@ -74,6 +82,12 @@ export function startClient({ engine, remote, getWin }: ClientIpcDeps): RemoteHo
   add('remote:set-terminal', (a: { pub: string; on: boolean }) => trust.setTerminal(String(a.pub), !!a.on))
   add('remote:discovered', () => hosts.discovered())
   add('remote:discover', (on: boolean) => hosts.discover(!!on))
+  add('remote:set-browser', (a: { pub: string; on: boolean }) => trust.setBrowser(String(a.pub), !!a.on))
+  // asked by the phone page; browsing stops by itself once it stops asking
+  add('remote:peers', () => {
+    hosts.discover(true)
+    return peerList(hosts.list(), hosts.discovered())
+  })
   add('remote:pair', (a: { address: string; code: string }) => hosts.pair(String(a.address), String(a.code)))
   add('remote:rename', (name: string) => {
     const m = renameMachine(String(name ?? ''))

@@ -1,0 +1,5 @@
+{
+  "name": "brandyterm-style",
+  "version": "1.0.0",
+  "description": "Output style do BrandyTerm, carregado só nas threads do Claude com a opção ligada."
+}

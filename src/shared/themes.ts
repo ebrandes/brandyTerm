@@ -1,7 +1,7 @@
 // Catálogo dos temas. As cores da interface ficam em renderer/src/themes/*.css;
 // aqui só o que o código precisa saber sem ler CSS.
 
-export type ThemeId = 'brandy' | 'meia-noite' | 'conhaque' | 'grafite' | 'papel' | 'claro'
+export type ThemeId = 'brandy' | 'brandy-flat' | 'meia-noite' | 'conhaque' | 'grafite' | 'papel' | 'claro'
 
 export interface ThemeInfo {
   id: ThemeId
@@ -15,6 +15,7 @@ const BRANDY: ThemeInfo = { id: 'brandy', name: 'Brandy', light: false, window: 
 
 export const THEMES: readonly ThemeInfo[] = [
   BRANDY,
+  { id: 'brandy-flat', name: 'Brandy Flat', light: false, window: { background: '#1d1d26', symbol: '#f0f0f6' } },
   { id: 'meia-noite', name: 'Meia-noite', light: false, window: { background: '#0f1626', symbol: '#e4ebfa' } },
   { id: 'conhaque', name: 'Conhaque', light: false, window: { background: '#1a1310', symbol: '#f3e9df' } },
   { id: 'grafite', name: 'Grafite', light: false, window: { background: '#161616', symbol: '#f5f5f5' } },

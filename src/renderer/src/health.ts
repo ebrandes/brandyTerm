@@ -14,12 +14,42 @@ export function useNow(ms = 30_000): number {
   return now
 }
 
-/** Minutes a running thread has been silent, when that looks stuck; undefined otherwise. */
-export function stalledMinutes(t: Thread, now: number): number | undefined {
+/** a call open for this long is worth saying so */
+export const LONG_TOOL_MS = 60_000
+
+export interface RunHealth {
+  /** `longo`: a call has been running for a while and the agent still signals; `sem-sinal`: nothing arrives */
+  state: 'ativo' | 'longo' | 'sem-sinal'
+  /** age of the call running now, when there is one */
+  toolSecs?: number
+  /** time since the last sign of life */
+  silentSecs: number
+}
+
+/** Whether a running thread is working or stuck; undefined when it is not running (or waits for you). */
+export function runHealth(t: Thread, now: number): RunHealth | undefined {
   if (t.state !== 'running' || t.approval) return undefined
-  const since = Date.parse(t.aliveAt ?? t.updatedAt)
-  if (!since || now - since < STALL_MS) return undefined
-  return Math.floor((now - since) / 60_000)
+  // the card's clock is coarser than the events: a time ahead of it counts as zero
+  const age = (iso: string) => Math.max(0, now - (Date.parse(iso) || now))
+  const silent = age(t.aliveAt ?? t.updatedAt)
+  const tool = t.tool ? age(t.tool.since) : undefined
+  const state = silent >= STALL_MS ? 'sem-sinal' : tool !== undefined && tool >= LONG_TOOL_MS ? 'longo' : 'ativo'
+  return { state, toolSecs: tool === undefined ? undefined : Math.floor(tool / 1000), silentSecs: Math.floor(silent / 1000) }
+}
+
+/** "45 s", "2 min 14 s", "1 h 05 min" */
+export function formatElapsed(secs: number): string {
+  const min = Math.floor(secs / 60)
+  if (!min) return `${secs} s`
+  if (min < 60) return `${min} min ${secs % 60} s`
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`
+}
+
+/** The warning for a run that stopped signalling. With a call open it may be just that call. */
+export function silenceText(h: RunHealth): string {
+  const silent = Math.floor(h.silentSecs / 60)
+  if (h.toolSecs === undefined) return `Sem sinal do agente há ${silent} min — pode estar parada.`
+  return `Comando em curso há ${Math.floor(h.toolSecs / 60)} min, sem sinal do agente há ${silent} min.`
 }
 
 export function formatTokens(n: number): string {

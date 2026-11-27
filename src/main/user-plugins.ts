@@ -5,6 +5,7 @@ import { app } from 'electron'
 import type { UserPlugin, UserPluginsState } from '../shared/types.ts'
 import { diagLog, diagLogOnChange } from './diag-log.ts'
 import { OWN_PLUGIN_NAMES } from './plugins.ts'
+import { listAdded } from './plugin-add/store.ts'
 import { countSkills } from './skills/count.ts'
 import { skillsPaths } from './skills/paths.ts'
 import { projectDirs } from './skills/project-dirs.ts'
@@ -95,7 +96,24 @@ function scan(): Found[] {
       })
     }
   }
+  out.push(...added())
   return out.sort((a, b) => Number(a.scope === 'project') - Number(b.scope === 'project') || a.name.localeCompare(b.name))
+}
+
+/** What the app's "+" installed: copies under userData, always user-wide. */
+function added(): Found[] {
+  return listAdded(app.getPath('userData'))
+    .filter((p) => existsSync(join(p.dir, '.claude-plugin', 'plugin.json')))
+    .map((p) => ({
+      id: p.id,
+      name: p.nome,
+      version: readJson(join(p.dir, '.claude-plugin', 'plugin.json'))?.version?.toString().slice(0, 12),
+      scope: 'user',
+      added: true,
+      source: p.origem,
+      dir: p.dir,
+      ...inspect(p.dir)
+    }))
 }
 
 /** Generated plugin whose skills/commands are links to ~/.claude/skills and ~/.claude/commands. */

@@ -43,6 +43,8 @@ export interface BootOpts {
   startServer?: typeof startGatewayServer
   /** app_status and queue_apply (op 'app') */
   app?: GwHandler
+  /** the browser_* tools (op 'browser'): the internal browser of this machine */
+  browser?: GwHandler
   /** the skills_* tools (op 'skills'); absent, they are refused */
   skills?: GwHandler
   /** a /skill-* thread: its gateway lists the skills tools */
@@ -127,6 +129,7 @@ async function boot(d: BootOpts, detach: (() => void)[]): Promise<Connectors> {
   sweepStaleSockets(d.userData, process.pid)
   const handle: GwHandler = (r, req, signal) => {
     if (req.op === 'app') return d.app ? d.app(r, req, signal) : Promise.reject(new Error('Fila de aplicação indisponível.'))
+    if (req.op === 'browser') return d.browser ? d.browser(r, req, signal) : Promise.reject(new Error('Navegador indisponível.'))
     if (req.op !== 'skills') return calls(r, req, signal)
     return d.skills ? d.skills(r, req, signal) : Promise.reject(new Error('Ferramentas de skills indisponíveis.'))
   }

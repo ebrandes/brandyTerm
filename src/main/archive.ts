@@ -30,7 +30,8 @@ export function archiveDirFor(stateFile: string): string {
 
 /** finished for good: never running, queued, waiting, nor done with something still pending for the user */
 export function archivable(t: Thread): boolean {
-  if (ALIVE.has(t.state) || t.approval) return false
+  // a message not sent yet would vanish from view with the thread
+  if (ALIVE.has(t.state) || t.approval || t.queued?.length) return false
   return t.state !== 'done' || !t.pending
 }
 

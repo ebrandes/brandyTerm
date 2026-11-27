@@ -8,7 +8,8 @@ import { ruleOf } from './rpc/channels.ts'
 import { killTerminal } from './terminal.ts'
 import { forgetProjectSettings } from './settings.ts'
 import {
-  canRemove, clearCoordinatorContext, forgetProjectData, renameProject, setProjectArchived
+  canRemove, clearCoordinatorContext, forgetProjectData, renameProject, setProjectAllowAll,
+  setProjectArchived
 } from './project-actions.ts'
 
 /**
@@ -39,6 +40,11 @@ export function registerProjectActionsIpc(engine: Engine, archiveDir: string): v
     const p = fromArg(a)
     return p ? saved(setProjectArchived(p, (a as { archived?: unknown }).archived === true)) : MISSING
   }, ruleOf('project:archive'))
+
+  registry.add('project:set-allow-all', (a: unknown): ActionResult => {
+    const p = fromArg(a)
+    return p ? saved(setProjectAllowAll(p, (a as { on?: unknown }).on === true)) : MISSING
+  }, ruleOf('project:set-allow-all'))
 
   registry.add('project:clear-context', (a: unknown): ActionResult => {
     const p = fromArg(a)

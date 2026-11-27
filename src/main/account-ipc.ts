@@ -3,6 +3,7 @@ import { registry } from './rpc/registry.ts'
 import { ruleOf } from './rpc/channels.ts'
 import { homedir } from 'node:os'
 import type { Accounts } from './accounts.ts'
+import { codeModeEnv } from './adapters/claude-env.ts'
 import { resolveCli } from './adapters/proc.ts'
 import { killTerminal, spawnPty } from './terminal.ts'
 
@@ -46,7 +47,7 @@ export function registerAccountIpc(accounts: Accounts): void {
       rows: Number(a.rows) || 24,
       fixedCols: true,
       // the new token must come from the browser login, not from an env token
-      env: { CLAUDE_CODE_OAUTH_TOKEN: undefined },
+      env: { ...codeModeEnv(), CLAUDE_CODE_OAUTH_TOKEN: undefined },
       onData: (data) => {
         if (saved) return
         out = (out + data.replace(ANSI, '')).slice(-8000)

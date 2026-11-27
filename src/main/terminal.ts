@@ -3,8 +3,9 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { spawn, type IPty } from '@lydell/node-pty'
 import { registry } from './rpc/registry.ts'
-import { local } from './rpc/local-only-guard.ts'
 import { ruleOf } from './rpc/channels.ts'
+import { perCaller, RemoteTerminals } from './terminal-remote.ts'
+import type { TerminalAccess } from './remote/terminal-access.ts'
 
 /**
  * Integrated terminal: one shell per project, started in the project folder on
@@ -77,26 +78,56 @@ export function spawnPty(sender: WebContents, id: string, o: PtyOpts): void {
   })
 }
 
-function open(sender: WebContents, id: string, cwd: string, cols: number, rows: number): void {
-  spawnPty(sender, id, { ...shell(), cwd, cols, rows })
-}
-
 /** the terminal copies and pastes through the system clipboard (no renderer clipboard permission needed) */
 function registerClipboardIpc(): void {
   registry.add('clipboard:read', () => clipboard.readText(), ruleOf('clipboard:read'))
   registry.add('clipboard:write', (text: string) => clipboard.writeText(String(text)), ruleOf('clipboard:write'))
 }
 
-export function registerTerminalIpc(cwdOf: (projectId: string) => string | null | undefined): void {
+/** the shells of paired devices, apart from the ones on screen here */
+let remoteShells: RemoteTerminals | undefined
+
+function startRemoteShells(access: TerminalAccess): RemoteTerminals {
+  const shells = new RemoteTerminals({
+    spawn: (cwd, cols, rows) => {
+      const { file, args } = shell()
+      return spawn(file, args, {
+        name: 'xterm-256color', cols, rows,
+        cwd: existsSync(cwd) ? cwd : homedir(),
+        env: cleanEnv({ ...process.env, TERM_PROGRAM: 'BrandyTerm' })
+      })
+    },
+    push: access.push,
+    allowed: access.allowed
+  })
+  access.onChange(() => shells.prune())
+  return shells
+}
+
+type Size = { id: string; cols: number; rows: number }
+
+export function registerTerminalIpc(cwdOf: (projectId: string) => string | null | undefined, access?: TerminalAccess): void {
   registerClipboardIpc()
-  registry.add('term:open', local((a: { id: string; cols: number; rows: number }, ctx) => {
-    const cwd = cwdOf(String(a.id))
+  const shells = (remoteShells = access && startRemoteShells(access))
+  const sized = (a: Size) => ({ id: String(a.id), cols: Number(a.cols) || 80, rows: Number(a.rows) || 24 })
+  registry.add('term:open', perCaller((a: Size, ctx) => {
+    const { id, cols, rows } = sized(a)
+    const cwd = cwdOf(id)
     if (!cwd) return false
-    open(ctx.sender as WebContents, String(a.id), cwd, Number(a.cols) || 80, Number(a.rows) || 24)
+    spawnPty(ctx.sender as WebContents, id, { ...shell(), cwd, cols, rows })
+    return true
+  }, (a: Size, device) => {
+    const { id, cols, rows } = sized(a)
+    const cwd = cwdOf(id)
+    if (!cwd || !shells || !access?.allowed(device, id)) return false
+    shells.open(device, id, cwd, cols, rows)
     return true
   }), ruleOf('term:open'))
-  registry.add('term:write', local((a: { id: string; data: string }) => ptys.get(String(a.id))?.write(String(a.data))), ruleOf('term:write'))
-  registry.add('term:resize', local((a: { id: string; cols: number; rows: number }) => {
+  registry.add('term:write', perCaller(
+    (a: { id: string; data: string }) => void ptys.get(String(a.id))?.write(String(a.data)),
+    (a, device) => shells?.write(device, String(a.id), String(a.data))
+  ), ruleOf('term:write'))
+  registry.add('term:resize', perCaller((a: Size) => {
     const cols = Math.max(Number(a.cols) || 0, 20)
     const rows = Math.max(Number(a.rows) || 0, 5)
     try {
@@ -105,8 +136,11 @@ export function registerTerminalIpc(cwdOf: (projectId: string) => string | null 
     } catch {
       // the shell may have just exited
     }
-  }), ruleOf('term:resize'))
-  registry.add('term:kill', local((id: string) => killTerminal(String(id))), ruleOf('term:kill'))
+  }, (a, device) => shells?.resize(device, String(a.id), Number(a.cols), Number(a.rows))), ruleOf('term:resize'))
+  registry.add('term:kill', perCaller(
+    (id: string) => killTerminal(String(id)),
+    (id, device) => shells?.kill(device, String(id))
+  ), ruleOf('term:kill'))
 }
 
 export function killTerminal(id: string): void {
@@ -115,5 +149,6 @@ export function killTerminal(id: string): void {
 }
 
 export function killAllTerminals(): void {
+  remoteShells?.killAll()
   for (const id of [...ptys.keys()]) killTerminal(id)
 }

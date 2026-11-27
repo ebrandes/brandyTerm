@@ -46,6 +46,8 @@
 .rp-device { display: flex; align-items: flex-start; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
 .rp-device-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .rp-device-name { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-qr { width: 100%; max-width: 240px; align-self: center; border-radius: 8px; }
+.rp-typed { grid-template-columns: auto; font-size: 24px; letter-spacing: .2em; }
 .rp-device-sub { font-size: 11px; color: var(--faint); }
 .rp-check { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--faint); margin-top: 2px; }
 .rp-check input:disabled { cursor: not-allowed; }

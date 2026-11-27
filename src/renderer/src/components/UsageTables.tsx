@@ -3,7 +3,7 @@ import { formatTokens } from '../health'
 
 const KIND: Record<string, string> = {
   coordinator: 'coordenador', plan: 'thread (plano)', work: 'thread (execução)', report: 'resumo', router: 'roteador',
-  memory: 'memória', compact: 'compactação', scan: 'varredura', other: 'outros'
+  memory: 'memória', compact: 'compactação', scan: 'varredura', general: 'chat geral', other: 'outros'
 }
 const pct = (v: number | null) => (v === null ? '—' : `${v}%`)
 const tokens = (v: number | null) => (v === null ? '—' : formatTokens(v))

@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { PluginInfo } from '../shared/types.ts'
+import { codeModeEnv } from './adapters/claude-env.ts'
 import { resolveCli } from './adapters/proc.ts'
 import { economizerProblem, readMachine } from './codex-economy.ts'
 import { diagLog, diagLogOnChange } from './diag-log.ts'
@@ -177,7 +178,8 @@ async function runInstall(id: string, force: boolean): Promise<InstallResult> {
 
 function claudeInstall(cli: { cmd: string; prefix: string[] }, spec: string): Promise<{ ok: boolean; error?: string }> {
   return new Promise((resolve) => {
-    const child = spawn(cli.cmd, [...cli.prefix, 'plugin', 'install', spec], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const env = { ...process.env, ...codeModeEnv() }
+    const child = spawn(cli.cmd, [...cli.prefix, 'plugin', 'install', spec], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     child.stdout.on('data', (d) => (out += d))
     child.stderr.on('data', (d) => (out += d))

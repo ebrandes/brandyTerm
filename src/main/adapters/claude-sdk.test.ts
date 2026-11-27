@@ -31,3 +31,11 @@ test('claude non-work runs have no mcpServers', () => {
     assert.equal(o.allowedTools?.some((t) => t.startsWith('mcp__brandy__')), false)
   }
 })
+
+// project "allow all" answers inside canUseTool: the SDK itself must never be told to skip permissions
+test('claude work threads keep the default permission mode, with every request going through canUseTool', () => {
+  const o = buildOptions({ cwd: '/w', prompt: 'x', tools: 'work', thread }, {}, canUse)
+  assert.equal(o.permissionMode, 'default')
+  assert.equal(o.canUseTool, canUse)
+  assert.equal(o.allowDangerouslySkipPermissions, undefined)
+})

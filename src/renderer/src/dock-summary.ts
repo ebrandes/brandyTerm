@@ -10,7 +10,7 @@ export interface DockSummary {
   ports: number[]
   /** "40,0 mil (13%)", absent before the coordinator reports any use */
   context: string | undefined
-  /** new threads skip approvals: a security choice, so it never hides */
+  /** new threads or this whole project skip approvals: a security choice, so it never hides */
   allowAll: boolean
 }
 

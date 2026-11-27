@@ -1,3 +1,4 @@
+import { OPEN_DECISION } from '../shared/apply-pending.ts'
 import { pendingDecision } from '../shared/ask-detect.ts'
 import type { Message, Thread } from '../shared/types.ts'
 import type { AgentEvent } from './adapters/types.ts'
@@ -42,7 +43,7 @@ export function settleThread(t: Thread, done: Extract<AgentEvent, { kind: 'done'
 /** The question of a summary that only says a decision of the user is still open. */
 export function openDecision(summary: string): Thread['question'] {
   const open = pendingDecision(summary)
-  return open ? { text: `A thread terminou com uma decisão sua em aberto: ${open}` } : undefined
+  return open ? { text: `${OPEN_DECISION}${open}` } : undefined
 }
 
 export function awaitUser(t: Thread, q: NonNullable<Thread['question']>): void {

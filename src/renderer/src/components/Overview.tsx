@@ -3,6 +3,7 @@ import type { Project, Thread } from '../types'
 import { ThreadCard } from './ThreadCard'
 import { ResolvedGroup } from './ResolvedGroup'
 import { OverviewDock } from './OverviewDock'
+import { BrowserDock } from './browser/BrowserDock'
 
 interface Props {
   project: Project
@@ -12,18 +13,12 @@ interface Props {
   onBoard: () => void
   /** app setting: new threads start with "permitir tudo" */
   allowAllThreads: boolean
-  /** app setting: keep the machine awake while work runs */
-  keepAwake: boolean
-  /** app setting: native notifications */
-  notifications: boolean
-  /** app setting: compact an idle coordinator's context */
-  idleCompact: boolean
-  /** remote access is on or another machine is paired (showRemoteToggle) */
-  showRemote: boolean
+  /** opens the settings window */
+  onSettings: () => void
 }
 
 export function Overview(props: Props) {
-  const { project, selectedId, onSelect, onCancel, onBoard, allowAllThreads, keepAwake, notifications, idleCompact, showRemote } = props
+  const { project, selectedId, onSelect, onCancel, onBoard, allowAllThreads, onSettings } = props
   const count = (s: Thread['state']) => project.threads.filter((t) => t.state === s).length
   const parts: string[] = []
   if (count('running')) parts.push(`${count('running')} em execução`)
@@ -46,6 +41,8 @@ export function Overview(props: Props) {
       <header className="overview-header">
         <div className="overview-title">
           <h2>Visão do projeto</h2>
+          {/* the floating square; once the browser is closed, a button here */}
+          <BrowserDock />
           <button className="icon-btn" onClick={onBoard} aria-label="Abrir quadro dos agentes" title="Quadro dos agentes (⌘B)">
             <LayoutGrid size={15} />
           </button>
@@ -70,14 +67,7 @@ export function Overview(props: Props) {
         )}
       </div>
 
-      <OverviewDock
-        project={project}
-        allowAllThreads={allowAllThreads}
-        keepAwake={keepAwake}
-        notifications={notifications}
-        idleCompact={idleCompact}
-        showRemote={showRemote}
-      />
+      <OverviewDock project={project} allowAllThreads={allowAllThreads} onSettings={onSettings} />
     </aside>
   )
 }

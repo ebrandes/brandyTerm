@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { Archive, Copy, Eraser, Folder, FolderOpen, Pencil, Trash2, X } from 'lucide-react'
+import { memo, useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { Archive, Copy, Eraser, Folder, FolderOpen, Pencil, ShieldCheck, Trash2, X } from 'lucide-react'
 import type { Project } from '../types'
 import { ProjectStatusDot } from './ProjectStatusDot'
 import { ProjectContextMenu, type MenuItem } from './ProjectContextMenu'
@@ -7,6 +7,8 @@ import { busyReason } from '../../../shared/project-busy.ts'
 import { copyablePath, folderOs, revealLabel } from '../../../shared/project-menu-labels.ts'
 import { errorText, report, showNotice } from '../notice'
 import { api } from '../api'
+
+const PROJECT_ALLOW_TIP = 'Permitindo tudo: as threads deste projeto não pedem aprovação de comandos e edições'
 
 export type ProjectAsk = 'remove' | 'clear'
 
@@ -24,7 +26,7 @@ const failed = (r: { ok: boolean; error?: string } | undefined) => {
 }
 
 /** a project in the sidebar: click opens it; right-click, Shift+F10 or the menu key opens its actions; F2 renames */
-export function ProjectRow({ project: p, active, lastSeen, onSelect, onAsk }: Props) {
+function Row({ project: p, active, lastSeen, onSelect, onAsk }: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -81,6 +83,11 @@ export function ProjectRow({ project: p, active, lastSeen, onSelect, onAsk }: Pr
     {
       id: 'archive', label: 'Arquivar', icon: <Archive size={14} />,
       run: () => void api.setProjectArchived({ projectId: p.id, archived: true }).then(failed, report)
+    },
+    {
+      id: 'allow-all', label: p.allowAll ? 'Voltar a pedir aprovação' : 'Permitir tudo neste projeto', icon: <ShieldCheck size={14} />,
+      disabled: p.demo ? 'Projeto de demonstração.' : remote ? `Só dá para mudar em ${p.machine?.name ?? 'outra máquina'}.` : null,
+      run: () => void api.setProjectAllowAll({ projectId: p.id, on: !p.allowAll }).then(failed, report)
     },
     {
       id: 'clear', label: 'Limpar contexto do coordenador', icon: <Eraser size={14} />, separated: true,
@@ -141,6 +148,11 @@ export function ProjectRow({ project: p, active, lastSeen, onSelect, onAsk }: Pr
           <Folder size={15} />
           <span className="project-name">{p.name}</span>
           {p.demo && <span className="tag">demo</span>}
+          {p.allowAll && (
+            <span className="project-allow" title={PROJECT_ALLOW_TIP} role="img" aria-label="Permitindo tudo">
+              <ShieldCheck size={13} aria-hidden />
+            </span>
+          )}
           <ProjectStatusDot project={p} lastSeen={lastSeen} selected={active} />
         </button>
       )}
@@ -161,3 +173,5 @@ export function ProjectRow({ project: p, active, lastSeen, onSelect, onAsk }: Pr
     </div>
   )
 }
+
+export const ProjectRow = memo(Row)

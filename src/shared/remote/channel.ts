@@ -4,7 +4,7 @@ import {
   FrameCipher, fromB64, initiatorFinish, initiatorStart, responderReply, toB64,
   type Hello1, type Hello2, type KeyPair, type SessionKeys
 } from './crypto.ts'
-import type { MachineInfo } from './machine.ts'
+import type { PeerInfo } from './machine.ts'
 import { decodeFrame, PROTOCOL_VERSION, type Frame, type Socket } from './protocol.ts'
 
 const enc = new TextEncoder()
@@ -33,10 +33,10 @@ export class SecureChannel {
 
   private readonly sock: Socket
   private readonly cipher: FrameCipher
-  readonly peer: MachineInfo
+  readonly peer: PeerInfo
   readonly peerPub: string
 
-  constructor(sock: Socket, cipher: FrameCipher, peer: MachineInfo, peerPub: string) {
+  constructor(sock: Socket, cipher: FrameCipher, peer: PeerInfo, peerPub: string) {
     this.sock = sock
     this.cipher = cipher
     this.peer = peer
@@ -162,7 +162,7 @@ interface Role {
   onReady?: () => void
 }
 
-function establish(sock: Socket, me: MachineInfo, timeoutMs: number, role: Role): Promise<SecureChannel> {
+function establish(sock: Socket, me: PeerInfo, timeoutMs: number, role: Role): Promise<SecureChannel> {
   return new Promise((resolve, reject) => {
     let cipher: FrameCipher | null = null
     let peerPub = ''
@@ -226,7 +226,7 @@ function parseJson(text: string): Record<string, unknown> {
 }
 
 export function connectChannel(
-  sock: Socket, own: KeyPair, peerPub: Uint8Array, me: MachineInfo, timeoutMs = 2000
+  sock: Socket, own: KeyPair, peerPub: Uint8Array, me: PeerInfo, timeoutMs = 2000
 ): Promise<SecureChannel> {
   const { msg, e } = initiatorStart(own)
   return establish(sock, me, timeoutMs, {
@@ -241,7 +241,7 @@ export function connectChannel(
 }
 
 export function acceptChannel(
-  sock: Socket, own: KeyPair, trusted: (pub: Uint8Array) => boolean, me: MachineInfo, timeoutMs = 2000,
+  sock: Socket, own: KeyPair, trusted: (pub: Uint8Array) => boolean, me: PeerInfo, timeoutMs = 2000,
   onReady?: () => void
 ): Promise<SecureChannel> {
   return establish(sock, me, timeoutMs, {

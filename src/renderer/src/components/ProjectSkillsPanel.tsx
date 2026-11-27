@@ -5,10 +5,13 @@ import { skillsSummary, viewPlugins } from '../plugin-list'
 import { SideSection } from './SideSection'
 import { SkillRowView } from './SkillRowView'
 import { SkillsLibraryFooter } from './SkillsLibraryFooter'
+import { RemoveAddedButton } from '../plugins/RemoveAddedButton'
 import './userplugins.css'
 
 interface Props {
   view: ProjectSkillsView
+  /** ids of the packages installed by the app: only these can be removed */
+  added: string[]
   projectId: string
   projectName: string
   /** the library repo, `dono/repo` or a URL */
@@ -16,7 +19,7 @@ interface Props {
 }
 
 /** Sidebar "Skills" of the selected project: each switch changes only this project's list. */
-export function ProjectSkillsPanel({ view, projectId, projectName, library }: Props) {
+export function ProjectSkillsPanel({ view, added, projectId, projectName, library }: Props) {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -43,7 +46,13 @@ export function ProjectSkillsPanel({ view, projectId, projectName, library }: Pr
         <input className="up-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar skill ou plugin…" aria-label="Buscar skill ou plugin" />
       )}
       {shown.rows.map((r) => (
-        <SkillRowView key={r.id} row={r} busy={busy} onToggle={(v) => void run(() => api.toggleSkill({ projectId, id: r.id, on: v }))} />
+        <SkillRowView
+          key={r.id}
+          row={r}
+          busy={busy}
+          action={added.includes(r.id) && <RemoveAddedButton id={r.id} name={r.name} />}
+          onToggle={(v) => void run(() => api.toggleSkill({ projectId, id: r.id, on: v }))}
+        />
       ))}
       {shown.searchable && !shown.matches && <p className="up-hint">Nada encontrado.</p>}
       {shown.canExpand && (

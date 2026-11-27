@@ -73,7 +73,9 @@ export function runOnce(adapter: AgentAdapter, opts: RunOpts, onEvent?: (e: Agen
     cancel: () => {
       cancelled = true
       current.cancel()
-    }
+    },
+    // always the current execution: an account switch replaces it
+    push: (text, attachments) => current.push?.(text, attachments) ?? false
   }
   const result = done.then(() => {
     recordRun(adapter.id, opts, r)

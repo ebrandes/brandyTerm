@@ -6,13 +6,15 @@ import { discoverPlugins, installPlugin } from './plugins.ts'
 import { validAttachments } from './attachments.ts'
 import { setUserPlugin, userPluginsState } from './user-plugins.ts'
 import { registerSkillsIpc } from './skills-ipc.ts'
+import { registerPluginAddIpc } from './plugin-add/ipc.ts'
 import { refreshSkills } from './skills/wiring.ts'
 import { updateSettings } from './settings.ts'
 import { registry } from './rpc/registry.ts'
 import { ruleOf } from './rpc/channels.ts'
 import { reportThreadById } from './thread-report-host.ts'
 import { ownedProcess } from './owns-process.ts'
-import type { AppSettings } from '../shared/types.ts'
+import { registerQueueIpc } from './queue-ipc.ts'
+import type { SettingsPatch } from '../shared/types.ts'
 
 export interface AppIpcDeps {
   engine: Engine
@@ -92,13 +94,14 @@ export function registerAppIpc({ engine, getWin, pushState }: AppIpcDeps): void 
     engine.respondApproval(String(a.projectId), String(a.threadId), String(a.id), d)
   }, ruleOf('thread:approve'))
   registry.add('thread:allowAll', (a: { projectId: string; threadId: string; on: boolean }) => engine.setAllowAll(String(a.projectId), String(a.threadId), !!a.on), ruleOf('thread:allowAll'))
-  registry.add('settings:set', (patch: Partial<AppSettings>) => {
+  registry.add('settings:set', (patch: SettingsPatch) => {
     engine.state.settings = updateSettings(patch ?? {})
     engine.touch()
   }, ruleOf('settings:set'))
   registry.add('thread:report', (a: { projectId: string; threadId: string }) => reportThreadById(engine, String(a.projectId), String(a.threadId)), ruleOf('thread:report'))
   registry.add('thread:resolve', (a: { projectId: string; threadId: string }) => engine.resolveThread(String(a.projectId), String(a.threadId)), ruleOf('thread:resolve'))
   registry.add('thread:retire', (a: { projectId: string; threadId: string }) => engine.retireThread(String(a.projectId), String(a.threadId)), ruleOf('thread:retire'))
+  registerQueueIpc(engine)
   registry.add('thread:cancel', (a: { projectId: string; threadId: string }) =>
     engine.cancelThread(String(a.projectId), String(a.threadId)),
     ruleOf('thread:cancel'))
@@ -110,4 +113,5 @@ export function registerAppIpc({ engine, getWin, pushState }: AppIpcDeps): void 
     pushState()
   }, ruleOf('userPlugins:set'))
   registerSkillsIpc(engine, pushState)
+  registerPluginAddIpc({ engine, getWin, pushState, userData: app.getPath('userData') })
 }

@@ -9,9 +9,7 @@ import { resolveCli, type ResolvedCli } from './adapters/proc.ts'
 import type { RunOpts } from './adapters/types.ts'
 import { diagLogOnChange } from './diag-log.ts'
 import { codexRtkHook, type CodexHook } from './tool-health.ts'
-
-/** per-run hooks and trust records were verified from this version on */
-const MIN_CODEX = [0, 171, 0]
+import { versionProblem } from './codex-version.ts'
 
 export interface Machine {
   platform: NodeJS.Platform
@@ -23,14 +21,6 @@ export interface Machine {
   rtkBin: string | null
   /** the user's own RTK hook in ~/.codex */
   rtkHook: CodexHook
-}
-
-function versionProblem(text: string | null): string | null {
-  const found = /(\d+)\.(\d+)\.(\d+)/.exec(text ?? '')
-  const parts = found?.slice(1).map(Number)
-  const diff = parts && MIN_CODEX.map((min, i) => parts[i] - min).find((d) => d)
-  if (parts && (diff ?? 0) >= 0) return null
-  return `Codex ${found?.[0] ?? 'de versão desconhecida'} sem hooks por execução verificados: atualize para ${MIN_CODEX.join('.')} ou mais novo`
 }
 
 export const supportsHooks = (m: Machine): boolean => !versionProblem(m.codexVersion)

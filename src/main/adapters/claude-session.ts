@@ -75,6 +75,14 @@ export class SdkSession {
     })
   }
 
+  /** adds a message to the turn in progress; false when there is none */
+  push(message: SDKUserMessage): boolean {
+    if (this.closed || !this.onMessage) return false
+    this.queue.push(message)
+    this.wake?.()
+    return true
+  }
+
   close(): void {
     if (this.closed) return
     this.closed = true

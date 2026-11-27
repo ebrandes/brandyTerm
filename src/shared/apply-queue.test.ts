@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { approve, cancel, enqueue, nextAction, retry, settle, visibleItems, waitingLabel, IDLE_WINDOW_MS, SETTLE_MS } from './apply-queue.ts'
+import { approve, cancel, enqueue, nextAction, retry, settle, visibleItems, statusLine, IDLE_WINDOW_MS, SETTLE_MS } from './apply-queue.ts'
 import type { ApplyItem, ApplyStatus } from './apply-queue.ts'
 
 const item = (id: string, status: ApplyStatus = 'approval', over: Partial<ApplyItem> = {}): ApplyItem => ({
@@ -64,7 +64,17 @@ test('one at a time; a failed item holds the queue until retried or discarded', 
   assert.deepEqual(nextAction([item('u')], 0, NOW, quiet), { wait: 'empty' })
 })
 
-test('waiting label', () => {
-  assert.equal(waitingLabel(3), 'aguardando threads terminarem (3 rodando)')
-  assert.equal(waitingLabel(0), 'aplicando em instantes')
+test('status line tells waiting for the user apart from waiting for the threads', () => {
+  const core = item('a', 'approval', { files: ['README.md', 'src/main/x.ts', 'package.json'] })
+  assert.equal(statusLine(core, 2, []), 'aguarda sua aprovação: reinicia o BrandyTerm (src/main/x.ts +1)')
+  assert.equal(statusLine(item('a', 'approval', { files: ['src/main/x.ts'] }), 0, []), 'aguarda sua aprovação: reinicia o BrandyTerm (src/main/x.ts)')
+  assert.equal(statusLine(item('a'), 0, []), 'aguarda sua aprovação: reinicia o BrandyTerm')
+  const auto = item('b', 'pending', { auto: true })
+  assert.equal(statusLine(auto, 3, []), 'aprovação não necessária · aguarda as threads terminarem (3 rodando)')
+  assert.equal(statusLine(auto, 0, []), 'aprovação não necessária · aplicando em instantes')
+  assert.equal(statusLine(item('c', 'pending'), 1, []), 'aprovada · aguarda as threads terminarem (1 rodando)')
+  assert.equal(statusLine(auto, 0, [item('x', 'pending')]), 'aprovação não necessária · na fila (2ª)')
+  assert.equal(statusLine(auto, 0, [item('x', 'failed')]), 'parada: resolva a que falhou antes')
+  assert.equal(statusLine(item('d', 'applied', { auto: true }), 0, []), 'aplicado automaticamente')
+  assert.equal(statusLine(item('e', 'failed', { error: 'x' }), 0, []), 'x')
 })

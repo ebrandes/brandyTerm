@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import type { ThreadRef } from '../../shared/connectors.ts'
 import type { CatalogItem } from '../../shared/types.ts'
+import { codeModeEnv } from '../adapters/claude-env.ts'
 import { resolveCli } from '../adapters/proc.ts'
 import type { GwHandler } from '../connectors/gateway-server.ts'
 import type { Engine } from '../engine.ts'
@@ -28,12 +29,13 @@ import { projectView, type ToggleDeps } from './view.ts'
 export const paths = (): SkillsPaths => skillsPaths(app.getPath('userData'))
 
 /** A CLI from PATH; when it is missing or can't start, code 1 with the reason. */
-function cli(name: string, timeout?: number): CliRun {
+function cli(name: string, timeout?: number, extra: () => NodeJS.ProcessEnv = () => ({})): CliRun {
   return (args) =>
     new Promise((resolve) => {
       const c = resolveCli(name)
       if (!c) return resolve({ code: 1, out: `${name} não encontrado no PATH` })
-      const child = spawn(c.cmd, [...c.prefix, ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], timeout })
+      const env = { ...process.env, ...extra() }
+      const child = spawn(c.cmd, [...c.prefix, ...args], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], timeout })
       let out = ''
       child.stdout.on('data', (d) => (out += d))
       child.stderr.on('data', (d) => (out += d))
@@ -41,7 +43,7 @@ function cli(name: string, timeout?: number): CliRun {
       child.on('close', (code) => resolve({ code: code ?? 1, out: out.trim() }))
     })
 }
-const claude = cli('claude')
+const claude = cli('claude', undefined, codeModeEnv)
 const gh = cli('gh', 15_000)
 
 /** Stores this machine knows, by name → where they come from (`dono/repo`, a URL or a path). */

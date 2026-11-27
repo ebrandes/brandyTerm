@@ -1,0 +1,20 @@
+// Paths named in chat messages: what the main process answers about them, and what the renderer may ask. Pure.
+
+/** a cited path that exists on this machine's disk */
+export interface ResolvedPath {
+  /** absolute, with symbolic links followed */
+  path: string
+  kind: 'file' | 'dir'
+  /** relative to the project folder, "/" separated; absent when it lives outside it */
+  rel?: string
+  /** the default app may open it (documents, media and plain folders; never programs or scripts) */
+  canOpen: boolean
+}
+
+export interface FileLinksApi {
+  /** one answer per path, in order; null when nothing is there. Earlier paths help resolve later relative ones */
+  resolve(a: { projectId: string; paths: string[] }): Promise<(ResolvedPath | null)[]>
+  open(path: string): Promise<{ ok: boolean; error?: string }>
+  /** shows the item selected in Finder / Explorer */
+  reveal(path: string): Promise<{ ok: boolean; error?: string }>
+}

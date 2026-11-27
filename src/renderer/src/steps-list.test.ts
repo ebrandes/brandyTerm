@@ -1,4 +1,4 @@
-// Guards the "N ações" list of the run panel (Chat.tsx RunPanel, .steps in styles.css).
+// Guards the "N ações" list of the run panel (RunPanel.tsx, .steps in styles.css).
 // Bug: the list is a flex column capped by max-height, and each item has overflow: hidden,
 // so its automatic min-height is 0. With many actions (main keeps up to 60) the items were
 // shrunk to under 1px each instead of scrolling: the group opened with only the tree line.

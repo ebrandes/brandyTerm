@@ -23,8 +23,9 @@ export class ThreadApprovals {
     this.touch = touch
   }
 
-  ask(t: Thread, a: ApprovalAsk): Promise<ApprovalDecision> {
-    if ((t.allowAll && !a.connector) || covered(t.allow, a)) return Promise.resolve('allow')
+  /** `projectAll` is the project's "permitir tudo", read by the caller at each request; it writes nothing on the thread */
+  ask(t: Thread, a: ApprovalAsk, projectAll = false): Promise<ApprovalDecision> {
+    if (((t.allowAll || projectAll) && !a.connector) || covered(t.allow, a)) return Promise.resolve('allow')
     return new Promise((resolve) => {
       const id = randomUUID()
       const done = (d: ApprovalDecision) => {

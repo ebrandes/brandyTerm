@@ -7,7 +7,7 @@
 export interface GwRequest {
   id: number
   token: string
-  op: 'list' | 'tools' | 'call' | 'cancel' | 'skills' | 'app'
+  op: 'list' | 'tools' | 'call' | 'cancel' | 'skills' | 'app' | 'browser'
   name?: string
   tool?: string
   args?: unknown

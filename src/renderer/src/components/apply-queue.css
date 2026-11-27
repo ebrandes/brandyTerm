@@ -3,16 +3,14 @@
 .aq .side-title { margin-bottom: 6px; }
 .aq ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .aq-item { padding: 8px 10px; border: 1px solid var(--line-hi); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.aq-approval { border-color: var(--accent-line); }
+.aq-approval:not(.aq-deferred) { border-color: var(--accent-line); }
 .aq-failed { border-color: color-mix(in srgb, var(--red) 50%, transparent); }
+.aq-tag { align-self: flex-start; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line-hi); font-size: 10.5px; color: var(--faint); }
+.aq-approval:not(.aq-deferred) .aq-tag { border-color: var(--amber); color: var(--amber); font-weight: 600; }
+.aq-approval:not(.aq-deferred) .aq-status { color: var(--text); }
 .aq-title { font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
 .aq-sub { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aq-status { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .aq-pending .aq-status, .aq-applying .aq-status { color: var(--yellow); }
 .aq-applied .aq-status { color: var(--green); }
 .aq-failed .aq-status { color: var(--red); }
-.aq-actions { display: flex; gap: 6px; padding-top: 3px; }
-.aq-actions button { padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line-hi); font-size: 11.5px; color: var(--muted); }
-.aq-actions button:hover { color: var(--text); background: var(--card-hi); }
-.aq-actions .aq-main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.aq-actions .aq-main:hover { color: var(--on-accent); background: var(--accent); filter: brightness(1.08); }

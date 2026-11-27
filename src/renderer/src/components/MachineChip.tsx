@@ -1,9 +1,10 @@
-import { Apple, Monitor, Terminal } from 'lucide-react'
+import { Apple, Monitor, Smartphone, Terminal } from 'lucide-react'
 import type { MachineOs } from '../../../shared/remote/machine.ts'
 import type { Project } from '../types'
 import './machine.css'
 
-export function OsIcon({ os, size = 12 }: { os: MachineOs; size?: number }) {
+export function OsIcon({ os, size = 12 }: { os: MachineOs | 'phone'; size?: number }) {
+  if (os === 'phone') return <Smartphone size={size} />
   if (os === 'mac') return <Apple size={size} />
   if (os === 'windows') return <Monitor size={size} />
   return <Terminal size={size} />

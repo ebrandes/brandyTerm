@@ -1,0 +1,29 @@
+/* Pairing, the terminal and the mirrored browser. */
+.m-code { text-align: center; font-family: var(--mono); font-size: 26px; letter-spacing: .2em; text-transform: uppercase; }
+.m-code.long { font-size: 17px; letter-spacing: .08em; }
+
+.m-term { flex: 1; min-height: 0; padding: 6px 4px; background: var(--term-bg); overflow: hidden; }
+.m-keys { flex: none; display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; background: var(--side); }
+.m-keys button { flex: 1 0 auto; min-width: 46px; min-height: 42px; padding: 4px 10px; background: var(--card); border: 1px solid var(--line-hi); border-radius: 8px; font-size: 14px; white-space: nowrap; }
+.m-keys button:active { background: var(--card-hi); }
+.m-term + .m-keys { padding-bottom: calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+
+/* the mirrored browser takes the whole screen, over the 720px column */
+.m-mirror { position: fixed; z-index: 3; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); display: flex; flex-direction: column; background: var(--bg); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.m-mirror .m-header { min-height: 48px; padding-top: calc(2px + env(safe-area-inset-top)); padding-bottom: 2px; }
+.m-address { flex: none; display: flex; gap: 2px; padding: 4px 8px; background: var(--side); border-bottom: 1px solid var(--line); }
+.m-address button { flex: none; min-width: 40px; min-height: 40px; font-size: 18px; }
+.m-address input { flex: 1; padding-top: 7px; padding-bottom: 7px; }
+.m-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--media-bg); touch-action: none; }
+.m-surface { position: absolute; inset: 0; }
+.m-screen { display: block; width: 100%; height: auto; transform-origin: 0 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.m-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 999px; overflow: hidden; }
+.m-zoom button { min-width: 46px; min-height: 44px; font-size: 20px; }
+.m-zoom button.level { min-width: 58px; font-size: 13px; font-weight: 650; }
+.m-stage > .m-hint { padding: 16px; text-align: center; }
+.m-keyboard { flex: none; background: var(--side); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.m-keyboard > p { margin: 6px 12px 0; }
+.m-keyboard .m-keys { padding-top: 6px; padding-bottom: 6px; }
+.m-field { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; }
+.m-field > input { flex: 1; }
+.m-field label { display: flex; align-items: center; gap: 6px; min-height: 44px; }

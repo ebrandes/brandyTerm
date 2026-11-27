@@ -1,5 +1,8 @@
 // What a remote device may see of the app state, and which calls it may make about which projects. Pure.
+import { homedir } from 'node:os'
 import type { AppState } from '../../shared/types.ts'
+import { isAddedId } from '../../shared/plugin-add.ts'
+import { hiddenFromRemote } from './hidden.ts'
 import type { ConnectorView, RemoteConnectorView } from '../../shared/connectors.ts'
 import { SCOPED, UNSCOPED, projectOf } from '../../shared/remote/scope.ts'
 
@@ -9,16 +12,17 @@ export const HIDDEN = 'Projeto não disponível remotamente'
 export const OUTSIDE = 'Fora do projeto'
 
 // Settings a remote device may see (allowlist: anything new stays local until listed here).
-const SETTINGS_SHOWN = ['keepAwake', 'allowAllThreads', 'idleCompact'] as const
+const SETTINGS_SHOWN = ['keepAwake', 'allowAllThreads', 'idleCompact', 'theme'] as const
 
 /**
  * The state a paired client gets, as an allowlist: visible projects, agents, accounts without secrets, the user
  * plugins of visible projects and the settings listed above. Installed plugins (local folders, report paths), the
  * machine and any field added later stay on the host until listed here.
  */
-export function filterState(s: AppState): AppState {
+export function filterState(s: AppState, home: string = homedir()): AppState {
   const { accounts, settings } = s
-  const out: AppState = { projects: s.projects.filter(p => !p.remoteHidden), agents: s.agents, plugins: [] }
+  const hidden = hiddenFromRemote(home)
+  const out: AppState = { projects: s.projects.filter(p => !hidden(p)), agents: s.agents, plugins: [] }
   if (accounts) {
     out.accounts = {
       list: accounts.list.map(a => ({
@@ -31,7 +35,9 @@ export function filterState(s: AppState): AppState {
   }
   if (s.userPlugins) {
     const paths = new Set(out.projects.map(p => p.path).filter((p): p is string => !!p))
-    out.userPlugins = { ...s.userPlugins, list: s.userPlugins.list.filter(u => pluginVisible(u.id, paths)) }
+    // where an added plugin came from can be a folder of this machine
+    const list = s.userPlugins.list.filter(u => pluginVisible(u.id, paths)).map(({ source: _s, ...u }) => u)
+    out.userPlugins = { ...s.userPlugins, list }
   }
   if (s.connectors) {
     // only what the "Só em <máquina>" warning needs: no command, args, url, key names, projects or login cards.
@@ -66,15 +72,18 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 export type Authorized = { ok: true; arg: unknown } | { ok: false; error: string }
 
 /** Decides whether a remote call may proceed, and with which argument (archive:list is filtered). */
-export function authorize(channel: string, arg: unknown, state: AppState): Authorized {
-  const visible = (id: string): boolean => state.projects.some(p => p.id === id && !p.remoteHidden)
+export function authorize(channel: string, arg: unknown, state: AppState, home: string = homedir()): Authorized {
+  const hidden = hiddenFromRemote(home)
+  const visible = (id: string): boolean => state.projects.some(p => p.id === id && !hidden(p))
   if (channel === 'archive:list') {
     return { ok: true, arg: Array.isArray(arg) ? arg.filter((id): id is string => typeof id === 'string' && visible(id)) : [] }
   }
   if (channel === 'userPlugins:set') {
     const id = isObj(arg) ? arg.id : undefined
     if (typeof id !== 'string') return { ok: false, error: HIDDEN }
-    const paths = new Set(state.projects.filter(p => !p.remoteHidden && p.path).map(p => p.path as string))
+    // what was added here is only turned on here: its code runs on this machine
+    if (isAddedId(id) && isObj(arg) && arg.on) return { ok: false, error: HIDDEN }
+    const paths = new Set(state.projects.filter(p => p.path && !hidden(p)).map(p => p.path as string))
     return pluginVisible(id, paths) ? { ok: true, arg } : { ok: false, error: HIDDEN }
   }
   if (channel in SCOPED) {

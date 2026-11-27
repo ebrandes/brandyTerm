@@ -3,4 +3,5 @@
 .overview-footer-row > span { overflow: hidden; text-overflow: ellipsis; }
 .overview-footer strong { color: var(--muted); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .overview-footer strong.warn { color: var(--yellow); }
-.overview-footer select { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; font: inherit; padding: 1px 4px; }
+.overview-footer-allow { display: flex; align-items: center; gap: 5px; padding: 2px 0; font: inherit; color: var(--yellow); text-align: left; }
+.overview-footer-allow:hover { text-decoration: underline; }

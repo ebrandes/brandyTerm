@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { corrections, escalated, qualityRow } from '../shared/thread-quality.ts'
+import { corrections, escalated, qualityRow, threadTokens } from '../shared/thread-quality.ts'
 import type { Message, Thread } from '../shared/types.ts'
 import type { LedgerEntry } from '../shared/usage-report.ts'
 import { compareSavers, verdictOf } from './usage-compare.ts'
@@ -76,4 +76,10 @@ test('rtk days far above the median are listed apart', () => {
   const row = rtkRow('p', json, '2026-11')!
   assert.deepEqual([row.saved, row.savedWithoutPeaks, row.peaks.length], [522, 22, 1])
   assert.equal(rtkRow('p', 'lixo', '2026-11'), null)
+})
+
+test('only Codex has the cached part taken out of the input', () => {
+  const usage = { input: 100, output: 10, cached: 80 } as Thread['usage']
+  assert.equal(threadTokens({ agent: 'codex', usage }), 30)
+  assert.equal(threadTokens({ agent: 'antigravity', usage }), 110)
 })

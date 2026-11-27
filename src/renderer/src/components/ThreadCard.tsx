@@ -1,6 +1,7 @@
 import { modelLabel } from '../../../shared/thread-phase'
-import { useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import {
+  Check,
   ChevronDown,
   CircleAlert,
   CircleCheck,
@@ -15,9 +16,11 @@ import {
 } from 'lucide-react'
 import { AGENT_NAMES, EFFORT_LABEL, type Project, type Thread } from '../types'
 import { AgentBadge } from './AgentBadge'
-import { contextLabel, contextShare, stalledMinutes, useNow } from '../health'
+import { api } from '../api'
+import { contextLabel, contextShare, runHealth, silenceText, useNow, type RunHealth } from '../health'
 import { retiredLabel } from '../../../shared/thread-retire.ts'
 import './thread-card.css'
+import { countRender } from '../perf'
 
 type Tone = 'run' | 'wait' | 'done' | 'fail' | 'idle'
 
@@ -31,19 +34,20 @@ const STATE: Record<Thread['state'], { label: string; tone: Tone }> = {
   cancelled: { label: 'Cancelada', tone: 'idle' }
 }
 
-function status(t: Thread, stalled?: number): { label: string; tone: Tone } {
+function status(t: Thread, health?: RunHealth): { label: string; tone: Tone } {
   if (t.retired) return { label: retiredLabel(t).replace(/^./, (c) => c.toUpperCase()), tone: 'idle' }
   if (t.approval) return { label: 'Aprovar ação', tone: 'wait' }
-  if (stalled !== undefined) return { label: 'Parada?', tone: 'wait' }
+  if (health?.state === 'sem-sinal') return { label: health.toolSecs === undefined ? 'Parada?' : 'Sem sinal', tone: 'wait' }
+  if (health?.state === 'longo') return { label: `Comando longo · ${Math.floor(health.toolSecs! / 60)} min`, tone: 'run' }
   if (t.state === 'done' && t.pending) return { label: 'Pendente', tone: 'wait' }
   return STATE[t.state]
 }
 
-function StateIcon({ t, stalled }: { t: Thread; stalled?: number }) {
+function StateIcon({ t, silent }: { t: Thread; silent: boolean }) {
   const state = t.state
   if (t.retired) return <Clock3 size={13} />
   if (t.approval) return <MessageCircleQuestion size={13} />
-  if (stalled !== undefined) return <TriangleAlert size={13} />
+  if (silent) return <TriangleAlert size={13} />
   if (state === 'running') return <Loader2 size={13} className="spin" />
   if (state === 'done') return t.pending ? <CircleDot size={13} /> : <CircleCheck size={13} />
   if (state === 'waiting') return <MessageCircleQuestion size={13} />
@@ -95,10 +99,13 @@ interface Props {
   onCancel: (id: string) => void
 }
 
-export function ThreadCard({ t, project, selected, onSelect, onCancel }: Props) {
+function Card({ t, project, selected, onSelect, onCancel }: Props) {
+  countRender('ThreadCard')
   const now = useNow()
-  const stalled = stalledMinutes(t, now)
-  const st = status(t, stalled)
+  const health = runHealth(t, now)
+  const silent = health?.state === 'sem-sinal'
+  const st = status(t, health)
+  const last = t.tool?.label ?? t.steps?.at(-1)
   const ctx = t.context && t.context.used > 0 ? t.context : undefined
   const open = t.state === 'running' || t.state === 'queued' || t.state === 'waiting'
   const todos = t.todos ?? []
@@ -110,20 +117,34 @@ export function ThreadCard({ t, project, selected, onSelect, onCancel }: Props) 
     <article className={`tcard tone-${st.tone}${selected ? ' selected' : ''}`}>
       <div className="tcard-top">
         <span className="tcard-status">
-          <StateIcon t={t} stalled={stalled} />
+          <StateIcon t={t} silent={silent} />
           {st.label}
         </span>
-        {open && canOpen && (
-          <button
-            className="tcard-cancel"
-            onClick={(e) => {
-              e.stopPropagation()
-              onCancel(t.id)
-            }}
-            aria-label={`Cancelar a thread ${t.title}`}
-          >
-            <Square size={9} /> Cancelar
-          </button>
+        {canOpen && (
+          <span className="tcard-actions">
+            {(t.state === 'waiting' || (t.state === 'done' && t.pending)) && !t.retired && (
+              <button
+                className="tcard-conclude"
+                onClick={() => void api.resolveThread({ projectId: project.id, threadId: t.id })}
+                aria-label={`Concluir a thread ${t.title}`}
+                title="Dar esta thread por resolvida"
+              >
+                <Check size={11} /> Concluir
+              </button>
+            )}
+            {open && (
+              <button
+                className="tcard-cancel"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onCancel(t.id)
+                }}
+                aria-label={`Cancelar a thread ${t.title}`}
+              >
+                <Square size={9} /> Cancelar
+              </button>
+            )}
+          </span>
         )}
       </div>
 
@@ -167,9 +188,10 @@ export function ThreadCard({ t, project, selected, onSelect, onCancel }: Props) 
           <i style={{ width: `${(done / todos.length) * 100}%` }} />
         </div>
       )}
-      {stalled !== undefined && (
+      {silent && (
         <p className="tcard-alert" role="status">
-          Sem sinal há {stalled} min{t.steps.length ? ` em: ${t.steps[t.steps.length - 1]}` : ''}. Pode ser um comando longo; abra para ver ou cancele.
+          {silenceText(health!)}
+          {last ? ` Em: ${last}.` : ''} Abra para ver ou cancele.
         </p>
       )}
       {t.approval && <p className="tcard-alert">Esperando você permitir: {t.approval.summary}</p>}
@@ -178,3 +200,9 @@ export function ThreadCard({ t, project, selected, onSelect, onCancel }: Props) 
     </article>
   )
 }
+
+/** of the project a card reads `demo` and its id (fixed for a thread); its clock (useNow) is internal state and keeps ticking */
+export const ThreadCard = memo(
+  Card,
+  (a, b) => a.t === b.t && a.project.demo === b.project.demo && a.selected === b.selected && a.onSelect === b.onSelect && a.onCancel === b.onCancel
+)

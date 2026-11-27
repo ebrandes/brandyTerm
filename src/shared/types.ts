@@ -1,11 +1,18 @@
-import type { AskQuestion, AskRef } from './ask-types.ts'
+import type { AskClosed, AskQuestion, AskRef } from './ask-types.ts'
+import type { GeneralChatState } from './general-chat.ts'
 import type { ApplyQueueView } from './apply-queue.ts'
 import type { MachineInfo, MachineOs } from './remote/machine.ts'
 import type { ConnectorsState, ThreadLogin } from './connectors.ts'
 import type { ProjectSkillsView } from './skills.ts'
 import type { AgentCoverage } from './plugin-health.ts'
+import type { QueuedMessage } from './queued-message.ts'
+import type { RunTool } from './run-activity.ts'
+import type { AccountsState } from './account-types.ts'
+import type { AppSettings } from './app-settings.ts'
 
 export type { CatalogItem, ProjectSkillsView, SkillRow, SkillsList } from './skills.ts'
+export type { AccountsState, ClaudeAccount, LimitWindow } from './account-types.ts'
+export type { AppSettings, IdleCompactCfg, SettingsImportResult, SettingsPatch } from './app-settings.ts'
 export type AgentId = 'claude' | 'codex' | 'antigravity'
 export type ThreadState = 'queued' | 'running' | 'waiting' | 'done' | 'failed' | 'interrupted' | 'cancelled'
 export type Effort = 'low' | 'medium' | 'high'
@@ -132,6 +139,7 @@ export interface ThreadPlan {
 }
 
 export interface Thread {
+  queued?: QueuedMessage[]
   tier?: Tier
   /** `pesado+`: a `pesado` thread that failed was replaced by this one */
   boost?: boolean
@@ -176,10 +184,17 @@ export interface Thread {
   logins?: ThreadLogin[]
   /** last sign of life of the current run (any agent message); a long silence shows as "parada" */
   aliveAt?: string
+  /** the tool call open right now; cleared when it ends and with the run */
+  tool?: RunTool
+  /** last thing the run actually did (tool start or end, plan, text), unlike a bare heartbeat */
+  activityAt?: string
+  /** claude: the session's task list, so a resumed turn can update tasks created before it */
+  tasks?: Todo[]
   /** context window of the last call: tokens in use and the model's limit */
   context?: ContextUse
   /** a report is being written in the thread's session ("Escrevendo resumo…") */
   reporting?: boolean
+  askClosed?: AskClosed
   /** when the thread's summary last reached the coordinator (by click or automatically) */
   reportedAt?: string
   /** why the last report failed; cleared by a retry or a new turn */
@@ -210,6 +225,8 @@ export interface ProcessInfo {
 }
 
 export interface Project {
+  /** messages to the coordinator still waiting to be delivered */
+  queued?: QueuedMessage[]
   id: string
   name: string
   path: string | null
@@ -227,6 +244,8 @@ export interface Project {
   archived?: { count: number; usage: Usage }
   /** never shown to remote devices */
   remoteHidden?: boolean
+  /** the user's "permitir tudo": its threads run commands and edits without asking (connectors still ask). Per machine, never in settings.json */
+  allowAll?: boolean
   /** the user archived the project: listed under "Arquivados" at the end of the sidebar (the folder is untouched) */
   archivedAt?: string
   /** which machine owns the project: set only in the renderer's merged state, never saved */
@@ -247,40 +266,19 @@ export interface ArchivedThreadInfo {
   updatedAt: string
 }
 
-/** When an idle coordinator gets its context compacted. */
-export interface IdleCompactCfg {
-  enabled: boolean
-  /** idle minutes before compacting (inside the prompt cache window) */
-  minutes: number
-  /** context tokens below which there is nothing worth compacting */
-  minTokens: number
-}
-
-/** app-wide preferences, saved across restarts */
-export interface AppSettings {
-  /** new threads (any project) start with "permitir tudo" on */
-  allowAllThreads?: boolean
-  /** project selected when the app closed */
-  lastProjectId?: string
-  /** projectId -> ISO time the user last had the project open (sidebar "novidades") */
-  lastSeen?: Record<string, string>
-  /** keep the machine awake while a thread or the coordinator works (default on) */
-  keepAwake?: boolean
-  /** native notifications of this machine (default on) */
-  notifications?: boolean
-  /** compact an idle coordinator's context (default on) */
-  idleCompact?: IdleCompactCfg
-  /** LAN host server for other BrandyTerm machines (default off) */
-  remote?: { enabled: boolean; port: number }
-  /** skills library repo, `dono/repo` or an https URL (default 'ebrandes/claude-kit') */
-  skillsLibrary?: string
-}
-
 export interface AgentInfo {
   id: AgentId
   name: string
   installed: boolean
+  /** the CLI is on the PATH but this app cannot run it yet (`installed` stays false) */
+  found?: boolean
+  /** false: found, but its CLI has no active login */
+  loggedIn?: boolean
+  /** older than the version this app needs */
+  outdated?: boolean
   version?: string
+  /** newest version published by the vendor; absent when the last check failed */
+  latest?: string
   note: string
 }
 
@@ -302,6 +300,9 @@ export interface UserPlugin {
   /** ships an MCP server; threads never load it (--strict-mcp-config) */
   mcp: boolean
   on: boolean
+  /** installed by the app's "+" (so it can be removed), and where it came from */
+  added?: boolean
+  source?: string
 }
 
 export interface UserPluginsState {
@@ -333,40 +334,6 @@ export interface PluginInfo {
   coverage?: AgentCoverage[]
 }
 
-export interface LimitWindow {
-  /** 0..1 of the window already used */
-  utilization: number
-  /** epoch seconds */
-  resetsAt?: number
-}
-
-/** A Claude subscription BrandyTerm can bill: the CLI's own login or a `claude setup-token` token. */
-export interface ClaudeAccount {
-  id: string
-  label: string
-  kind: 'login' | 'token'
-  /** plan reported by `claude auth status` (login account only) */
-  plan?: string
-  fiveHour?: LimitWindow
-  sevenDay?: LimitWindow
-  /** the subscription refused requests until this epoch second */
-  limitedUntil?: number
-  checkedAt?: string
-  checking?: boolean
-  error?: string
-}
-
-export interface AccountsState {
-  list: ClaudeAccount[]
-  activeId: string
-  /** switch to another account when the active one reaches its limit */
-  autoSwitch: boolean
-  /** last automatic switch, shown in the sidebar */
-  lastSwitch?: string
-  /** `claude setup-token` running for a new account */
-  login?: { label: string; error?: string }
-}
-
 export interface AppState {
   projects: Project[]
   agents: AgentInfo[]
@@ -379,6 +346,7 @@ export interface AppState {
   machine?: MachineInfo
   connectors?: ConnectorsState
   applyQueue?: ApplyQueueView
+  general?: GeneralChatState
 }
 
 export const MAX_ACTIVE_THREADS = 2

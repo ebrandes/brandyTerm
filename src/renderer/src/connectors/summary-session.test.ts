@@ -53,7 +53,7 @@ const using = (pattern: RegExp): string[] =>
 test('only the modal summary starts a session, and only an opened modal renders it', () => {
   assert.deepEqual(using(/\bstartSummary\(/), ['renderer/src/connectors/LogsSummary.tsx', 'renderer/src/connectors/summary-session.ts'])
   assert.deepEqual(using(/<LogsSummary\b/), ['renderer/src/connectors/LogsModal.tsx'])
-  assert.deepEqual(using(/<LogsModal\b/), ['renderer/src/connectors/ConnectorRow.tsx', 'renderer/src/connectors/ConnectorsSection.tsx'])
+  assert.deepEqual(using(/<LogsModal\b/), ['renderer/src/connectors/ConnectorRow.tsx', 'renderer/src/connectors/ConnectorsSection.tsx', 'renderer/src/plugins/PluginSection.tsx'])
   for (const f of using(/<LogsModal\b/)) assert.match(readFileSync(new URL(f, root), 'utf8'), /\{logs && \(?\s*<LogsModal/)
 })
 

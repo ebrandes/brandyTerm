@@ -4,6 +4,7 @@ import { api } from '../api'
 import { report } from '../notice'
 import { parseId } from '../remote/route'
 import { StopConfirm } from './StopConfirm'
+import { stripAnsi } from '../../../shared/ansi.ts'
 import type { RunningProcess } from '../../../shared/proc-stop-labels.ts'
 
 const REMOTE_PORT_TIP = 'Abre pela rede local; o servidor precisa escutar além de localhost'
@@ -95,7 +96,7 @@ export function ManagedProc({ projectId, proc: x }: { projectId: string; proc: R
       {x.log.length > 0 && (
         <details className="proc-log">
           <summary>log ({x.log.length})</summary>
-          <pre>{x.log.slice(-60).join('\n')}</pre>
+          <pre>{stripAnsi(x.log.slice(-60).join('\n'))}</pre>
         </details>
       )}
     </div>

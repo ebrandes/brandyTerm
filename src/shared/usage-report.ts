@@ -1,7 +1,7 @@
 import type { AgentId } from './types.ts'
 
 /** What a run was for. */
-export type RunKind = 'coordinator' | 'plan' | 'work' | 'report' | 'router' | 'memory' | 'compact' | 'scan' | 'other'
+export type RunKind = 'coordinator' | 'plan' | 'work' | 'report' | 'router' | 'memory' | 'compact' | 'scan' | 'general' | 'other'
 
 /** Who a run belongs to, for the usage ledger only (it changes nothing in the run itself). */
 export interface RunTag {

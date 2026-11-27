@@ -4,7 +4,7 @@ import { THEMES } from '../../../shared/themes.ts'
 import type { ThemeId } from '../../../shared/themes.ts'
 
 export function readThemeCss(): Record<ThemeId, Map<string, string>> {
-  const css = ['dark.css', 'light.css']
+  const css = ['dark.css', 'flat.css', 'light.css']
     .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '')

@@ -1,7 +1,7 @@
 // Client side of the pairing exchange (see shared/remote/pair-wire.ts), over a plain socket.
 import { randomBytes } from '@noble/hashes/utils'
 import { fromB64, toB64 } from '../../shared/remote/crypto.ts'
-import type { MachineInfo } from '../../shared/remote/machine.ts'
+import type { MachineInfo, PeerInfo } from '../../shared/remote/machine.ts'
 import { parsePaired, parsePairFail, type PairMsg } from '../../shared/remote/pair-wire.ts'
 import { clientProof, NONCE_LEN, normalizeCode, verifyHostProof } from '../../shared/remote/pairing.ts'
 import { PROTOCOL_VERSION, type Socket } from '../../shared/remote/protocol.ts'
@@ -13,7 +13,7 @@ export interface PairedHost { pub: string; machine: MachineInfo }
 export interface PairClientDeps {
   dial: (address: string) => Socket
   ownPub: Uint8Array
-  me: MachineInfo
+  me: PeerInfo
   setTimeout: (fn: () => void, ms: number) => unknown
   clearTimeout: (h: unknown) => void
 }

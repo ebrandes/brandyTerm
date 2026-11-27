@@ -1,0 +1,35 @@
+/* General chat (GeneralChat.tsx): the main column without a project, so it also takes the panel's space */
+.general-chat { grid-column: 3 / -1; }
+@media (max-width: 1150px) { .general-chat { grid-column: 2 / -1; } }
+.general-chat .chat-scroll, .general-chat .composer-wrap, .general-chat .chat-header { width: 100%; max-width: 980px; align-self: center; }
+
+.gen-agents { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.gen-agent { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; color: var(--muted); }
+.gen-agent:hover { background: var(--card-hi); color: var(--text); }
+.gen-agent.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--text); }
+
+.gen-card { margin-top: 8px; width: min(620px, 100%); padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 13.5px; }
+.gen-path { overflow-wrap: anywhere; color: var(--text-soft); }
+.gen-clone { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; margin: 0; }
+.gen-clone dt { color: var(--muted); }
+.gen-clone dd { margin: 0; overflow-wrap: anywhere; }
+.gen-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gen-path + .gen-actions, .gen-clone + .gen-actions { margin-top: 10px; }
+.gen-primary.primary { padding: 7px 14px; font-size: 13px; border-radius: 9px; }
+.gen-options { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
+.gen-option { padding: 8px 12px; border: 1px solid var(--line-hi); border-radius: 9px; background: var(--card); text-align: left; overflow-wrap: anywhere; }
+.gen-option:hover { border-color: var(--accent-line); background: var(--card-hi); }
+.gen-secondary { padding: 6px 12px; border: 1px solid var(--line-hi); border-radius: 9px; font-size: 13px; }
+.gen-secondary:hover { background: var(--card-hi); }
+.gen-status { color: var(--muted); font-size: 13px; }
+.gen-route { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; border-color: var(--accent-line); }
+.gen-route svg { flex: none; color: var(--accent); }
+.gen-route .gen-secondary { margin-left: auto; }
+.gen-older { align-self: center; flex: none; color: var(--muted); }
+.gen-archive { display: flex; flex-direction: column; gap: 22px; padding-bottom: 18px; border-bottom: 1px dashed var(--line-hi); opacity: .75; }
+
+/* sidebar entry, above "Projetos"; it sits under the Windows title bar strip, so it opts out of dragging */
+.general-entry { -webkit-app-region: no-drag; margin-bottom: 14px; }
+.general-entry .project-main { width: 100%; }
+/* the "Abrir o chat geral" button of the empty screen keeps its own width */
+.empty-hero .gen-secondary { justify-self: center; }

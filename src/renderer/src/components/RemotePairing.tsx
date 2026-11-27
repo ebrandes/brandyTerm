@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { DiscoveredHost } from '../../../shared/remote/machine.ts'
 import { OsIcon } from './MachineChip'
-import { PAIRING_SECONDS, clock, secondsLeft } from '../machine-groups'
+import { clock } from '../machine-groups'
 import { api } from '../api'
 import { errorText } from '../notice'
+import { PhonePair } from './PhonePair'
+import { usePairingWindow } from './use-pairing-window'
 
 /** what pairing gives away, shown wherever a code is shown or typed */
 const PAIR_WARNING =
@@ -15,47 +17,7 @@ function PairWarning() {
 
 /** This machine's pairing code (2 minutes), closed when it runs out or the panel goes away. */
 function NewPairing() {
-  const [code, setCode] = useState<string>()
-  const [left, setLeft] = useState(0)
-  const [error, setError] = useState<string>()
-  const open = useRef(false)
-
-  const close = () => {
-    if (!open.current) return
-    open.current = false
-    void api.remote.closePairing().catch(() => {})
-  }
-  useEffect(() => close, [])
-  useEffect(() => {
-    if (!code) return
-    const expiresAt = Date.now() + PAIRING_SECONDS * 1000
-    const tick = () => {
-      const s = secondsLeft(expiresAt, Date.now())
-      setLeft(s)
-      if (s === 0) {
-        close()
-        setCode(undefined)
-      }
-    }
-    tick()
-    const t = setInterval(tick, 500)
-    return () => clearInterval(t)
-  }, [code])
-
-  const start = async () => {
-    setError(undefined)
-    try {
-      const c = await api.remote.openPairing()
-      open.current = true
-      setCode(c)
-    } catch (e) {
-      setError(errorText(e))
-    }
-  }
-  const cancel = () => {
-    close()
-    setCode(undefined)
-  }
+  const { shown: code, left, error, start, cancel } = usePairingWindow(() => api.remote.openPairing())
 
   return (
     <div className="rp-section">
@@ -133,6 +95,7 @@ export function RemotePairing() {
       <p className="rp-hint">
         O pareamento vale numa direção: cada computador pareia com o outro para poder comandá-lo. Para comandar nos dois sentidos, pareie em cada máquina.
       </p>
+      <PhonePair />
       <NewPairing />
       <div className="rp-section">
         <h4>Computadores na rede</h4>

@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import type { Message, Project, Thread } from '../src/shared/types.ts'
 import {
-  NAME_MAX, busyReason, canRemove, cleanName, clearCoordinatorContext, forgetProjectData, renameProject, setProjectArchived
+  NAME_MAX, busyReason, canRemove, cleanName, clearCoordinatorContext, forgetProjectData, renameProject, setProjectAllowAll,
+  setProjectArchived
 } from '../src/main/project-actions.ts'
 import { readArchive } from '../src/main/archive.ts'
 import { rotateSession } from '../src/main/coordinator-memory.ts'
@@ -65,6 +66,18 @@ check('archive sets archivedAt once; restore clears it', () => {
   setProjectArchived(p, false)
   assert.equal(p.archivedAt, undefined)
   assert.equal(p.path, '/tmp/a')
+})
+
+check('allow all: off by default, on and off by hand, refused for the demo project', () => {
+  const p = project('a', '/tmp/a')
+  assert.equal(p.allowAll, undefined)
+  assert.deepEqual(setProjectAllowAll(p, true), { ok: true })
+  assert.equal(p.allowAll, true)
+  assert.deepEqual(setProjectAllowAll(p, false), { ok: true })
+  assert.equal(p.allowAll, undefined)
+  const demo = { ...project('d', ''), demo: true }
+  assert.equal(setProjectAllowAll(demo, true).ok, false)
+  assert.equal(demo.allowAll, undefined)
 })
 
 check('busyReason: queued, running and waiting threads or a coordinator call block; finished ones do not', () => {

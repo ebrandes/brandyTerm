@@ -1,0 +1,38 @@
+/* Conversations, the cards that wait for an answer, command output and the message box. */
+.m-messages { display: flex; flex-direction: column; gap: 14px; }
+.m-msg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
+.m-msg.user { margin-left: 32px; padding: 10px 12px; background: var(--card-hi); border: 1px solid var(--line); border-radius: 14px 14px 4px 14px; }
+.m-msg.system { padding: 8px 12px; border: 1px dashed var(--line-hi); border-radius: 10px; }
+.m-msg.failed { padding: 10px 12px; border: 1px solid var(--red); border-radius: 12px; }
+.m-msg .rich { max-width: none; font-size: 15px; min-width: 0; }
+.m-msg .rich pre, .m-ask .rich pre { overscroll-behavior-x: contain; }
+.m-msg .rich .code-copy { min-height: 32px; }
+.m-msg .m-btn { justify-self: start; text-align: left; }
+.m-author { font-size: 12px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+
+.m-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; background: var(--panel); border: 1px solid var(--amber); border-radius: 14px; }
+.m-ask > .m-author { color: var(--amber); display: flex; align-items: center; gap: 8px; }
+.m-question { margin: 0; font-size: 16px; font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
+.m-option { display: grid; gap: 2px; min-height: 52px; padding: 12px 14px; text-align: left; background: var(--card); border: 1px solid var(--line-hi); border-radius: 12px; overflow-wrap: anywhere; }
+.m-option.picked { border: 2px solid var(--accent); padding: 11px 13px; background: var(--accent-soft); font-weight: 600; }
+.m-option em { font-style: normal; font-size: 12px; color: var(--accent); }
+.m-ask .m-actions { flex-wrap: nowrap; }
+.m-ask .m-actions .m-btn { flex: 1; min-height: 52px; font-size: 16px; }
+/* a command waiting for permission is shown whole: it wraps, so nothing hides off screen */
+.m-detail { margin: 0; max-height: 36vh; overflow: auto; padding: 10px 12px; background: var(--code-bg); color: var(--code-text); border: 1px solid var(--line); border-radius: 10px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.m-activity { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--card); }
+.m-activity[open] { padding-bottom: 12px; }
+.m-activity summary { font-size: 14px; font-weight: 600; }
+.m-activity > .m-btn { margin-top: 8px; }
+.m-processes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.m-todo { font-size: 14px; padding-bottom: 4px; }
+.m-todo.completed { color: var(--muted); }
+.m-todo.in_progress { font-weight: 600; }
+.m-log { margin: 0; max-height: 38vh; overflow: auto; overscroll-behavior: contain; padding: 10px 12px; background: var(--term-bg); color: var(--term-fg); border: 1px solid var(--line); border-radius: 10px; font: 12px/1.55 var(--mono); white-space: pre; tab-size: 4; }
+.m-working { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+
+.m-composer { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--side); border-top: 1px solid var(--line); }
+.m-composer textarea { flex: 1; resize: none; min-height: 44px; max-height: 30vh; line-height: 1.4; border-radius: 12px; }
+.m-composer .m-error { flex-basis: 100%; }
+:root[data-keyboard='open'] .m-composer, :root[data-keyboard='open'] .m-keyboard { padding-bottom: 8px; }

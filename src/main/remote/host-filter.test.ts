@@ -14,7 +14,7 @@ function state(): AppState {
       list: [{ id: 'x', label: 'Conta', kind: 'token', token: 'sk-ant-xyz', error: 'boom' } as never],
       activeId: 'x', autoSwitch: true
     },
-    settings: { keepAwake: true, lastSeen: { a: 'now' }, lastProjectId: 'a', remote: { enabled: true, port: 1 }, secretNew: 'x' } as never
+    settings: { keepAwake: true, theme: 'brandy-flat', lastSeen: { a: 'now' }, lastProjectId: 'a', remote: { enabled: true, port: 1 }, secretNew: 'x' } as never
   }
 }
 
@@ -26,6 +26,8 @@ test('filterState drops hidden projects, secrets and local settings', () => {
   assert.equal(out.settings?.lastSeen, undefined)
   assert.equal(out.settings?.lastProjectId, undefined)
   assert.equal(out.settings?.keepAwake, true)
+  // the phone page paints itself with the computer's theme; it can read it, never set it
+  assert.equal(out.settings?.theme, 'brandy-flat')
   assert.ok(!('secretNew' in (out.settings ?? {})))
   assert.ok(!('remote' in (out.settings ?? {})))
   assert.equal(out.accounts?.list[0].label, 'Conta')
@@ -43,6 +45,12 @@ test('filterState is an allowlist: plugins, the machine and any new field stay o
   assert.deepEqual(out.plugins, [])
   assert.ok(!JSON.stringify(out).includes('/Users/eu'))
   assert.ok(!JSON.stringify(out).includes('Mac do Eu'))
+})
+
+test('filterState keeps the general chat on the host', () => {
+  const s = state()
+  s.general = { agent: 'claude', messages: [], sessions: {}, usage: { input: 0, output: 0, cached: 0, measured: false }, busy: false, waiting: 0 }
+  assert.equal('general' in filterState(s), false)
 })
 
 test('filterState does not mutate its input', () => {
@@ -99,8 +107,9 @@ test('authorize: archive:list keeps only visible string ids', () => {
 test('authorize knows every registered channel (none falls into the unknown refusal by accident)', () => {
   const s = state()
   for (const ch of Object.keys(RULES)) {
-    // connectors:* and apply:* are deny and deliberately in neither SCOPED nor UNSCOPED: refused as unknown
-    if (ch.startsWith('connectors:') || ch.startsWith('apply:')) {
+    // connectors:*, apply:*, browser:* and general:* are deny and deliberately in neither SCOPED nor UNSCOPED
+    // (the browser:mirror-* ones are the exception: they name no project and are gated by the per-device browser rule)
+    if (!ch.startsWith('browser:mirror-') && ['connectors:', 'apply:', 'browser:', 'general:'].some((p) => ch.startsWith(p))) {
       assert.deepEqual(authorize(ch, { id: 'x' }, s), { ok: false, error: HIDDEN }, ch)
       continue
     }
@@ -145,6 +154,20 @@ test('authorize userPlugins:set: project plugins only for visible projects', () 
   assert.equal(ok(['pb@m#/work/b']), false)
   assert.equal(ok(undefined), false)
   assert.deepEqual(authorize('userPlugins:set', { id: 'pb@m#/work/b' }, s), { ok: false, error: HIDDEN })
+})
+
+test('filterState hides where an added plugin came from', () => {
+  const s = withPlugins()
+  s.userPlugins!.list.push({ id: 'x@brandyterm', name: 'x', scope: 'user', added: true, source: '/Users/eu/segredo' } as never)
+  const out = filterState(s)
+  assert.ok(out.userPlugins?.list.some(u => u.id === 'x@brandyterm'))
+  assert.ok(!JSON.stringify(out).includes('segredo'))
+})
+
+test('authorize userPlugins:set: a remote cannot turn on a plugin added in this app, only off', () => {
+  const s = withPlugins()
+  assert.deepEqual(authorize('userPlugins:set', { id: 'x@brandyterm', on: true }, s), { ok: false, error: HIDDEN })
+  assert.equal(authorize('userPlugins:set', { id: 'x@brandyterm', on: false }, s).ok, true)
 })
 
 test('authorize fs:list: remote queries stay inside the project', () => {

@@ -26,6 +26,8 @@ test('only the savers really in the run count as active', () => {
 test('codex input is stored without the cached part', () => {
   assert.equal(entryFor('codex', opts(), result()).input, 20)
   assert.equal(entryFor('claude', opts(), result()).input, 100)
+  // agy reports input_tokens already without the cache
+  assert.equal(entryFor('antigravity', opts(), result()).input, 100)
 })
 
 test('runs are appended per month and a broken line is skipped', () => {

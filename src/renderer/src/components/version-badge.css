@@ -3,6 +3,7 @@
 .brand-row .brand { margin: 0; align-self: center; min-width: 0; flex: 0 1 auto; object-fit: contain; object-position: left; }
 /* the .titlebar drag strip sits above the top of the sidebar: without no-drag it swallows the click (Windows too) */
 .version-box { margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; -webkit-app-region: no-drag; }
+.brand-settings { flex: none; -webkit-app-region: no-drag; }
 .version-text { font-size: 11px; line-height: 14px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .update-chip { font-size: 10px; line-height: 14px; padding: 0 4px; border-radius: 5px; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-line); }
 .update-chip:hover { color: var(--text); }

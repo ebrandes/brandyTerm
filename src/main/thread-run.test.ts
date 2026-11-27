@@ -5,6 +5,7 @@ import type { Message, Project, Thread } from '../shared/types.ts'
 import type { RunOpts } from './adapters/types.ts'
 import type { RunResult } from './run.ts'
 import { FREE_TEXT_REPLY } from '../shared/ask-sample.ts'
+import { ThreadApprovals } from './approvals.ts'
 
 const usage = { input: 10, output: 5, cached: 0, costUsd: 0 }
 const ok = (text: string, sessionId: string): RunResult => ({ done: { kind: 'done', ok: true, text }, sessionId, usage })
@@ -138,4 +139,38 @@ test('a final reply with free-text questions waits for the user instead of resol
   const ask = r.p.messages.at(-1)!.ask!
   assert.deepEqual([ask.threadId, ask.question, ask.more?.length], ['t', 'Por onde começar?', 3])
   assert.equal(r.runs[0].appendSystem?.includes('PERGUNTA:'), true)
+})
+
+/** a run that stays alive, wired to the real approvals queue */
+function live(agent: Thread['agent'], allowAll?: boolean) {
+  const r = rig([new Promise<RunResult>(() => {})], { plan: undefined, agent })
+  r.host.approvals = new ThreadApprovals(() => {})
+  r.p.allowAll = allowAll
+  r.start('PROMPT', false)
+  const ask = () => r.runs[0].approve!({ tool: 'Bash', input: { command: 'npm test' }, summary: 'npm test', signal: new AbortController().signal })
+  /** the decision, or 'card' while the user still has to answer */
+  const outcome = () => Promise.race([ask(), r.settle().then(() => 'card')])
+  return { ...r, outcome }
+}
+
+test('project allow-all: the run asks nothing; without it the card shows', async () => {
+  const on = live('claude', true)
+  assert.equal(await on.outcome(), 'allow')
+  assert.deepEqual([on.t.approval, on.t.allowAll], [undefined, undefined])
+  const off = live('claude')
+  assert.equal(await off.outcome(), 'card')
+  assert.equal(off.t.approval?.summary, 'npm test')
+})
+
+test('project allow-all is read at each request: turning it on or off reaches a run already going', async () => {
+  const r = live('claude')
+  r.p.allowAll = true
+  assert.equal(await r.outcome(), 'allow')
+  r.p.allowAll = undefined
+  assert.equal(await r.outcome(), 'card')
+})
+
+test('project allow-all does not change how codex is launched', () => {
+  const launch = (allowAll?: boolean) => JSON.parse(JSON.stringify(live('codex', allowAll).runs[0]))
+  assert.deepEqual(launch(true), launch(undefined))
 })

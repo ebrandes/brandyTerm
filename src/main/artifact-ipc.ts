@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url'
 import { mediaType, parseRange } from './artifact-media.ts'
 import { parseArtifactUrl, readArtifact, resolveInside, textContentType } from './artifact-read.ts'
 import { fileDiff } from './git-diff.ts'
+import { registerFileLinksIpc } from './file-links-ipc.ts'
+import { safeToOpen } from './open-safety.ts'
 import { registry } from './rpc/registry.ts'
 import { ruleOf } from './rpc/channels.ts'
 
@@ -22,6 +24,7 @@ type RootOf = (projectId: string) => string | null | undefined
 export const ARTIFACT_SCHEME = { scheme: 'brandy-art', privileges: { standard: true, secure: true, supportFetchAPI: true } }
 
 export function registerArtifactIpc(rootOf: RootOf): void {
+  registerFileLinksIpc(rootOf)
   protocol.handle('brandy-art', async (req) => {
     const target = parseArtifactUrl(req.url)
     const root = target && rootOf(target[0])
@@ -49,7 +52,10 @@ export function registerArtifactIpc(rootOf: RootOf): void {
   registry.add('artifact:open', (a: { projectId: string; path: string }) => {
     const root = rootOf(String(a?.projectId))
     const abs = root ? resolveInside(root, String(a?.path ?? '')) : null
-    if (abs) void shell.openPath(abs)
+    if (!abs) return
+    // resolveInside already followed the links: this is what the system would run
+    if (!safeToOpen(abs, false)) throw new Error('Programas, scripts e tipos desconhecidos não são abertos pelo app.')
+    void shell.openPath(abs)
   }, ruleOf('artifact:open'))
 }
 

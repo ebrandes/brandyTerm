@@ -68,6 +68,9 @@ export function createRoutedApi(
     reportThread: a => via('thread:report', a, x => local.reportThread(x)),
     resolveThread: a => via('thread:resolve', a, x => local.resolveThread(x)),
     retireThread: a => via('thread:retire', a, x => local.retireThread(x)),
+    cancelQueued: a => via('queue:cancel', a, x => local.cancelQueued(x)),
+    editQueued: a => via('queue:edit', a, x => local.editQueued(x)),
+    resendQueued: a => via('queue:resend', a, x => local.resendQueued(x)),
     setAllowAll: a => via('thread:allowAll', a, x => local.setAllowAll(x)),
     reopenArchived: a => via('archive:reopen', a, x => local.reopenArchived(x)),
     startProcess: a => via('process:start', a, x => local.startProcess(x)),
@@ -78,6 +81,11 @@ export function createRoutedApi(
     stopDetected: a => isRemote('process:stop-detected', a)
       ? Promise.resolve({ ok: false as const, error: 'não disponível em projetos remotos' }) : local.stopDetected(a),
     detectedProcesses: id => isRemote('process:detected', id) ? Promise.resolve([]) : local.detectedProcesses(id),
+    // a remote project's messages name files on the other machine: none of them is linked here
+    files: {
+      ...local.files,
+      resolve: a => isRemote('artifact:read', a) ? Promise.resolve(a.paths.map(() => null)) : local.files.resolve(a)
+    },
     term: {
       ...local.term,
       // remote terminals arrive in phase 3: without output events they would be blind

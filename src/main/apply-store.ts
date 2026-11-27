@@ -36,6 +36,15 @@ export class ApplyStore {
     return join(this.patches, `${id}.patch`)
   }
 
+  /** removes the patches that no saved request lists */
+  dropOrphans(ids: string[]): void {
+    if (!fs.existsSync(this.patches)) return
+    const keep = new Set(ids.map((id) => `${id}.patch`))
+    for (const name of fs.readdirSync(this.patches)) {
+      if (name.endsWith('.patch') && !keep.has(name)) fs.rmSync(join(this.patches, name), { force: true })
+    }
+  }
+
   dropPatch(id: string): void {
     fs.rmSync(this.patchFile(id), { force: true })
   }

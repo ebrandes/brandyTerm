@@ -9,6 +9,7 @@ import { mediaType } from '../artifact-media.ts'
 import { MAX_ATTACHMENT, projectDirName } from '../attachment-scope.ts'
 import { browseDir } from '../fs-browse.ts'
 import { assertOpenable, type Identity } from './folder-guard.ts'
+import { vivoDirs } from '../adapters/antigravity-vivo.ts'
 import { ruleOf } from '../rpc/channels.ts'
 import { registry } from '../rpc/registry.ts'
 
@@ -58,7 +59,7 @@ export function remoteCalls(deps: RemoteCallsDeps) {
       let dir = false
       try { dir = statSync(real).isDirectory() } catch { /* missing */ }
       if (!dir) throw new Error('Não é uma pasta')
-      assertOpenable(real, { userData: deps.userData(), home: home(), hidden: deps.hiddenRoots() }, deps.identity)
+      assertOpenable(real, { userData: deps.userData(), home: home(), hidden: [...deps.hiddenRoots(), ...vivoDirs(home())] }, deps.identity)
       return deps.engine.addProject(real)
     },
     /** an attachment of that project's own folder (never another project's, never a path outside) */

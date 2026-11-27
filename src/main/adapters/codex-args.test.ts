@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { codexArgs } from './codex.ts'
+import { BROWSER_TOOL_NAMES } from '../connectors/browser-tools.ts'
 import { setGatewayProvider } from './gateway-launch.ts'
 
 const env = { ELECTRON_RUN_AS_NODE: '1', BRANDY_GATEWAY_SOCKET: '/s', BRANDY_GATEWAY_TOKEN: 'tok' }
@@ -24,6 +25,15 @@ test('codex work thread gets the gateway before the final -', () => {
   }
 })
 
+test('codex clears the browser tools, and only those, from its own approval', () => {
+  setGatewayProvider(() => ({ command: '/e', args: ['/g.js'], env }))
+  for (const o of [{ ...base, tools: 'work' as const, thread }, { ...base, tools: 'work' as const, thread, sessionId: 's' }]) {
+    const cleared = codexArgs(o).filter((x) => x.includes('approval_mode'))
+    assert.deepEqual(cleared, BROWSER_TOOL_NAMES.map((n) => `mcp_servers.brandy.tools.${n}.approval_mode="approve"`))
+  }
+  assert.equal(codexArgs({ ...base, tools: 'readonly', thread }).some((x) => x.includes('approval_mode')), false)
+})
+
 test('codex escapes a Windows pipe path', () => {
   setGatewayProvider(() => ({ command: '/e', args: ['/g.js'], env: { ...env, BRANDY_GATEWAY_SOCKET: '\\\\.\\pipe\\x' } }))
   const a = codexArgs({ ...base, tools: 'work', thread })
@@ -45,5 +55,42 @@ test('hook arguments go before the final -, in new and resumed runs; without the
     const plain = codexArgs(o)
     assert.deepEqual(codexArgs(o, hooks), [...plain.slice(0, -1), ...hooks, '-'])
     assert.equal(plain.some((x) => x.startsWith('hooks.')), false)
+  }
+})
+
+const localNet = [
+  'sandbox_workspace_write.network_access=true',
+  'features.network_proxy.enabled=true',
+  'features.network_proxy.allow_local_binding=true'
+]
+
+test('codex work runs may serve on localhost, in new and resumed runs, keeping the sandbox', () => {
+  for (const [o, sandbox] of [
+    [{ ...base, tools: 'work' as const }, 'workspace-write'],
+    [{ ...base, tools: 'work' as const, sessionId: 's' }, 'sandbox_mode="workspace-write"']
+  ] as const) {
+    const a = codexArgs(o)
+    assert.ok(a.includes(sandbox))
+    for (const v of localNet) {
+      const i = a.indexOf(v)
+      assert.ok(i > 0 && i < a.length - 1, v)
+      assert.equal(a[i - 1], '-c')
+    }
+    assert.equal(a.some((x) => x.includes('danger') || x.includes('network_proxy.domains')), false)
+  }
+})
+
+test('codex read-only and text runs get no network at all', () => {
+  for (const tools of ['readonly', 'none'] as const)
+    for (const sessionId of [undefined, 's'])
+      assert.equal(codexArgs({ ...base, tools, sessionId }).some((x) => x.includes('network')), false)
+})
+
+// project "allow all" never reaches codex's command line: the sandbox is the same with it on or off
+test('codex work runs never bypass the sandbox or set an approval policy', () => {
+  for (const sessionId of [undefined, 's']) {
+    const a = codexArgs({ ...base, tools: 'work', sessionId })
+    for (const bad of ['danger-full-access', '--dangerously-bypass-approvals-and-sandbox', '--full-auto', 'approval_policy'])
+      assert.equal(a.some((x) => x.includes(bad)), false, bad)
   }
 })

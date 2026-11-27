@@ -8,13 +8,19 @@ import type { RunHandle } from './adapters/types.ts'
 import { addUsage, runOnce } from './run.ts'
 import { firstPrompt } from './phases.ts'
 import { runThread } from './thread-run.ts'
+import { deliverToThread } from './thread-queue.ts'
+import { enqueueMessage, holdAll } from './message-queue.ts'
+import { chainJob } from './coordinator-queue.ts'
+import { batchText } from './coordinator-batch.ts'
 import { maybeSynthesize, reportDirect } from './synthesis.ts'
 import { ThreadApprovals } from './approvals.ts'
 import { coordinatorAutocompact, coordinatorContext, remember, rotateSession } from './coordinator-memory.ts'
 import { parseOverride, routeDeps, routeTasks } from './router.ts'
 import { ADAPTERS } from './adapters/index.ts'
+import { withLatest, type LatestVersions } from './agent-latest.ts'
 import { restoreProjects } from './restore.ts'
 import { archiveDirFor, archiveProjects } from './archive.ts'
+import { loadGeneral } from './general-archive.ts'
 import { appSettings, loadSettings } from './settings.ts'
 import { removeProjectAttachments } from './attachments.ts'
 import { discoverCommands, parseSlash } from './commands.ts'
@@ -26,6 +32,7 @@ import {
   type PlannedTask
 } from './coordinator.ts'
 import { createReporter } from './thread-report-host.ts'
+import { concludeThread } from './thread-conclude.ts'
 import { demoProjects } from './demo.ts'
 import { newThread, zeroUsage } from './new-thread.ts'
 import { dispatchReplies, retireReplaced, withNotes } from './plan-dispatch.ts'
@@ -52,6 +59,7 @@ export class Engine extends EventEmitter {
   readonly reporter = createReporter(this, (path) => this.pluginsFor(path))
 
   private store: JsonStore
+  private latest: LatestVersions = {}
 
   constructor(store: JsonStore) {
     super()
@@ -67,18 +75,28 @@ export class Engine extends EventEmitter {
     this.state.plugins = discoverPlugins()
     loadUserPlugins()
     this.state.userPlugins = userPluginsState()
+    // restored before anything saves, so no write drops it
+    this.state.general = loadGeneral(saved?.general, archiveDirFor(this.store.file))
     await this.refreshAgents()
+    if (!saved?.general) this.state.general.agent = this.installed().keys().next().value ?? 'claude'
     this.touch()
   }
 
   async refreshAgents(): Promise<void> {
-    this.state.agents = await Promise.all(Object.values(ADAPTERS).map((a) => a.detect()))
+    this.state.agents = withLatest(await Promise.all(Object.values(ADAPTERS).map((a) => a.detect())), this.latest)
+    this.touch()
+  }
+
+  /** the published versions from the last check; agents detected later keep them */
+  setLatest(latest: LatestVersions): void {
+    this.latest = latest
+    this.state.agents = withLatest(this.state.agents, latest)
     this.touch()
   }
 
   touch(): void {
     this.emit('change')
-    this.store.schedule(() => ({ version: 1, projects: this.state.projects }))
+    this.store.schedule(() => ({ version: 1, projects: this.state.projects, general: this.state.general }))
   }
 
   private project(id: string): Project | undefined {
@@ -190,19 +208,14 @@ export class Engine extends EventEmitter {
   }
 
   enqueue(p: Project, job: () => Promise<void>): void {
-    const prev = this.chains.get(p.id) ?? Promise.resolve()
-    const next = prev.then(job).catch((e) => {
-      this.fail(p, `Erro interno do coordenador: ${String(e)}`)
-    }).finally(() => {
-      if (this.chains.get(p.id) === next) {
-        this.chains.delete(p.id)
-        p.busy = false
+    chainJob({
+      chains: this.chains,
+      fail: (q, text) => this.fail(q, text),
+      touch: () => this.touch(),
+      deliver: (q, items) => {
+        if (this.project(q.id)) this.deliverToCoordinator(q, items)
       }
-      this.touch()
-    })
-    this.chains.set(p.id, next)
-    p.busy = true
-    this.touch()
+    }, p, job)
   }
 
   private coordAgent(p: Project): AgentId | undefined {
@@ -236,28 +249,41 @@ export class Engine extends EventEmitter {
     return { plan: parsePlan(r.done.structured, r.done.text, this.installed()) }
   }
 
-  private sendToCoordinator(p: Project, text: string, atts: Attachment[]): void {
-    p.messages.push(this.msg('user', text, { attachments: atts.length ? atts : undefined }))
-    const route = parseOverride(text)
-    const extra = atts.length ? '\n\n(As threads criadas para este pedido recebem os mesmos anexos.)' : ''
+  /** while the coordinator is busy the message waits in line, outside the chat */
+  sendToCoordinator(p: Project, text: string, atts: Attachment[]): void {
+    if (!p.busy) return this.deliverToCoordinator(p, [{ text, attachments: atts }])
+    enqueueMessage(p, { text, attachments: atts })
+    this.touch()
+  }
+
+  /** one coordinator turn for what the user sent; each message stays its own chat entry */
+  private deliverToCoordinator(p: Project, items: { text: string; attachments?: Attachment[] }[]): void {
+    for (const m of items) p.messages.push(this.msg('user', m.text, { attachments: m.attachments?.length ? m.attachments : undefined }))
+    const atts = items.flatMap((m) => m.attachments ?? [])
+    const route = parseOverride(items[0].text)
+    const asked = batchText([{ text: route.text }, ...items.slice(1)]) || '(veja os anexos)'
+    const extra = atts.length ? '\n\n(As threads criadas para este pedido, ou que receberem um complemento por "forward", recebem os mesmos anexos.)' : ''
     this.enqueue(p, async () => {
       const skills = this.commands(p.id).flatMap((c) => (c.skill ? [c.name] : []))
       const fresh = rotateSession(p)
-      const prompt = buildPlanPrompt(p, [...this.installed().keys()], (route.text || '(veja os anexos)') + extra, skills, fresh)
+      const prompt = buildPlanPrompt(p, [...this.installed().keys()], asked + extra, skills, fresh)
       const res = await this.askCoordinator(p, prompt, atts)
-      if ('error' in res) return this.fail(p, `O coordenador falhou. ${res.error}`)
+      if ('error' in res) {
+        holdAll(p)
+        return this.fail(p, `O coordenador falhou. ${res.error}`)
+      }
       const { plan } = res
       const requestId = randomUUID()
       const reply = this.msg('coordinator', plan.reply)
       p.messages.push(reply)
       remember(this, p, plan.memory)
-      const sent = dispatchReplies({ sendToThread: (q, id, t) => this.sendToThread(q, id, t, []), askThread: (q, t, text) => this.reporter.ask(q, t, text) }, p, plan)
+      const sent = dispatchReplies({ sendToThread: (q, id, t, files = []) => this.sendToThread(q, id, t, files), askThread: (q, t, text) => this.reporter.ask(q, t, text) }, p, plan, atts)
       const tasks = await routeTasks(plan.tasks, route, routeDeps(p.path!, p.threads, this.installed().has('claude')))
       const opened = tasks.map((task) => this.createThread(p, task, requestId, atts))
       const notes = [...sent.notes, ...retireReplaced(p, tasks, opened)]
       if (notes.length) console.warn('[coordinator] títulos não resolvidos:', notes)
       reply.text = withNotes(reply.text, notes)
-      const shown = [...opened.map((t) => t.id), ...sent.resumed]
+      const shown = [...new Set([...opened.map((t) => t.id), ...sent.resumed, ...sent.forwarded])]
       if (shown.length) reply.threads = shown
       this.pump(p)
     })
@@ -294,21 +320,12 @@ export class Engine extends EventEmitter {
     else maybeSynthesize(this, p, t.requestId)
   }
 
-  /** `raw` sends the text as typed (slash commands must start the prompt) */
+  /** `raw` sends the text as typed (slash commands must start the prompt); a running thread gets it later */
   sendToThread(p: Project, threadId: string, text: string, atts: Attachment[], raw = false): void {
     const t = p.threads.find((x) => x.id === threadId)
     if (!t) return
-    t.messages.push(this.msg('user', text, { attachments: atts.length ? atts : undefined }))
-    if (t.state === 'running' || t.state === 'queued') {
-      this.fail(p, 'A thread ainda está executando. Espere terminar ou cancele para enviar uma nova mensagem.', t)
-      this.touch()
-      return
-    }
-    t.question = undefined
-    const fresh = !t.sessionId
-    const prompt = raw || !fresh ? text : `${firstPrompt(p, t)}\n\nMensagem do usuário:\n${text}`
-    // a thread without a session (interrupted before starting) gets its original files again
-    this.startThread(p, t, prompt, true, fresh && !raw ? [...(t.attachments ?? []), ...atts] : atts)
+    const queued = deliverToThread((a, body, extra) => this.msg(a, body, extra), p, t, text, atts, raw, (prompt, files) => this.startThread(p, t, prompt, true, files))
+    if (queued) this.touch()
   }
 
   cancelThread(projectId: string, threadId: string): void {
@@ -319,6 +336,8 @@ export class Engine extends EventEmitter {
     t.note = 'Cancelado'
     this.approvals.drop(t)
     this.handles.get(t.id)?.cancel()
+    // a thread still waiting its turn has no run to hold its messages
+    holdAll(t)
     maybeSynthesize(this, p, t.requestId)
     this.pump(p)
     this.touch()
@@ -338,15 +357,13 @@ export class Engine extends EventEmitter {
     this.touch()
   }
 
-  /** the user closes a thread left with something pending (solved by hand or not needed) */
+  /** the user concludes a thread that waits on them */
   resolveThread(projectId: string, threadId: string): void {
     const p = this.project(projectId)
     const t = p?.threads.find((x) => x.id === threadId)
-    if (!p || !t || t.state !== 'done') return
-    t.pending = undefined
-    t.resolved = true
-    this.reporter.report(p, t, 'curto')
-    this.touch()
+    if (!p || !t) return
+    const synthesize = (q: Project, requestId: string) => maybeSynthesize(this, q, requestId)
+    concludeThread({ reporter: this.reporter, synthesize, pump: (q) => this.pump(q), touch: () => this.touch() }, p, t)
   }
 
   /** the user sets aside an interrupted or failed thread: it stops counting as pending */

@@ -9,7 +9,8 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const BRAND_OR_DRAWING = ['PresetIcon.tsx', 'ImageMarkup.tsx']
 
 const LITERAL = String.raw`#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(`
-const IN_CSS = new RegExp(String.raw`${LITERAL}|:[^;]*\b(white|black)\b(?!-)`)
+// o nome de uma variável (--ansi-black) não é uma cor literal
+const IN_CSS = new RegExp(String.raw`${LITERAL}|:[^;]*(?<![\w-])(white|black)(?![\w-])`)
 const IN_CODE = new RegExp(LITERAL)
 
 test('nenhuma cor fixa fora dos arquivos de tema', () => {

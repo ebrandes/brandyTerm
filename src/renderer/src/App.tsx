@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MAX_FILES, type AppState } from './types'
 import { Chat } from './components/Chat'
+import { GeneralChat } from './components/GeneralChat'
 import { Overview } from './components/Overview'
 import { Sidebar } from './components/Sidebar'
 import { Board } from './components/Board'
@@ -14,12 +16,18 @@ import { ArtifactViewer } from './components/ArtifactViewer'
 import { closeArtifact, useArtifact } from './artifacts'
 import { useNotifications } from './useNotifications'
 import { api } from './api'
+import { Perf, countRender } from './perf'
+import { ApplyItems } from './apply-items'
 import { Notice } from './components/Notice'
 import { useRemoteHosts } from './useRemoteHosts'
+import { useThreadActions } from './useThreadActions'
+import { reuse } from './reuse-state'
 import { groupProjects, showGroups, showRemoteToggle } from './machine-groups'
 import { report } from './notice'
 import { RemoteFolderHost } from './components/RemoteFolderHost'
 import { ProjectDialogs } from './components/ProjectDialogs'
+import { SettingsModal } from './components/SettingsModal'
+import { syncTheme } from './theme'
 import type { ProjectAsk } from './components/ProjectRow'
 
 const PANEL = { storageKey: 'brandy:overview-width', defaultWidth: 420, minWidth: 280, maxRatio: 0.5 }
@@ -28,6 +36,8 @@ const SIDE = { storageKey: 'brandy:sidebar-width', defaultWidth: 272, minWidth: 
 export function App() {
   const [state, setState] = useState<AppState | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
+  // the general chat replaces the project's conversation and panel
+  const [general, setGeneral] = useState(false)
   const [selected, setSelected] = useState<Record<string, string | undefined>>({})
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const files = useDraftFiles()
@@ -35,7 +45,11 @@ export function App() {
   const [sendError, setSendError] = useState<string>()
   const [ask, setAsk] = useState<{ kind: ProjectAsk; id: string } | null>(null)
   const closeAsk = useCallback(() => setAsk(null), [])
+  const openAsk = useCallback((kind: ProjectAsk, id: string) => setAsk({ kind, id }), [])
   const [board, setBoard] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const openSettings = useCallback(() => setSettingsOpen(true), [])
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const [terminals, setTerminals] = useState<Record<string, boolean>>({})
   const toggleTerminal = useCallback((id: string) => setTerminals((t) => ({ ...t, [id]: !t[id] })), [])
   const hosts = useRemoteHosts()
@@ -74,13 +88,25 @@ export function App() {
 
   useEffect(() => {
     let alive = true
-    void api.getState().then((s) => alive && setState(s))
-    const off = api.onState((s) => setState(s))
+    // what did not change keeps its old object, so memoized parts of the screen are left alone
+    const apply = (s: AppState) => setState((prev) => reuse(prev, s))
+    void api.getState().then((s) => alive && apply(s))
+    const off = api.onState((s) => {
+      countRender('push')
+      apply(s)
+    })
     return () => {
       alive = false
       off()
     }
   }, [])
+
+  // the theme also lives in settings.json: a hand edit or an import changes the screen
+  const savedTheme = state?.settings?.theme
+  const hasSettings = !!state?.settings
+  useEffect(() => {
+    if (hasSettings) syncTheme(savedTheme)
+  }, [hasSettings, savedTheme])
 
   const lastId = state?.settings?.lastProjectId
   // an archived project leaves the list, so it is not the one shown (unless every project is archived)
@@ -92,26 +118,34 @@ export function App() {
   useEffect(() => {
     if (project && project.id !== lastId) void api.setSettings({ lastProjectId: project.id })
   }, [project?.id, lastId])
-  useLastSeen(project?.id)
+  useLastSeen(general ? undefined : project?.id)
   // only an archived project needs revealing: otherwise drop it, so archiving it later still leaves it
   const revealedIsListed = listed.some((p) => p.id === revealed)
   useEffect(() => {
     if (revealedIsListed) setRevealed(undefined)
   }, [revealedIsListed])
-  activeRef.current = project && !project.demo ? project.id : null
+  activeRef.current = project && !project.demo && !general ? project.id : null
+  const actions = useThreadActions(project?.id ?? '', setSelected)
   const threadId = project ? selected[project.id] : undefined
   const thread = project?.threads.find((t) => t.id === threadId)
   const draftKey = project ? `${project.id}:${thread?.id ?? 'main'}` : ''
+  const selectProject = (id: string) => {
+    setGeneral(false)
+    setActiveId(id)
+  }
   const openThread = (projectId: string, id: string | undefined) => {
     setBoard(false)
-    setActiveId(projectId)
+    selectProject(projectId)
     setSelected((s) => ({ ...s, [projectId]: id }))
   }
-  useNotifications(project && !board && !artifact ? { projectId: project.id, threadId: thread?.id } : null, (target) => {
+  /** also reaches an archived project, which the list does not show */
+  const goTo = (projectId: string, id?: string) => {
     closeArtifact()
-    setRevealed(target.projectId)
-    openThread(target.projectId, target.threadId)
-  })
+    setRevealed(projectId)
+    openThread(projectId, id)
+  }
+  useNotifications(project && !general && !board && !artifact ? { projectId: project.id, threadId: thread?.id } : null, (target) =>
+    goTo(target.projectId, target.threadId))
 
   const pending = files.get(draftKey)
   const send = useCallback(async () => {
@@ -137,7 +171,7 @@ export function App() {
   /** machineId: a folder of that paired machine (picker); none: this machine's own dialog */
   const openFolder = async (machineId?: string) => {
     const id = await api.openFolder(machineId)
-    if (id) setActiveId(id)
+    if (id) selectProject(id)
   }
 
   const askProject = ask ? state?.projects.find((p) => p.id === ask.id) : undefined
@@ -147,7 +181,8 @@ export function App() {
   )
   const groups = state ? groupProjects(listed.length ? state.projects.filter((p) => !p.archivedAt) : [], hosts, state.machine) : []
   if (!state) return <div className="app" />
-  if (!project) {
+  const showRemote = showRemoteToggle(state.settings?.remote?.enabled === true, groups)
+  if (!project && !general) {
     return (
       <div className="app empty-app">
         <div className="titlebar" />
@@ -155,77 +190,95 @@ export function App() {
           <Logo className="hero-logo" />
           <p>Abra uma pasta para começar um projeto.</p>
           <button className="primary" onClick={() => void openFolder()}>Abrir pasta</button>
+          <button className="gen-secondary" onClick={() => setGeneral(true)}>Abrir o chat geral</button>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="app" style={{ ['--panel-w' as string]: `${panel.width}px`, ['--side-w' as string]: `${side.width}px` }}>
-      <div className="titlebar" />
-      <Sidebar
-        projects={state.projects}
-        groups={groups}
-        agents={state.agents}
-        plugins={state.plugins}
-        accounts={state.accounts}
-        userPlugins={state.userPlugins}
-        projectSkills={state.projectSkills?.[project.id]}
-        connectors={state.connectors}
-        applyQueue={state.applyQueue}
-        machine={state.machine}
-        settings={state.settings}
-        activeId={project.id}
-        lastSeen={state.settings?.lastSeen}
-        onSelect={setActiveId}
-        onOpen={(machineId) => void openFolder(machineId)}
-        onAsk={(kind, id) => setAsk({ kind, id })}
-      />
-      <ResizeHandle handle={side.handleProps} dragging={side.dragging} label="Redimensionar o menu lateral" controls="sidebar" />
-      <Chat
-        project={project}
-        thread={thread}
-        draft={drafts[draftKey] ?? ''}
-        onDraft={(t) => setDrafts((d) => ({ ...d, [draftKey]: t }))}
-        files={pending}
-        onAddFiles={(f) => void files.add(draftKey, f)}
-        onRemoveFile={(k) => files.remove(draftKey, k)}
-        onMarked={(k, blob, marks, original) => files.mark(draftKey, k, blob, marks, original)}
-        sending={sending}
-        sendError={sendError}
-        onSend={() => void send()}
-        onBack={() => setSelected((s) => ({ ...s, [project.id]: undefined }))}
-        terminalOpen={!!terminals[project.id]}
-        onToggleTerminal={() => toggleTerminal(project.id)}
-        onOpenThread={(id) => setSelected((s) => ({ ...s, [project.id]: id }))}
-        showMachine={showGroups(groups)}
-        connectorNames={connectorNames}
-      />
-      <ResizeHandle handle={panel.handleProps} dragging={panel.dragging} label="Redimensionar a visão do projeto" controls="overview" />
-      <ProjectDialogs ask={ask && askProject ? { kind: ask.kind, project: askProject } : null} onClose={closeAsk} />
-      <Overview
-        project={project}
-        allowAllThreads={!!state.settings?.allowAllThreads}
-        keepAwake={state.settings?.keepAwake !== false}
-        notifications={state.settings?.notifications !== false}
-        idleCompact={state.settings?.idleCompact?.enabled !== false}
-        showRemote={showRemoteToggle(state.settings?.remote?.enabled === true, groups)}
-        selectedId={thread?.id}
-        onSelect={(id) => setSelected((s) => ({ ...s, [project.id]: s[project.id] === id ? undefined : id }))}
-        onCancel={(id) => void api.cancelThread({ projectId: project.id, threadId: id })}
-        onBoard={() => setBoard(true)}
-      />
-      {board && (
-        <Board
+    <ApplyItems.Provider value={state.applyQueue?.items}>
+      <div className="app" style={{ ['--panel-w' as string]: `${panel.width}px`, ['--side-w' as string]: `${side.width}px` }}>
+        <div className="titlebar" />
+        <Perf id="Sidebar"><Sidebar
           projects={state.projects}
-          currentId={project.id}
-          onClose={closeBoard}
-          onOpenThread={openThread}
-        />
-      )}
-      <ArtifactViewer projects={state.projects} />
-      <RemoteFolderHost />
-      <Notice />
-    </div>
+          groups={groups}
+          agents={state.agents}
+          plugins={state.plugins}
+          accounts={state.accounts}
+          userPlugins={state.userPlugins}
+          projectSkills={general || !project ? undefined : state.projectSkills?.[project.id]}
+          connectors={state.connectors}
+          applyQueue={state.applyQueue}
+          machine={state.machine}
+          settings={state.settings}
+          activeId={general ? '' : project?.id ?? ''}
+          generalActive={general}
+          onGeneral={() => setGeneral(true)}
+          lastSeen={state.settings?.lastSeen}
+          onSelect={selectProject}
+          onOpen={(machineId) => void openFolder(machineId)}
+          onAsk={openAsk}
+          onSettings={openSettings}
+        /></Perf>
+        <ResizeHandle handle={side.handleProps} dragging={side.dragging} label="Redimensionar o menu lateral" controls="sidebar" />
+        {general || !project ? (
+          <GeneralChat
+            chat={state.general}
+            agents={state.agents}
+            projects={state.projects}
+            draft={drafts.general ?? ''}
+            onDraft={(t) => setDrafts((d) => ({ ...d, general: t }))}
+            onOpenProject={(id) => goTo(id)}
+          />
+        ) : <>
+        <Perf id="Chat"><Chat
+          project={project}
+          thread={thread}
+          draft={drafts[draftKey] ?? ''}
+          onDraft={(t) => setDrafts((d) => ({ ...d, [draftKey]: t }))}
+          files={pending}
+          onAddFiles={(f) => void files.add(draftKey, f)}
+          onRemoveFile={(k) => files.remove(draftKey, k)}
+          onMarked={(k, blob, marks, original) => files.mark(draftKey, k, blob, marks, original)}
+          sending={sending}
+          sendError={sendError}
+          onSend={() => void send()}
+          onBack={() => setSelected((s) => ({ ...s, [project.id]: undefined }))}
+          terminalOpen={!!terminals[project.id]}
+          onToggleTerminal={() => toggleTerminal(project.id)}
+          onOpenThread={actions.open}
+          showMachine={showGroups(groups)}
+          connectorNames={connectorNames}
+        /></Perf>
+        <ResizeHandle handle={panel.handleProps} dragging={panel.dragging} label="Redimensionar a visão do projeto" controls="overview" />
+        <Perf id="Overview"><Overview
+          project={project}
+          allowAllThreads={!!state.settings?.allowAllThreads}
+          onSettings={openSettings}
+          selectedId={thread?.id}
+          onSelect={actions.toggle}
+          onCancel={actions.cancel}
+          onBoard={() => setBoard(true)}
+        /></Perf>
+        </>}
+        <ProjectDialogs ask={ask && askProject ? { kind: ask.kind, project: askProject } : null} onClose={closeAsk} />
+        {board && project && (
+          <Board
+            projects={state.projects}
+            currentId={project.id}
+            onClose={closeBoard}
+            onOpenThread={openThread}
+          />
+        )}
+        <ArtifactViewer projects={state.projects} />
+        {settingsOpen && project && createPortal(
+          <SettingsModal project={project} settings={state.settings} showRemote={showRemote} onClose={closeSettings} />,
+          document.body
+        )}
+        <RemoteFolderHost />
+        <Notice />
+      </div>
+    </ApplyItems.Provider>
   )
 }

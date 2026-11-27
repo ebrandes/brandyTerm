@@ -1,0 +1,12 @@
+/* Paths and web addresses in messages (MessageLinks.tsx) */
+.rich a.file-link,
+.rich a.web-link { cursor: pointer; overflow-wrap: anywhere; }
+.rich a.file-link:focus-visible,
+.rich a.web-link:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; border-radius: 4px; }
+/* the underline of the link is enough: the code chip keeps its box and takes the link color */
+.rich a.file-link:has(> code),
+.rich a.web-link:has(> code) { border-bottom: 0; }
+.rich a.file-link > code,
+.rich a.web-link > code { color: var(--md-link); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--md-link) 45%, transparent); text-underline-offset: 3px; }
+.rich a.file-link:hover > code,
+.rich a.web-link:hover > code { color: var(--md-link-hover); text-decoration-color: currentColor; border-color: var(--accent-line); }

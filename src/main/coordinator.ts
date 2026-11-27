@@ -42,6 +42,8 @@ export interface Plan {
   ask: Answer[]
   /** interrupted threads to continue, with the message that resumes each */
   resume: Answer[]
+  /** what completes or corrects a request that already has a thread, instead of a new task */
+  forward: Answer[]
   /** notes for the project memory */
   memory: MemoryNote[]
 }
@@ -63,6 +65,7 @@ export const PLAN_SCHEMA = {
     answers: REPLY_LIST,
     ask: REPLY_LIST,
     resume: REPLY_LIST,
+    forward: REPLY_LIST,
     tasks: {
       type: 'array',
       maxItems: 3,
@@ -86,7 +89,22 @@ export const PLAN_SCHEMA = {
   required: ['reply', 'tasks']
 }
 
-function threadLine(t: Thread): string {
+/** how long after being asked a request still counts as recent */
+const RECENT_MIN = 30
+const GOAL_CHARS = 200
+
+/** What was asked of a thread that may still take a complement: while it works, or when it finished soon after. */
+function recentRequest(t: Thread, now: number): string {
+  const minutes = Math.floor((now - Date.parse(t.createdAt)) / 60_000)
+  const recent = minutes < RECENT_MIN
+  const working = t.state === 'running' || t.state === 'queued'
+  if (!working && !(t.state === 'done' && recent)) return ''
+  const goal = (t.objective ?? '').replace(/\s+/g, ' ').trim()
+  const cut = goal.length > GOAL_CHARS ? `${goal.slice(0, GOAL_CHARS - 1)}…` : goal
+  return `${cut ? ` · objetivo: ${cut}` : ''}${recent ? ` · criada há ${Math.max(minutes, 0)} min` : ''}`
+}
+
+function threadLine(t: Thread, now: number): string {
   if (t.state === 'waiting' && t.question) {
     const { more = [], ...first } = t.question
     const asked = [first, ...more].map((q) => {
@@ -101,7 +119,7 @@ function threadLine(t: Thread): string {
   }
   const tail = t.summary ? ` — ${t.summary}` : t.note ? ` — ${t.note}` : ''
   const state = t.state === 'interrupted' ? 'INTERROMPIDA, pode ser retomada' : t.state
-  return `- "${t.title}" (${AGENT_NAMES[t.agent]}, ${state})${tail}`
+  return `- "${t.title}" (${AGENT_NAMES[t.agent]}, ${state})${tail}${recentRequest(t, now)}`
 }
 
 /** the last 12 threads, plus older ones still open (waiting or interrupted) so they can be resumed */
@@ -120,20 +138,22 @@ function recentChat(project: Project): string {
   return lines.length ? `\nConversa recente (sua sessão foi reiniciada; a memória acima guarda o resto):\n${lines.join('\n')}\n` : ''
 }
 
-export function buildPlanPrompt(project: Project, available: AgentId[], userText: string, skills: string[] = [], fresh = false): string {
+export function buildPlanPrompt(project: Project, available: AgentId[], userText: string, skills: string[] = [], fresh = false, now = Date.now()): string {
   const procs = project.processes.length
     ? project.processes.map((x) => `- ${x.name}: \`${x.command}\` (${x.state}${x.ports.length ? `, portas ${x.ports.join(', ')}` : ''})`).join('\n')
     : '(nenhum)'
-  const threads = project.threads.length ? listedThreads(project.threads).map(threadLine).join('\n') : '(nenhuma)'
+  const threads = project.threads.length ? listedThreads(project.threads).map((t) => threadLine(t, now)).join('\n') : '(nenhuma)'
   return `Você é o coordenador do projeto "${project.name}" no BrandyTerm. Pasta: ${project.path}.
-Responda SOMENTE com um objeto JSON: {"reply": string, "tasks": [{"title","objective","agent","tier","model"?,"effort","why","replaces"?}], "answers": [{"threadTitle","text"}], "ask": [{"threadTitle","text"}], "resume": [{"threadTitle","text"}], "memory": [{"section","text"}]}. Sem texto fora do JSON.
+Responda SOMENTE com um objeto JSON: {"reply": string, "tasks": [{"title","objective","agent","tier","model"?,"effort","why","replaces"?}], "answers": [{"threadTitle","text"}], "ask": [{"threadTitle","text"}], "resume": [{"threadTitle","text"}], "forward": [{"threadTitle","text"}], "memory": [{"section","text"}]}. Sem texto fora do JSON.
 
 Regras:
 - Pergunta simples, conversa ou "como está?": responda em "reply" com tasks=[]. Não crie threads para isso; use o estado das threads abaixo.
 - Trabalho que precisa olhar o código, separável ou paralelizável: crie de 1 a 3 tasks. "reply" diz ao usuário, em 1-2 frases, o que foi delegado.
 - Cada objective é autocontido, com critério de conclusão, porque a thread não vê esta conversa.
 - Escolha o agente pelo assunto. Agentes disponíveis: ${available.map((a) => AGENT_NAMES[a]).join(', ')} (use o id em minúsculas: ${available.join(', ')}).
-  claude: investigação de código, raciocínio sobre regras, revisão. codex: rodar/descobrir testes, comandos, verificação prática.
+  claude: investigação de código, raciocínio sobre regras, revisão. codex: rodar/descobrir testes, comandos, verificação prática.${
+    available.includes('antigravity') ? ' antigravity: só lê arquivos do projeto (não roda comandos nem edita); use apenas quando o usuário pedir.' : ''
+  }
   tier: o nível da tarefa, que decide o modelo e se ela é planejada antes.
     leve: consulta, busca, mudança mecânica de uma linha, renomear, formatar.
     padrao: mudança delimitada com caminho claro, em poucos arquivos.
@@ -148,6 +168,7 @@ Regras:
   }
 - Se uma thread está AGUARDANDO O USUÁRIO e a mensagem do usuário responde essa pergunta, devolva em "answers" {threadTitle (exato), text (a resposta)} e diga em "reply" que repassou. Se não ficar claro a qual thread a resposta pertence, pergunte em "reply" citando os nomes. Sem resposta a repassar: answers=[].
 - Para saber detalhes do que uma thread fez ou decidiu (o resumo acima não basta), devolva em "ask" {threadTitle (exato), text (a pergunta)}; a thread responde e você recebe a resposta para responder ao usuário. Diga em "reply" que foi perguntar. Sem pergunta: ask=[].
+- Antes de criar task, veja se a mensagem é de um pedido que já tem thread abaixo (running, queued ou done há pouco; compare com o objetivo). Se ela completa, corrige ou detalha esse pedido, NÃO crie task para isso: devolva em "forward" {threadTitle (exato), text (o complemento)} e diga em "reply" para qual thread repassou. O text precisa se explicar sozinho, porque a thread não vê esta conversa; ele chega como mensagem do usuário e espera na fila se a thread estiver ocupada. Mensagem que não se sustenta sozinha ("ah, e também…", "esqueci de dizer…") é complemento do pedido anterior. Thread nova só para assunto realmente diferente. Thread AGUARDANDO O USUÁRIO usa "answers"; INTERROMPIDA usa "resume". Sem complemento: forward=[].
 - Threads INTERROMPIDAS (o app fechou ou reiniciou no meio) podem ser retomadas. Quando o usuário pedir para continuar ou retomar ("continue", "continue as threads", "retome"), devolva em "resume" {threadTitle (o título exato, entre aspas abaixo), text (instrução curta, ex.: "Continue de onde parou.")} para cada thread interrompida que ele quer de volta e não crie tasks novas para o mesmo trabalho. Se não ficar claro quais threads, pergunte em "reply" citando os nomes. Sem retomada: resume=[].
 - Só se for melhor recomeçar do zero uma thread interrompida ou com falha, crie a task com "replaces" (título exato da antiga): ela fica marcada como substituída pela nova.
 - Processos em execução (servidores de dev, portas) são do usuário; você só os cita, não os controla.
@@ -197,7 +218,7 @@ function extractJson(text: string): unknown {
 const EFFORTS = new Set(['low', 'medium', 'high'])
 const TIER_NAMES = new Set(['leve', 'padrao', 'pesado'])
 
-/** answers and resumes: entries with a title and a non-empty text */
+/** answers, asks, resumes and forwards: entries with a title and a non-empty text */
 function replyList(raw: unknown): Answer[] {
   if (!Array.isArray(raw)) return []
   return raw
@@ -213,7 +234,7 @@ export function parsePlan(
 ): Plan {
   const raw = (structured ?? extractJson(text)) as { reply?: unknown; tasks?: unknown } | undefined
   if (!raw || typeof raw.reply !== 'string') {
-    return { reply: text.trim() || 'Não consegui interpretar a resposta do coordenador.', tasks: [], answers: [], ask: [], resume: [], memory: [] }
+    return { reply: text.trim() || 'Não consegui interpretar a resposta do coordenador.', tasks: [], answers: [], ask: [], resume: [], forward: [], memory: [] }
   }
   const tasks: PlannedTask[] = []
   const fallback = [...installed.keys()][0]
@@ -236,11 +257,20 @@ export function parsePlan(
       })
     }
   }
-  const rawAnswers = (raw as { answers?: unknown }).answers
-  return { reply: unescapeReply(raw.reply), tasks, answers: replyList(rawAnswers), ask: replyList((raw as { ask?: unknown }).ask), resume: replyList((raw as { resume?: unknown }).resume), memory: parseNotes((raw as { memory?: unknown }).memory) }
+  const lists = raw as { answers?: unknown; ask?: unknown; resume?: unknown; forward?: unknown; memory?: unknown }
+  return {
+    reply: unescapeReply(raw.reply),
+    tasks,
+    answers: replyList(lists.answers),
+    ask: replyList(lists.ask),
+    resume: replyList(lists.resume),
+    forward: replyList(lists.forward),
+    memory: parseNotes(lists.memory)
+  }
 }
 
 export function buildThreadPrompt(project: Project, objective: string, agent: AgentId, skill?: string): string {
+  if (agent === 'antigravity') return readerPrompt(project, objective)
   const plan =
     agent === 'claude'
       ? 'Crie o plano com TaskCreate (3-6 tarefas curtas) e marque cada uma com TaskUpdate (in_progress ao começar, completed ao terminar).'
@@ -256,12 +286,29 @@ ANTES de agir, planeje. ${plan} Trabalhe direto e em silêncio: sem narrar cada 
 
 Ao terminar, dê uma resposta FINAL curta (no máximo 12 linhas): resultado, evidências (arquivos e comandos) e pendências. Não cole logs, stack traces nem saída de comandos; cite só a linha decisiva. Escreva em markdown: itens com "-" e rótulo em negrito ("**Resultado:**", "**Evidências:**", "**Pendências:**"), caminhos e comandos entre crases, nada de um parágrafo único longo.
 
-Se faltar uma decisão do usuário que bloqueia o trabalho, NÃO adivinhe e NÃO faça a pergunta no meio do texto: encerre a resposta assim: ${ASK_RULE} Para dúvidas pequenas, escolha o padrão mais razoável e registre a suposição.
+${threadEnding()}`
+}
+
+/** How every thread ends: a question, what stayed open, the summary line. */
+const threadEnding = () => `Se faltar uma decisão do usuário que bloqueia o trabalho, NÃO adivinhe e NÃO faça a pergunta no meio do texto: encerre a resposta assim: ${ASK_RULE} Para dúvidas pequenas, escolha o padrão mais razoável e registre a suposição.
 
 Se ficar algo que você realmente não conseguiu concluir (o usuário negou uma ação, falta acesso ou uma decisão para depois), escreva uma linha "PENDENTE: <o que falta, curto>". Se o objetivo foi cumprido por inteiro, NÃO escreva essa linha.
 
 Se NÃO houver pergunta, termine com uma última linha: "RESUMO: <uma frase>". Responda no idioma do objetivo.`
-}
+
+/** Antigravity threads only read: nothing about commands, edits, approvals, connectors or the queue. */
+const readerPrompt = (project: Project, objective: string) => `Você é uma thread do BrandyTerm trabalhando no projeto "${project.name}" (pasta atual), em modo SÓ LEITURA: você abre e lê arquivos do projeto e responde. Não edite, não rode comandos, não acesse a web; essas ações são negadas. Se o objetivo exigir alguma delas, entregue o que a leitura permite (inclusive a mudança proposta, com arquivo e linha) e registre o resto em PENDENTE.
+
+Objetivo:
+${objective}
+
+Se existir ${MEMORY_REL}, leia antes de começar: é a memória do projeto (contexto, decisões, onde ficam as coisas).
+
+Trabalhe direto e em silêncio: sem narrar cada passo.
+
+Ao terminar, dê uma resposta FINAL curta (no máximo 12 linhas): resultado, evidências (arquivos e linhas) e pendências. Não cole conteúdo longo de arquivos; cite só a linha decisiva. Escreva em markdown: itens com "-" e rótulo em negrito ("**Resultado:**", "**Evidências:**", "**Pendências:**"), caminhos entre crases, nada de um parágrafo único longo.
+
+${threadEnding()}`
 
 export function extractSummary(text: string): string {
   const m = text.match(/RESUMO:\s*(.+)\s*$/im)

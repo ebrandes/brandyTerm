@@ -9,7 +9,7 @@ import { toB64 } from '../../shared/remote/crypto.ts'
 import type { MachineInfo } from '../../shared/remote/machine.ts'
 import { PairingWindow } from '../../shared/remote/pairing.ts'
 import { acceptChannel, type SecureChannel } from '../../shared/remote/channel.ts'
-import type { Socket } from '../../shared/remote/protocol.ts'
+import { REVOKED_TOPIC, type Socket } from '../../shared/remote/protocol.ts'
 import type { AppState } from '../../shared/types.ts'
 import { diagLog, diagLogOnChange } from '../diag-log.ts'
 import type { CallCtx } from '../rpc/registry.ts'
@@ -18,6 +18,8 @@ import { authorize, filterState } from './host-filter.ts'
 import { handlePair, type PairingCtx } from './host-pairing.ts'
 import { adapterDescriptions, loadAdapterDescriptions } from './adapters.ts'
 import { acceptLan } from './lan.ts'
+import { phoneRefusal } from './phone-policy.ts'
+import { mobileHandler, type WebRoot } from './mobile-static.ts'
 import type { RemoteGuard } from './read-guard.ts'
 import type { TrustStore } from './trust.ts'
 import { HANDSHAKE_MAX, keepAlive, raiseMaxPayload } from './ws-keepalive.ts'
@@ -35,6 +37,10 @@ export interface HostDeps {
   acceptAddress?: (local: string, remote: string) => boolean
   /** keeps hidden projects, the app's data and dot entries out of remote file calls (read-guard.ts) */
   guard: RemoteGuard
+  /** the built renderer folder with the phone page; absent: HTTP answers 404 to everything */
+  webRoot?: WebRoot
+  /** a device's last connection ended or it was revoked */
+  onGone?: (deviceId: string) => void
 }
 
 const IDLE_MS = 10_000
@@ -72,7 +78,7 @@ export class HostServer extends EventEmitter {
     if (!this.deps.acceptAddress) await loadAdapterDescriptions()
     // a few KB until the device is authenticated (raiseMaxPayload): an unknown socket cannot make the host buffer MBs
     const wss = new WebSocketServer({ noServer: true, maxPayload: HANDSHAKE_MAX })
-    const srv = http.createServer((_req, res) => { res.writeHead(404).end() })
+    const srv = http.createServer(mobileHandler(this.deps.webRoot))
     // listening on 0.0.0.0: anything that did not come in on the LAN is cut before a byte of HTTP is read
     srv.on('connection', sock => this.screen(sock))
     srv.on('upgrade', (req, sock, head) => this.upgrade(wss, req, sock, head))
@@ -146,6 +152,17 @@ export class HostServer extends EventEmitter {
     this.code = null
   }
 
+  /** Pushes to one device only (terminal output, browser frames); false when it is not connected. */
+  pushTo(deviceId: string, topic: string, payload: unknown): boolean {
+    let sent = false
+    for (const l of this.live) {
+      if (l.ch.peerPub !== deviceId) continue
+      l.ch.push(topic, payload)
+      sent = true
+    }
+    return sent
+  }
+
   clients(): { pub: string; name: string; since: string }[] {
     return [...this.live].map(l => ({ pub: l.ch.peerPub, name: this.deps.trust.get(l.ch.peerPub, 'client')?.name ?? l.ch.peer.name, since: l.since }))
   }
@@ -213,7 +230,7 @@ export class HostServer extends EventEmitter {
       // revoked while the handshake was in flight
       if (!trust.get(ch.peerPub, 'client')) {
         diagLog('remote', 'warn', 'conexão encerrada: dispositivo removido', { device: deviceTag(ch.peerPub) })
-        return ch.close(REMOVED)
+        return dropRevoked(ch)
       }
       const who = { device: deviceTag(ch.peerPub), name: ch.peer.name, os: ch.peer.os }
       diagLog('remote', 'info', 'dispositivo conectado', who)
@@ -222,6 +239,7 @@ export class HostServer extends EventEmitter {
       ch.onClose(reason => {
         diagLog('remote', 'info', 'dispositivo desconectado', { ...who, reason })
         this.live.delete(entry)
+        if (![...this.live].some(l => l.ch.peerPub === ch.peerPub)) this.deps.onGone?.(ch.peerPub)
         this.emit('change')
       })
       trust.touch(ch.peerPub, entry.since)
@@ -237,7 +255,7 @@ export class HostServer extends EventEmitter {
   private async dispatch(ch: SecureChannel, channel: string, arg: unknown): Promise<unknown> {
     const dev = this.deps.trust.get(ch.peerPub, 'client')
     if (!dev) {
-      ch.close(REMOVED)
+      dropRevoked(ch)
       throw new Error(REMOVED)
     }
     const state = this.deps.state()
@@ -245,8 +263,10 @@ export class HostServer extends EventEmitter {
     const auth = authorize(channel, arg, state)
     try {
       if (!auth.ok) throw new Error(auth.error)
+      const refused = dev.os === 'phone' ? phoneRefusal(channel, auth.arg) : null
+      if (refused) throw new Error(refused)
       this.deps.guard.before(channel, auth.arg, state)
-      const out = await this.deps.invoke(channel, auth.arg, { remote: { deviceId: ch.peerPub, terminal: dev.terminal } })
+      const out = await this.deps.invoke(channel, auth.arg, { remote: { deviceId: ch.peerPub, terminal: dev.terminal, browser: dev.browser } })
       return this.deps.guard.after(channel, auth.arg, out, this.deps.state())
     } catch (error) {
       const msg = auth.ok ? 'chamada falhou' : 'chamada recusada'
@@ -256,7 +276,7 @@ export class HostServer extends EventEmitter {
   }
 
   private readonly onTrust = (): void => {
-    for (const l of [...this.live]) if (!this.deps.trust.get(l.ch.peerPub, 'client')) l.ch.close(REMOVED)
+    for (const l of [...this.live]) if (!this.deps.trust.get(l.ch.peerPub, 'client')) dropRevoked(l.ch)
   }
 
   private schedulePush(): void {
@@ -268,6 +288,12 @@ export class HostServer extends EventEmitter {
       for (const l of this.live) l.ch.push('state', s)
     }, PUSH_DEBOUNCE_MS)
   }
+}
+
+/** the channel does not send the close reason: the push is how the other side learns it was removed */
+function dropRevoked(ch: SecureChannel): void {
+  ch.push(REVOKED_TOPIC, null)
+  ch.close(REMOVED)
 }
 
 function isPair(d: Uint8Array | string): boolean {

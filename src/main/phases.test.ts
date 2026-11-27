@@ -23,6 +23,7 @@ test('a pending plan runs read-only on the plan model; afterwards the thread wor
 test('threads without a plan, and other agents, work as before', () => {
   assert.deepEqual(runSpec(thread({ plan: undefined, model: 'opus', effort: 'high' })), { model: 'opus', effort: 'high', tools: 'work' })
   assert.equal(inPlan(thread({ agent: 'codex' })), false)
+  assert.equal(runSpec(thread({ agent: 'antigravity', plan: undefined })).tools, 'readonly')
 })
 
 test('a written plan hands over to a fresh execution session', () => {

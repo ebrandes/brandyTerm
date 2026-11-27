@@ -1,9 +1,9 @@
 import { modelLabel } from '../../../shared/thread-phase'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { AGENT_NAMES, EFFORT_LABEL, type Effort, type Thread } from '../types'
+import { AGENT_NAMES, EFFORT_LABEL, type Effort, type Project, type Thread } from '../types'
 import { AgentBadge } from './AgentBadge'
-import { AllowAllChip, ThreadChips } from './ThreadAttention'
+import { AllowAllChip, ProjectAllowAllChip, ThreadChips } from './ThreadAttention'
 import './thread-meta-chips.css'
 
 /** global preference (every thread): "1" = details expanded */
@@ -23,7 +23,8 @@ const readOpen = () => {
  * Chips under the thread title. Collapsed (default): one line with agent/model, short effort
  * and the "Permitindo tudo" alert. Expanded: route, skill, saved permissions and context too.
  */
-export function ThreadMetaChips({ thread, projectId, connectorNames }: { thread: Thread; projectId: string; connectorNames?: Record<string, string> }) {
+export function ThreadMetaChips({ thread, project, connectorNames }: { thread: Thread; project: Project; connectorNames?: Record<string, string> }) {
+  const projectId = project.id
   const [open, setOpen] = useState(readOpen)
   const toggle = () => {
     const next = !open
@@ -65,6 +66,7 @@ export function ThreadMetaChips({ thread, projectId, connectorNames }: { thread:
           {thread.allowAll && <AllowAllChip t={thread} projectId={projectId} />}
         </>
       )}
+      {project.allowAll && <ProjectAllowAllChip project={project} />}
       <button
         type="button"
         className="meta-toggle"

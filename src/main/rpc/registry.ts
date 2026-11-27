@@ -1,12 +1,12 @@
 /** Pure (no electron import): the same registry serves the window IPC and, later, the network server. */
 
 /** What a remote caller may do with a channel. `local-only` gets a remote variant later; until then it is refused. */
-export type RemoteRule = 'pass' | 'deny' | 'terminal' | 'local-only'
+export type RemoteRule = 'pass' | 'deny' | 'terminal' | 'browser' | 'local-only'
 
 export interface CallCtx {
   /** the calling window's WebContents (Electron); unknown here to keep this file electron-free */
   sender?: unknown
-  remote?: { deviceId: string; terminal: boolean }
+  remote?: { deviceId: string; terminal: boolean; browser?: boolean }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,6 +26,7 @@ export class Registry {
     if (ctx.remote) {
       if (h.rule === 'deny' || h.rule === 'local-only') throw new Error(`Não permitido remotamente: ${channel}`)
       if (h.rule === 'terminal' && !ctx.remote.terminal) throw new Error('Terminal remoto não liberado para este dispositivo')
+      if (h.rule === 'browser' && !ctx.remote.browser) throw new Error('Navegador remoto não liberado para este dispositivo')
     }
     return h.fn(arg, ctx)
   }

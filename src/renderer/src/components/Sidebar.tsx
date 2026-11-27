@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, FolderPlus, Loader2 } from 'lucide-react'
+import { Download, FolderPlus, Loader2, MessageCircle, Settings } from 'lucide-react'
 import type { AccountsState, AgentInfo, AppSettings, PluginInfo, Project, ProjectSkillsView, UserPluginsState } from '../types'
 import { DEFAULT_LIBRARY } from '../../../shared/skills.ts'
 import type { ConnectorsState } from '../../../shared/connectors.ts'
@@ -15,14 +15,15 @@ import { ConnectorsSection } from '../connectors/ConnectorsSection'
 import { PluginCoverage } from './PluginCoverage'
 import { RemotePanel } from './RemotePanel'
 import { UsageReportButton } from './UsageReport'
-import { SideSection } from './SideSection'
+import { PluginSection } from '../plugins/PluginSection'
 import { VersionBadge } from './VersionBadge'
 import { MachineGroupHead } from './MachineGroupHead'
 import { showGroups, type MachineGroup } from '../machine-groups'
-import { readyLabel } from '../side-summary'
+import { AgentsSection } from './AgentsSection'
 import { Logo } from './Logo'
 import { api } from '../api'
 import './machine.css'
+import './general-chat.css'
 
 interface Props {
   projects: Project[]
@@ -40,7 +41,10 @@ interface Props {
   /** this machine and the app settings (remote access) */
   machine?: MachineInfo
   settings?: AppSettings
+  /** the project shown; empty while the general chat is open */
   activeId: string
+  generalActive: boolean
+  onGeneral: () => void
   /** projectId -> ISO time the project was last open */
   lastSeen?: Record<string, string>
   onSelect: (id: string) => void
@@ -48,6 +52,8 @@ interface Props {
   onOpen: (machineId?: string) => void
   /** a project action that needs a confirmation (clear the coordinator's context, remove) */
   onAsk: (kind: ProjectAsk, id: string) => void
+  /** opens the settings window */
+  onSettings: () => void
 }
 
 function PluginRow({ plugin: p, open, onToggle }: { plugin: PluginInfo; open: boolean; onToggle: () => void }) {
@@ -94,15 +100,25 @@ function PluginRow({ plugin: p, open, onToggle }: { plugin: PluginInfo; open: bo
   )
 }
 
-export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugins, projectSkills, connectors, applyQueue, machine, settings, activeId, lastSeen, onSelect, onOpen, onAsk }: Props) {
+export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugins, projectSkills, connectors, applyQueue, machine, settings, activeId, generalActive, onGeneral, lastSeen, onSelect, onOpen, onAsk, onSettings }: Props) {
   const [openPlugin, setOpenPlugin] = useState<string | null>(null)
   const grouped = showGroups(groups)
   const viewed = projects.find((p) => p.id === activeId)
+  const added = userPlugins?.list.filter((p) => p.added) ?? []
   return (
     <aside className="sidebar" id="sidebar">
       <div className="brand-row">
         <Logo className="brand" />
         <VersionBadge />
+        <button className="icon-btn sm brand-settings" onClick={onSettings} aria-label="Configurações" title="Configurações">
+          <Settings size={14} />
+        </button>
+      </div>
+      <div className={`project-item general-entry${generalActive ? ' active' : ''}`}>
+        <button className="project-main" onClick={onGeneral} aria-current={generalActive ? 'page' : undefined}>
+          <MessageCircle size={16} />
+          <span className="project-name">Chat geral</span>
+        </button>
       </div>
       <div className="side-head">
         <h2 className="side-title">Projetos</h2>
@@ -129,31 +145,23 @@ export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugi
 
       <hr className="side-divider" />
 
-      <SideSection id="agents" title="Agentes" summary={readyLabel(agents.filter((a) => a.installed).length)}>
-        {agents.map((a) => (
-          <div key={a.id} className="agent-row" title={a.version ?? a.note}>
-            <span className={`dot ${a.installed ? 'dot-ok' : 'dot-off'}`} />
-            <span>{a.name}</span>
-            <span className="agent-note">{a.installed ? 'pronto' : 'não instalado'}</span>
-          </div>
-        ))}
-      </SideSection>
+      <AgentsSection agents={agents} />
 
       {(['plugin', 'tool'] as const).map((kind) => {
         const list = plugins.filter((p) => (p.kind ?? 'plugin') === kind)
         return (
-          <SideSection key={kind} id={kind === 'tool' ? 'tools' : 'plugins'} title={kind === 'tool' ? 'Ferramentas' : 'Plugins'} summary={list.length}>
+          <PluginSection key={kind} kind={kind} builtIn={list.length} added={added} projectId={viewed?.id}>
             {list.map((p) => (
               <PluginRow key={p.id} plugin={p} open={openPlugin === p.id} onToggle={() => setOpenPlugin(openPlugin === p.id ? null : p.id)} />
             ))}
-          </SideSection>
+          </PluginSection>
         )
       })}
 
       <ConnectorsSection state={connectors} projects={projects} active={viewed} viewing={viewed?.machine?.remote ? viewed.machine : undefined} />
 
       {projectSkills && viewed?.path ? (
-        <ProjectSkillsPanel view={projectSkills} projectId={viewed.id} projectName={viewed.name} library={settings?.skillsLibrary ?? DEFAULT_LIBRARY} />
+        <ProjectSkillsPanel view={projectSkills} added={added.map((p) => p.id)} projectId={viewed.id} projectName={viewed.name} library={settings?.skillsLibrary ?? DEFAULT_LIBRARY} />
       ) : (
         userPlugins && <UserPluginsPanel state={userPlugins} />
       )}

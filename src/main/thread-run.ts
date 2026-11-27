@@ -11,6 +11,10 @@ import { tierOf } from '../shared/thread-quality.ts'
 import { askMessage, settleThread } from './settle.ts'
 import { ASK_SYSTEM } from './ask-rule.ts'
 import { applyThreadEvent } from './thread-events.ts'
+import { clearTools } from './run-tools.ts'
+import { createRunLog } from './run-log.ts'
+import { holdAll } from './message-queue.ts'
+import { afterTurn, midTurn, returnUnread, type Sent } from './thread-queue.ts'
 
 /** What a thread run needs from the engine. */
 export interface RunHost {
@@ -44,41 +48,73 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
   t.reportedAt = undefined
   t.reportError = undefined
   t.state = 'running'
+  t.askClosed = undefined
   t.resolved = false
   t.pending = undefined
   t.retired = undefined
   t.note = planning ? 'Planejando…' : 'Iniciando…'
-  t.aliveAt = t.runAt = new Date().toISOString()
+  t.aliveAt = t.activityAt = t.runAt = new Date().toISOString()
+  clearTools(t)
   t.todos = []
   t.steps = []
+  // the task list belongs to the session: without one to resume, there is nothing to carry over
+  if (!t.sessionId) t.tasks = undefined
+  const log = createRunLog({ project: p.id, thread: t.id, agent: t.agent, phase: planning ? 'plan' : 'work' })
   t.updatedAt = new Date().toISOString()
   // a cancel that never reaches the thread's state (project removed, app quitting) is still a cancel
   let cancelled = false
+  // queued messages handed to this turn, until it shows it read them
+  const sent: Sent[] = []
+  const msg: RunHost['msg'] = (author, text, extra) => host.msg(author, text, extra)
   const { handle: inner, result } = run(
     t,
     {
       cwd: p.path!,
       prompt,
       sessionId: t.sessionId,
+      tasks: t.tasks,
       ...runSpec(t),
       thread: { projectId: p.id, threadId: t.id },
       tag: { kind: planning ? 'plan' : 'work', projectId: p.id, threadId: t.id, tier: tierOf(t) },
-      approve: (a) => host.approvals.ask(t, a),
+      // the wait for the user is not silence from the agent
+      approve: (a) =>
+        host.approvals.ask(t, a, !!p.allowAll).then((decision) => {
+          t.aliveAt = new Date().toISOString()
+          host.touch()
+          return decision
+        }),
       plugins: host.pluginsFor(p.path ?? null),
       autocompact: AUTOCOMPACT,
       appendSystem: t.agent === 'claude' ? ASK_SYSTEM : undefined,
       attachments
     },
-    (e) => applyThreadEvent(p, t, e) && host.touch()
+    (e) => {
+      log.event(e)
+      const changed = applyThreadEvent(p, t, e)
+      // the planning phase takes nothing: its session ends with the plan
+      const delivered = e.kind === 'tool-end' && !planning && t.state === 'running' && midTurn(msg, t, handle.push, sent)
+      if (changed || delivered) host.touch()
+    }
   )
-  const handle: RunHandle = { done: inner.done, cancel: () => ((cancelled = true), inner.cancel()) }
+  const handle: RunHandle = {
+    done: inner.done,
+    cancel: () => {
+      cancelled = true
+      returnUnread(t, sent)
+      holdAll(t)
+      inner.cancel()
+    },
+    push: inner.push?.bind(inner)
+  }
   host.handles.set(t.id, handle)
   host.touch()
   void result.then((r) => {
+    log.end(!!r.done?.ok)
     // cancelled and started again before this run closed: the thread belongs to the new run
     if (host.handles.get(t.id) !== handle) return
     host.handles.delete(t.id)
     host.approvals.drop(t)
+    clearTools(t)
     if (r.sessionId) t.sessionId = r.sessionId
     addUsage(t.usage, r.usage)
     t.updatedAt = new Date().toISOString()
@@ -94,8 +130,14 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
         return runThread(host, p, t, buildThreadPrompt(p, t.objective, t.agent, t.skill), direct, t.attachments, run)
       }
     }
-    const q = settleThread(t, r.done, (author, text, extra) => host.msg(author, text, extra))
-    if (q) p.messages.push(askMessage(t, q, (author, text, extra) => host.msg(author, text, extra)))
+    returnUnread(t, sent)
+    const q = settleThread(t, r.done, msg)
+    if (q) p.messages.push(askMessage(t, q, msg))
+    // a good turn with messages waiting goes straight on; only the end of that is the thread stopping
+    const more = (prompt: string, files: Attachment[]) => runThread(host, p, t, prompt, direct, files, run)
+    if (t.state === 'done' && afterTurn(msg, p, t, more)) return
+    // failed, cancelled or asking: what is queued waits for the user
+    if (t.state !== 'done') holdAll(t)
     host.finished(p, t, direct)
     host.reporter.afterRun(p, t)
     host.pump(p)

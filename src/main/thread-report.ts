@@ -70,11 +70,14 @@ export class ThreadReporter {
     return !!cur && cur.question === undefined
   }
 
-  /** false (and nothing runs) when the thread has no session or is busy */
-  report(p: Project, t: Thread, kind: ReportKind, onFail?: () => void): boolean {
+  /**
+   * false (and nothing runs) when the thread has no session or is busy.
+   * `closed`: the user concluded the thread, so the report never puts it back to waiting
+   */
+  report(p: Project, t: Thread, kind: ReportKind, onFail?: () => void, closed = false): boolean {
     if (!t.sessionId || this.occupied(t)) return false
     const onCancel = kind === 'curto' ? onFail : undefined
-    this.start(p, t, reportPrompt(kind), { onCancel }, (res) => this.reported(p, t, kind, res, onFail))
+    this.start(p, t, reportPrompt(kind), { onCancel }, (res) => this.reported(p, t, kind, res, onFail, closed))
     t.reporting = true
     t.reportError = undefined
     this.host.touch()
@@ -153,7 +156,7 @@ export class ThreadReporter {
       })
   }
 
-  private reported(p: Project, t: Thread, kind: ReportKind, res: SilentResult, onFail?: () => void): void {
+  private reported(p: Project, t: Thread, kind: ReportKind, res: SilentResult, onFail?: () => void, closed = false): void {
     t.reporting = false
     if (!res.ok) {
       if (kind === 'curto' && onFail) onFail()
@@ -165,7 +168,7 @@ export class ThreadReporter {
     }
     const r = parseReport(res.text)
     // safety net: a summary with a decision of the user still open is a question, not a closed thread
-    const open = kind === 'curto' && t.state === 'done' ? openDecision(summaryDecisions(r)) : undefined
+    const open = !closed && kind === 'curto' && t.state === 'done' ? openDecision(summaryDecisions(r)) : undefined
     if (open) return this.stillWaiting(p, t, open)
     if (r.feito) t.summary = r.feito
     markSent(t, new Date().toISOString())

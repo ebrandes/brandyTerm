@@ -1,0 +1,48 @@
+/* Header, tabs, and the lists of computers, projects and threads. */
+.m-header { flex: none; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--side); border-bottom: 1px solid var(--line); }
+.m-header-text { flex: 1; min-width: 0; }
+.m-header .m-btn { flex: none; }
+.m-back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -8px; font-size: 30px; line-height: 1; color: var(--accent); }
+.m-sub { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.m-crumb { overflow: hidden; text-overflow: ellipsis; }
+.m-os { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+.m-status { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
+.m-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--dot-off); }
+.m-status.online::before { background: var(--green); }
+.m-status.removed { color: var(--red); }
+.m-status.removed::before { background: var(--red); }
+
+.m-scroll { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.m-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); margin: 0; }
+.m-body > * { flex-shrink: 0; }
+.m-jump { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); min-height: 40px; padding: 6px 16px; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.m-jump.waiting { border-color: var(--amber); color: var(--amber); }
+
+.m-tabs { flex: none; display: flex; gap: 4px; padding: 0 12px; background: var(--side); border-bottom: 1px solid var(--line); }
+.m-tabs button { flex: 1; min-height: 44px; padding: 8px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; }
+.m-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.m-tabs.scroll { overflow-x: auto; }
+.m-tabs.scroll button { flex: 0 0 auto; max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+
+/* switching between the paired computers without going back */
+.m-switch { flex: none; display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; background: var(--side); border-bottom: 1px solid var(--line); }
+.m-switch button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 70vw; padding: 6px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
+.m-switch button.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.m-switch .m-switch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.m-card { display: grid; gap: 2px; justify-items: end; }
+.m-card > .m-row { justify-self: stretch; }
+.m-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.m-row:active { background: var(--card-hi); }
+.m-row.waiting { border-color: var(--amber); }
+.m-row.picked { border-color: var(--accent); background: var(--accent-soft); }
+.m-row-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.m-row-text strong { font-weight: 600; overflow-wrap: anywhere; }
+.m-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.m-row::after { content: '›'; flex: none; color: var(--faint); font-size: 22px; line-height: 1; }
+.m-row-mark { flex: none; display: grid; place-items: center; width: 16px; }
+.m-row-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; background: var(--card-hi); border-radius: 10px; color: var(--text-soft); }
+.m-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-off); }
+.m-dot.done { background: var(--green); }
+.m-dot.failed { background: var(--red); }
+.m-badge { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber); border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 650; }

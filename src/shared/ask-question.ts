@@ -31,8 +31,9 @@ function dropLines(text: string, line: RegExp): string {
  */
 export function cardQuestion(thread: Thread, message: Message): Thread['question'] {
   const found = extractQuestion(message.text)
-  if (found || thread.state !== 'waiting' || !isCurrentAsk(thread.messages, message)) return found
-  return thread.question
+  if (found || !isCurrentAsk(thread.messages, message)) return found
+  if (thread.state === 'waiting') return thread.question
+  return thread.askClosed && { text: thread.askClosed.question }
 }
 
 /** true while the thread still waits on exactly this question */

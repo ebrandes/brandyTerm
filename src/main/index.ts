@@ -17,14 +17,22 @@ import { registerProcScanIpc } from './proc-scan-ipc.ts'
 import { archiveDirFor } from './archive.ts'
 import { registerUsageIpc } from './usage-ipc.ts'
 import { registerProjectActionsIpc } from './project-actions-ipc.ts'
+import { registerGeneralIpc } from './general-ipc.ts'
 import { setClaudeAuth } from './adapters/auth.ts'
+import { setCodeMode } from './adapters/claude-env.ts'
+import { setConciseOutput } from './adapters/claude-style.ts'
+import { appSettings } from './settings.ts'
+import { refreshSettings, registerSettingsIpc } from './settings-ipc.ts'
 import { loadIdentity } from './remote/identity.ts'
 import { startBackground } from './background.ts'
 import { startRemote, type Remote } from './remote/index.ts'
+import { terminalAccess } from './remote/terminal-access.ts'
 import { startClient } from './remote/client-ipc.ts'
 import type { RemoteHosts } from './remote/hosts.ts'
 import { registerAppIpc } from './app-ipc.ts'
 import { registerUpdateIpc } from './update-ipc.ts'
+import { registerAgentLatest } from './agent-latest-ipc.ts'
+import { registerAgentActionsIpc } from './agent-actions-ipc.ts'
 import { registry } from './rpc/registry.ts'
 import { bindIpc } from './rpc/ipc.ts'
 import { configureDiagLog } from './diag-log.ts'
@@ -34,11 +42,19 @@ import { registerConnectorsIpc } from './connectors/connectors-ipc.ts'
 import { refreshSkills, startSkills } from './skills/wiring.ts'
 import { ApplyQueue } from './apply-queue.ts'
 import { appGateway } from './apply-gateway.ts'
+import { bindApplyPending } from './apply-pending.ts'
+import { maybeSynthesize } from './synthesis.ts'
 import { registerApplyIpc } from './apply-ipc.ts'
 import { registerLogsIpc } from './logs-ipc.ts'
 import { startNotifications } from './notify/index.ts'
+import { perfCount, perfFlush, perfMark, perfOn, perfWindow, startPerf } from './perf.ts'
+import { startPerfLoad } from './perf-load.ts'
+import { createStatePush } from './state-push.ts'
 import { loadWindowTheme } from './window-theme.ts'
 import { registerWindowThemeIpc } from './window-theme-ipc.ts'
+import { registerBrowserIpc } from './browser/ipc.ts'
+import { registerMirrorIpc } from './browser/mirror-ipc.ts'
+import { agentBrowser } from './browser/agent-wiring.ts'
 
 const isMac = process.platform === 'darwin'
 
@@ -49,19 +65,23 @@ function iconPath(): string | undefined {
 }
 let engine: Engine
 let win: BrowserWindow | null = null
-let pushTimer: NodeJS.Timeout | null = null
 
 let stopBackground = (): void => {}
 let remote: Remote | null = null
 let hosts: RemoteHosts | null = null
 
-function pushState(): void {
-  if (pushTimer || !win || win.isDestroyed()) return
-  pushTimer = setTimeout(() => {
-    pushTimer = null
-    if (win && !win.isDestroyed()) win.webContents.send('state', engine.state)
-  }, 40)
-}
+const statePush = createStatePush({
+  window: () => win,
+  send: (w) => {
+    perfCount('push')
+    w.webContents.send('state', engine.state)
+  }
+})
+const pushState = statePush.push
+
+// a phone mirrors the internal browser while this computer is locked or the window covered: without this Chromium
+// paints no frames then. It has to be set before the app is ready, so it can't wait for remote access to be turned on
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 
 /** the renderer's theme, kept for the colors the window has before the page paints */
 const themeFile = (): string => join(app.getPath('userData'), 'window-theme.json')
@@ -89,12 +109,20 @@ function createWindow(): void {
     }
   })
 
-  win.once('ready-to-show', () => win?.show())
-  // a skills.json edited outside the app shows when the user comes back
+  perfWindow(win)
+  win.once('ready-to-show', () => {
+    perfMark('ready-to-show')
+    win?.show()
+  })
+  // a skills.json or settings.json edited outside the app shows when the user comes back
   win.on('focus', () => {
+    refreshSettings(engine)
     refreshSkills(engine)
     pushState()
   })
+  // pushes are held while the window is out of sight
+  win.on('show', statePush.resume)
+  win.on('restore', statePush.resume)
   win.on('closed', () => {
     win = null
   })
@@ -104,9 +132,9 @@ function createWindow(): void {
   })
 
   if (process.env['ELECTRON_RENDERER_URL']) {
-    void win.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    void win.loadURL(process.env['ELECTRON_RENDERER_URL'] + (perfOn ? '?perf=1' : ''))
   } else {
-    void win.loadFile(join(__dirname, '../renderer/index.html'))
+    void win.loadFile(join(__dirname, '../renderer/index.html'), perfOn ? { query: { perf: '1' } } : undefined)
   }
 }
 
@@ -132,41 +160,62 @@ if (dataOverride) {
 if (!dataOverride && !app.requestSingleInstanceLock()) app.quit()
 
 app.whenReady().then(async () => {
+  perfMark('start')
   const debugLogs = !app.isPackaged || process.env.BRANDYTERM_DEBUG === '1'
   configureDiagLog({ dir: app.getPath('logs'), debug: debugLogs })
   const stateFile = join(app.getPath('userData'), 'brandyterm-state.json')
   const usageDir = join(app.getPath('userData'), 'usage')
   // before the engine starts: it may resume queued threads
   configureLedger(usageDir)
-  engine = new Engine(new JsonStore(stateFile))
+  const store = new JsonStore(stateFile)
+  if (perfOn) store.onFlush = perfFlush
+  engine = new Engine(store)
   engine.on('change', pushState)
+  startPerf(engine)
   // accounts first: every Claude run (even the ones init may start) bills the active account
   const accounts = new Accounts()
   accounts.init()
   setClaudeAuth(accounts.auth())
+  setCodeMode(() => appSettings().codeMode !== false)
+  setConciseOutput(() => appSettings().conciseOutput === true)
   engine.state.accounts = accounts.state
   accounts.on('change', pushState)
   await engine.init()
+  perfMark('engine.init')
+  startPerfLoad(engine, () => win)
   engine.state.machine = loadIdentity()
   engine.state.accounts = accounts.state
   registerAccountIpc(accounts)
   registerArchiveIpc(engine, archiveDirFor(stateFile))
   registerUsageIpc(engine, usageDir, archiveDirFor(stateFile))
   registerProjectActionsIpc(engine, archiveDirFor(stateFile))
+  const general = registerGeneralIpc(engine, app.getPath('userData'), archiveDirFor(stateFile))
+  // before the engine saves for the last time: what was running is flagged on the next start
+  app.prependOnceListener('before-quit', () => general.dispose())
   stopBackground = startBackground(engine)
   remote = startRemote(engine)
   hosts = startClient({ engine, remote, getWin: () => win })
-  void refreshLimits(accounts)
+  // a measuring run must not spend tokens
+  if (!perfOn) void refreshLimits(accounts)
   registerAppIpc({ engine, getWin: () => win, pushState })
   registerAttachmentIpc()
   registerLogsIpc()
+  registerSettingsIpc(engine, () => win)
   registerWindowThemeIpc({ file: themeFile(), getWin: () => win })
   registerUpdateIpc(() => win)
+  registerAgentActionsIpc(() => win, () => engine.refreshAgents())
+  registerAgentLatest(engine)
+  const browserPage = registerBrowserIpc({ getWin: () => win })
+  if (remote) registerMirrorIpc(browserPage, remote)
   const projectRoot = (id: string) => {
     const p = engine.state.projects.find((x) => x.id === id)
     return p && !p.demo ? p.path : null
   }
-  registerTerminalIpc(projectRoot)
+  registerTerminalIpc(projectRoot, remote ? terminalAccess({
+    enabled: () => appSettings().remote?.enabled === true, trust: remote.trust,
+    state: () => engine.state, onState: (cb) => void engine.on('change', cb),
+    push: (id, topic, payload) => void remote?.server()?.pushTo(id, topic, payload)
+  }) : undefined)
   registerProcScanIpc(engine)
   registerFsIpc(projectRoot)
   registerArtifactIpc(projectRoot)
@@ -178,12 +227,20 @@ app.whenReady().then(async () => {
   // worktrees waiting to be applied, only while nothing runs; what restarts this app (from source) also waits for approval
   const applyQueue = new ApplyQueue(engine, app.getPath('userData'), Date.now, app.isPackaged ? undefined : app.getAppPath())
   await applyQueue.start().catch((e) => console.error('[apply]', e))
+  perfMark('applyQueue.start')
   app.once('before-quit', () => applyQueue.stop())
   registerApplyIpc(applyQueue)
+  // an approval decided in the queue also resolves the thread that waited for it
+  app.once('before-quit', bindApplyPending(engine, applyQueue, {
+    reporter: engine.reporter, synthesize: (p, id) => maybeSynthesize(engine, p, id),
+    pump: (p) => engine.pump(p), touch: () => engine.touch()
+  }))
   const connectors = await startConnectors({
     engine, userData: app.getPath('userData'), hosts: hosts ?? undefined, getWin: () => win?.webContents,
-    app: appGateway(applyQueue), ...skills
+    app: appGateway(applyQueue), ...skills,
+    browser: agentBrowser({ engine, page: browserPage, getWin: () => win })
   })
+  perfMark('startConnectors')
   app.once('before-quit', () => void connectors.stop())
   registerConnectorsIpc(connectors.deps)
   const icon = iconPath()
@@ -191,6 +248,7 @@ app.whenReady().then(async () => {
   bindIpc(registry)
   if (isMac && icon) app.dock?.setIcon(nativeImage.createFromPath(icon))
   createWindow()
+  perfMark('createWindow')
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

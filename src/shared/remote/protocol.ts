@@ -1,15 +1,18 @@
 // Wire frames exchanged over an encrypted session. Pure: no Node or Electron APIs.
 import { parseBinary } from './binary.ts'
-import type { MachineInfo } from './machine.ts'
+import type { PeerInfo } from './machine.ts'
 
 export const PROTOCOL_VERSION = 1
+
+/** pushed just before the host drops a revoked device, so it can say so and stop reconnecting */
+export const REVOKED_TOPIC = 'revoked'
 
 export type Frame =
   | { k: 'req'; id: number; channel: string; arg: unknown }
   | { k: 'res'; id: number; ok: true; value: unknown }
   | { k: 'res'; id: number; ok: false; error: string }
   | { k: 'push'; topic: string; payload: unknown }
-  | { k: 'hello'; protocol: number; machine: MachineInfo }
+  | { k: 'hello'; protocol: number; machine: PeerInfo }
 
 export interface Socket {
   send(data: Uint8Array | string): void
@@ -18,17 +21,17 @@ export interface Socket {
   close(): void
 }
 
-const OSES = ['mac', 'windows', 'linux']
+const OSES = ['mac', 'windows', 'linux', 'phone']
 
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
-function machineOf(v: unknown): MachineInfo | null {
+function machineOf(v: unknown): PeerInfo | null {
   if (!isObj(v)) return null
   if (typeof v.id !== 'string' || typeof v.name !== 'string') return null
   if (typeof v.os !== 'string' || !OSES.includes(v.os)) return null
-  return { id: v.id, name: v.name, os: v.os as MachineInfo['os'] }
+  return { id: v.id, name: v.name, os: v.os as PeerInfo['os'] }
 }
 
 export function decodeFrame(json: string): Frame | null {

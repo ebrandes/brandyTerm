@@ -2,13 +2,19 @@ import type { ThemeId } from './themes.ts'
 import type { StopResult } from './proc-stop-labels.ts'
 import type { LogArea, LogSummary, LogsRead } from './logs.ts'
 import type { UpdateApi } from './update.ts'
+import type { AgentActionsApi } from './agent-actions.ts'
+import type { BrowserApi } from './browser-types.ts'
+import type { GeneralChatApi } from './general-chat.ts'
+import type { FileLinksApi } from './file-links.ts'
 import type { DetectedProc } from './proc-attribution.ts'
 import type { FileDiff } from './diff-summary.ts'
 import type { MonthReport } from './usage-report.ts'
-import type { DiscoveredHost, MachineInfo, RemoteHostInfo, TrustRole, TrustedDevice } from './remote/machine.ts'
+import type { DiscoveredHost, MachineInfo, PhonePairing, RemoteHostInfo, TrustRole, TrustedDevice } from './remote/machine.ts'
 import type { RemoteStatus } from './remote/status.ts'
 import type { ConnectorDraft, ConnectorPatch, ConnectorSecrets, ImportCandidate, Preset } from './connectors.ts'
-import type { AppSettings, ArchivedThreadInfo, AppState, ApprovalDecision, ArtifactContent, Attachment, FsEntry, SlashCommand } from './types.ts'
+import type { ArchivedThreadInfo, AppState, ApprovalDecision, ArtifactContent, Attachment, FsEntry, SettingsImportResult, SettingsPatch, SlashCommand } from './types.ts'
+import type { QueueRef } from './queued-message.ts'
+import type { PluginAddApi } from './plugin-add.ts'
 
 /** answer of an action the main may refuse (unknown project, empty name, threads running) */
 export interface ActionResult {
@@ -26,6 +32,8 @@ export interface BrandyApi {
   platform: string
   /** this app's version and update notice (this machine only) */
   update: UpdateApi
+  /** install and update the agent CLIs (this machine only) */
+  agentActions: AgentActionsApi
   getState(): Promise<AppState>
   onState(cb: (s: AppState) => void): () => void
   /** opens the native folder picker; returns the new/existing project id or null */
@@ -41,7 +49,15 @@ export interface BrandyApi {
   /** opens the project folder in Finder (this machine only) */
   revealProject(args: { projectId: string }): Promise<ActionResult>
   /** saves app preferences (merged into the current ones) */
-  setSettings(patch: Partial<AppSettings>): Promise<void>
+  setSettings(patch: SettingsPatch): Promise<void>
+  /** the settings file, on this machine only. A closed dialog answers { ok: false } with no error */
+  settingsFile: {
+    export(): Promise<ActionResult>
+    import(): Promise<SettingsImportResult>
+    open(): Promise<ActionResult>
+    /** applies pasted JSON, with the same checks as an import */
+    applyText(text: string): Promise<SettingsImportResult>
+  }
   /** the window takes the colors of the theme in use (this machine only) */
   setWindowTheme(id: ThemeId): Promise<void>
   /** `answerTo`: the question a card answers; ignored if the thread no longer waits on it */
@@ -69,10 +85,16 @@ export interface BrandyApi {
   resolveThread(args: { projectId: string; threadId: string }): Promise<void>
   /** sets aside an interrupted or failed thread ("descartada"): no longer pending */
   retireThread(args: { projectId: string; threadId: string }): Promise<void>
+  /** messages waiting for a busy thread or coordinator: drop, rewrite, or send one that did not go out */
+  cancelQueued(args: QueueRef): Promise<void>
+  editQueued(args: QueueRef & { text: string }): Promise<void>
+  resendQueued(args: QueueRef): Promise<void>
   /** the apply queue: approve once, drop (or dismiss a finished one), try a failed one again */
   approveApply(id: string): Promise<void>
   cancelApply(id: string): Promise<void>
   retryApply(id: string): Promise<void>
+  /** leaves a waiting approval for later, without discarding it */
+  deferApply(id: string): Promise<void>
   setAllowAll(args: { projectId: string; threadId: string; on: boolean }): Promise<void>
   /** archived threads of these projects, newest first (read on demand, never pushed with the state) */
   listArchived(projectIds: string[]): Promise<ArchivedThreadInfo[]>
@@ -89,6 +111,8 @@ export interface BrandyApi {
   openPort(port: number, projectId: string): Promise<void>
   /** owner only: hides (or shows again) a project from the machines paired to this one */
   setRemoteHidden(args: { projectId: string; hidden: boolean }): Promise<void>
+  /** owner only: this project's threads run commands and edits without asking (connectors still ask) */
+  setProjectAllowAll(args: { projectId: string; on: boolean }): Promise<ActionResult>
   /** installs an optional plugin through Claude's marketplace */
   installPlugin(args: { id: string; force?: boolean }): Promise<void>
   openPluginReport(id: string): Promise<void>
@@ -147,6 +171,12 @@ export interface BrandyApi {
     /** a notification was clicked: take the target */
     onOpen(cb: () => void): () => void
   }
+  /** the internal browser of this machine */
+  browser: BrowserApi
+  /** paths named in chat messages (this machine only) */
+  files: FileLinksApi
+  /** the chat outside any project, on this machine only */
+  general: GeneralChatApi
   /** other BrandyTerm machines: the ones this machine controls (client) and the devices that control it (host) */
   remote: {
     hosts(): Promise<RemoteHostInfo[]>
@@ -160,12 +190,15 @@ export interface BrandyApi {
     /** host side: whether the server runs, or the port it could not open */
     status(): Promise<RemoteStatus>
     openPairing(): Promise<string>
+    /** the same one-time window, as a QR address for a phone plus the characters typed on it */
+    openPhonePairing(): Promise<PhonePairing>
     closePairing(): Promise<void>
     /** both directions: devices that control this machine (client) and machines it controls (host) */
     devices(): Promise<TrustedDevice[]>
     /** forgets one pairing; a host also stops being dialed and its projects leave the sidebar */
     revoke(args: { pub: string; role: TrustRole }): Promise<void>
     setTerminal(args: { pub: string; on: boolean }): Promise<void>
+    setBrowser(args: { pub: string; on: boolean }): Promise<void>
     /** client side: hosts seen by mDNS that are not paired yet */
     discovered(): Promise<DiscoveredHost[]>
     /** mDNS browsing runs only while the pairing list is open: true when it opens, false when it closes */
@@ -184,4 +217,6 @@ export interface BrandyApi {
     onData(cb: (e: { id: string; data: string }) => void): () => void
     onExit(cb: (e: { id: string; exitCode: number }) => void): () => void
   }
+  /** the "+" of the sidebar's Plugins and Ferramentas */
+  pluginAdd: PluginAddApi
 }

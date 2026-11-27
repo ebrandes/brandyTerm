@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Registry } from './registry.ts'
 import { RULES, type Channel } from './channels.ts'
+import { UNSCOPED } from '../../shared/remote/scope.ts'
 
 const remote = { remote: { deviceId: 'd', terminal: true } }
 
@@ -26,4 +27,13 @@ test('project:set-remote-hidden: deny rule, only the local owner runs it', async
   assert.deepEqual(calls, [])
   await r.invoke('project:set-remote-hidden', { projectId: 'a', hidden: true }, {})
   assert.deepEqual(calls, [{ projectId: 'a', hidden: true }])
+})
+
+test('project:set-allow-all: only the local owner unlocks a project', async () => {
+  const r = new Registry()
+  const calls: unknown[] = []
+  r.add('project:set-allow-all', (a) => { calls.push(a) }, RULES['project:set-allow-all'])
+  await assert.rejects(r.invoke('project:set-allow-all', { projectId: 'a', on: true }, remote), /Não permitido remotamente: project:set-allow-all/)
+  assert.deepEqual(calls, [])
+  assert.ok(UNSCOPED.has('project:set-allow-all'))
 })

@@ -3,8 +3,13 @@ import type { DetectedProc } from '../../shared/proc-attribution.ts'
 import { api } from './api'
 
 const EVERY_MS = 5_000
+/** each read runs the system's process and port listing: slower while the user is in another window */
+const UNFOCUSED_EVERY_MS = 15_000
 
-/** Polls what runs for the project, only while the window is visible: a hidden app scans nothing. */
+/**
+ * Polls what runs for the project, only while the window is visible: a hidden app scans nothing.
+ * Visible but not focused it polls less often, and reads at once when focus returns.
+ */
 export function useDetectedProcs(projectId: string): { list: DetectedProc[]; refresh: () => void } {
   const readNow = useRef<(force: boolean) => void>(() => {})
   const [found, setFound] = useState<{ id: string; list: DetectedProc[] }>({ id: projectId, list: [] })
@@ -13,9 +18,11 @@ export function useDetectedProcs(projectId: string): { list: DetectedProc[]; ref
     let stopped = false
     let busy = false
     let latest = 0
+    let readAt = 0
     const read = async (force = false) => {
       if ((busy && !force) || document.visibilityState !== 'visible') return
       busy = true
+      readAt = Date.now()
       const turn = ++latest
       try {
         const list = await api.detectedProcesses(projectId)
@@ -30,13 +37,18 @@ export function useDetectedProcs(projectId: string): { list: DetectedProc[]; ref
     }
     readNow.current = (force) => void read(force)
     void read()
-    const timer = setInterval(() => void read(), EVERY_MS)
+    const timer = setInterval(() => {
+      // half a tick of slack: the timer fires a little early or late
+      if (document.hasFocus() || Date.now() - readAt >= UNFOCUSED_EVERY_MS - EVERY_MS / 2) void read()
+    }, EVERY_MS)
     const onVisible = () => void read()
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
     return () => {
       stopped = true
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
     }
   }, [projectId])
 

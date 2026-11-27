@@ -8,6 +8,7 @@ import type { AppState, FsEntry } from '../../shared/types.ts'
 import { SCOPED, projectOf } from '../../shared/remote/scope.ts'
 import { resolveInside } from '../artifact-read.ts'
 import { projectDirName } from '../attachment-scope.ts'
+import { lost, vivoDirs } from '../adapters/antigravity-vivo.ts'
 import { browseTarget } from '../fs-browse.ts'
 import { FORBIDDEN, chain, fsIdentity, resolved, type Identity } from './folder-guard.ts'
 import { HIDDEN } from './host-filter.ts'
@@ -40,13 +41,14 @@ const PATH_FIELDS = ['path', 'query']
 const dotted = (path: string): boolean => path.split(/[\\/]/).some(c => c.startsWith('.'))
 
 /** dev:ino of each protected folder → the message a remote device gets when a path enters it */
-function protectedIds(state: AppState, userData: string, id: Identity): Map<string, string> {
+function protectedIds(state: AppState, userData: string, home: string, id: Identity): Map<string, string> {
   const out = new Map<string, string>()
   const add = (p: string, msg: string): void => {
     const i = id(resolved(p))
     if (i) out.set(i, msg)
   }
   for (const p of state.projects) if (p.remoteHidden && p.path) add(p.path, HIDDEN)
+  for (const dir of vivoDirs(home)) add(dir, HIDDEN)
   add(userData, FORBIDDEN)
   return out
 }
@@ -90,17 +92,18 @@ export function readGuard(deps: GuardDeps): RemoteGuard {
     const realRoot = resolved(r.root)
     const id = memo(baseId)
     if (dotted(relative(realRoot, abs))) throw new Error(FORBIDDEN)
-    const v = verdict(abs, protectedIds(state, deps.userData(), id), id, r.stopAtRoot ? realRoot : undefined)
+    const v = verdict(abs, protectedIds(state, deps.userData(), home(), id), id, r.stopAtRoot ? realRoot : undefined)
     if (v) throw new Error(v)
   }
 
   /** the folder fs:browse lists (a string; none means home): not inside a protected or dot-named folder */
   const checkBrowse = (arg: unknown, state: AppState): void => {
     if (arg !== undefined && typeof arg !== 'string') throw new Error(FORBIDDEN)
+    if (lost(home())) throw new Error(HIDDEN)
     const dir = resolved(browseTarget(String(arg ?? '~/'), home()).dir)
     if (dotted(dir)) throw new Error(FORBIDDEN)
     const id = memo(baseId)
-    const v = verdict(dir, protectedIds(state, deps.userData(), id), id)
+    const v = verdict(dir, protectedIds(state, deps.userData(), home(), id), id)
     if (v) throw new Error(v)
   }
 
@@ -112,7 +115,7 @@ export function readGuard(deps: GuardDeps): RemoteGuard {
     let realRoot: string
     try { realRoot = realpathSync(p.path) } catch { return [] }
     const id = memo(baseId)
-    const prot = protectedIds(state, deps.userData(), id)
+    const prot = protectedIds(state, deps.userData(), home(), id)
     if (verdict(realRoot, prot, id)) return []
     return list.filter(e => {
       const parts = String(e.path).split('/').filter(Boolean)
@@ -130,7 +133,7 @@ export function readGuard(deps: GuardDeps): RemoteGuard {
   const filterBrowse = (arg: unknown, list: FsEntry[], state: AppState): FsEntry[] => {
     const { typedDir, dir } = browseTarget(String(arg ?? '~/'), home())
     const id = memo(baseId)
-    const prot = protectedIds(state, deps.userData(), id)
+    const prot = protectedIds(state, deps.userData(), home(), id)
     return list.filter(e => {
       const name = String(e.path).slice(typedDir.length).replace(/\/$/, '')
       return !!name && !name.startsWith('.') && !prot.has(id(join(dir, name)) ?? '')

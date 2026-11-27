@@ -1,16 +1,19 @@
-import type { Project, Thread } from '../shared/types.ts'
+import type { Attachment, Project, Thread } from '../shared/types.ts'
 import { retire } from '../shared/thread-retire.ts'
 import type { Answer, PlannedTask } from './coordinator.ts'
 import { matchThread } from './thread-match.ts'
 
 export interface ThreadSender {
-  sendToThread(p: Project, threadId: string, text: string): void
+  /** a busy thread keeps the text in its queue; an idle one starts a turn with it */
+  sendToThread(p: Project, threadId: string, text: string, attachments?: Attachment[]): void
   /** puts a question to the thread; returns '' when it started, else a pt-BR note */
   askThread(p: Project, t: Thread, question: string): string
 }
 
 const waiting = (t: Thread) => t.state === 'waiting'
 const resumable = (t: Thread) => t.state === 'interrupted' && !t.retired
+/** a waiting thread is left out: any message there would drop its pending question */
+const complementable = (t: Thread) => (t.state === 'running' || t.state === 'queued' || t.state === 'done') && !t.retired
 export const replaceable = (t: Thread) => (t.state === 'interrupted' || t.state === 'failed') && !t.retired
 
 const names = (ts: Thread[]) => ts.map((t) => `“${t.title}”`).join(', ')
@@ -23,15 +26,17 @@ function miss(kind: string, title: string, m: { error: 'missing' | 'ambiguous'; 
 }
 
 /**
- * Delivers the coordinator's answers (threads waiting for the user) and resumes
- * (interrupted threads) exactly as if the user had written in each thread.
+ * Delivers the coordinator's answers (threads waiting for the user), resumes
+ * (interrupted threads) and forwards (complements of a request, with the files of
+ * the user's messages) exactly as if the user had written in each thread.
  * Titles that match nothing, or more than one thread, become notes for the reply.
  */
 export function dispatchReplies(
   sender: ThreadSender,
   p: Project,
-  plan: { answers: Answer[]; ask: Answer[]; resume: Answer[] }
-): { resumed: string[]; notes: string[] } {
+  plan: { answers: Answer[]; ask: Answer[]; resume: Answer[]; forward?: Answer[] },
+  attachments: Attachment[] = []
+): { resumed: string[]; forwarded: string[]; notes: string[] } {
   const notes: string[] = []
   const resumed: string[] = []
   for (const a of plan.answers) {
@@ -57,7 +62,18 @@ export function dispatchReplies(
     sender.sendToThread(p, m.thread.id, r.text)
     resumed.push(m.thread.id)
   }
-  return { resumed, notes }
+  // last, so a thread just answered or resumed takes the complement after that message
+  const forwarded: string[] = []
+  for (const f of plan.forward ?? []) {
+    const m = matchThread(p.threads, f.threadTitle, complementable)
+    if ('error' in m) {
+      notes.push(miss('Complemento não repassado', f.threadTitle, m))
+      continue
+    }
+    sender.sendToThread(p, m.thread.id, f.text, attachments)
+    forwarded.push(m.thread.id)
+  }
+  return { resumed, forwarded, notes }
 }
 
 /** A new task that `replaces` an interrupted or failed thread sets the old one aside, pointing to it. */

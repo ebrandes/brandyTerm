@@ -50,6 +50,7 @@
     "bonjour-service": "^1.4.4",
     "lucide-react": "^1.79.0",
     "mermaid": "^12.3.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^9.1.0",

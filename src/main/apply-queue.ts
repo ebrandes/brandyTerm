@@ -9,6 +9,7 @@ import type { Message, Project } from '../shared/types.ts'
 import { applyPatch, checkPatch, isApplied, makePatch, realDir, toplevel } from './apply-git.ts'
 import { buildItem, type ApplyRequest } from './apply-request.ts'
 import { ApplyStore } from './apply-store.ts'
+import { diagLogOnChange } from './diag-log.ts'
 
 /** What the queue needs from the engine. */
 export interface QueueHost {
@@ -20,6 +21,9 @@ export interface QueueHost {
 }
 
 const TICK_MS = 5_000
+
+const logError = (key: string, e: unknown): void =>
+  diagLogOnChange(`apply:error:${key}`, 'apply', 'error', 'falha na fila de aplicações', { key, error: e instanceof Error ? e.message : String(e) })
 
 export class ApplyQueue {
   private items: ApplyItem[]
@@ -47,12 +51,14 @@ export class ApplyQueue {
   /** settles what a restart left in the middle, then watches the app */
   async start(): Promise<void> {
     this.host.on('change', this.onChange)
-    this.timer = setInterval(() => void this.tick().catch((e) => console.error('[apply]', e)), TICK_MS)
+    this.timer = setInterval(() => void this.tick().catch((e) => logError('tick', e)), TICK_MS)
     this.timer.unref?.()
     this.onChange()
+    // before the first await: a request in progress has a patch that no item lists yet
+    this.store.dropOrphans(this.items.map((i) => i.id))
     await this.exclusive(async () => {
       for (const i of this.items.filter((x) => x.status === 'applying')) await this.reconcile(i)
-      for (const i of this.items.filter((x) => x.status === 'approval')) await this.reassess(i)
+      await this.reassessWaiting()
     })
   }
 
@@ -78,7 +84,7 @@ export class ApplyQueue {
     const file = this.store.patchFile(item.id)
     await makePatch(root, item.base, item.head, file)
     const problem = await checkPatch(root, file)
-    const auto = !(await this.needsApproval(root, item.files))
+    const auto = !(await this.needsApproval(p, root, item))
     if (auto) item = { ...item, status: 'pending', auto }
     this.set(rules.enqueue(this.items, item))
     const position = this.items.filter((i) => i.status !== 'applied' && i.status !== 'cancelled').length
@@ -98,12 +104,27 @@ export class ApplyQueue {
     if (!this.items.some((i) => i.id === id && i.status !== 'cancelled')) this.store.dropPatch(id)
   }
 
+  defer(id: string): void {
+    this.set(rules.defer(this.items, id, new Date(this.now()).toISOString()))
+  }
+
+  /** decisions not yet taken by their threads, including on discarded requests */
+  decisions(): ApplyItem[] {
+    return this.items.filter((i) => i.unsettled)
+  }
+
+  decisionTaken(id: string): void {
+    this.set(this.items.map((i) => (i.id === id ? { ...i, unsettled: undefined } : i)))
+  }
+
   retry(id: string): void {
     this.set(rules.retry(this.items, id))
   }
 
   async tick(): Promise<void> {
     this.onChange()
+    // what kept an item waiting may have passed: git failed, or its project was not there yet
+    await this.exclusive(() => this.reassessWaiting())
     const times = { idleSince: this.idleSince, lastApplyAt: this.lastApplyAt, bootAt: this.bootAt }
     const next = rules.nextAction(this.items, this.running().length, this.now(), times)
     if (!('apply' in next)) return
@@ -142,20 +163,26 @@ export class ApplyQueue {
     }
   }
 
-  private async needsApproval(root: string, files: string[]): Promise<boolean> {
-    if (!this.appRoot || !restartFiles(files).length) return false
+  private async needsApproval(p: Project, root: string, item: ApplyItem): Promise<boolean> {
+    const restart = restartFiles(item.files)
     // if git cannot tell, the folder itself is compared: a passing error must not release the app's core
-    const appTop = await toplevel(this.appRoot).catch(() => realDir(this.appRoot!))
-    return root === appTop
+    const appTop = this.appRoot && (await toplevel(this.appRoot).catch(() => realDir(this.appRoot!)))
+    const needs = restart.length > 0 && root === appTop
+    diagLogOnChange(`apply:${item.id}`, 'apply', 'info', 'decisão de aprovação', {
+      id: item.id, project: p.name, root, appTop: appTop ?? null, restart, result: needs ? 'approval' : 'auto'
+    })
+    return needs
   }
 
   /** a request saved as waiting may not need to: it was queued under an older rule */
-  private async reassess(item: ApplyItem): Promise<void> {
-    try {
-      const path = this.project(item.projectId)?.path
-      if (path && !(await this.needsApproval(await toplevel(path), item.files))) this.set(rules.release(this.items, item.id))
-    } catch (e) {
-      console.error('[apply]', e) // it keeps waiting for the user
+  private async reassessWaiting(): Promise<void> {
+    for (const item of this.items.filter((x) => x.status === 'approval')) {
+      try {
+        const p = this.project(item.projectId)
+        if (p?.path && !(await this.needsApproval(p, await toplevel(p.path), item))) this.set(rules.release(this.items, item.id))
+      } catch (e) {
+        logError(item.id, e) // it keeps waiting for the user
+      }
     }
   }
 
@@ -202,6 +229,8 @@ export class ApplyQueue {
 
   private set(items: ApplyItem[]): void {
     this.store.save(items)
+    // replaced, pruned and dismissed requests take their patch along
+    for (const old of this.items) if (!items.some((i) => i.id === old.id)) this.store.dropPatch(old.id)
     this.items = items
     this.onChange()
   }

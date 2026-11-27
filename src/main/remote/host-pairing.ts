@@ -33,7 +33,7 @@ export function handlePair(text: string, ctx: PairingCtx): { reply: string; pair
     return { reply: fail(r === 'closed' || ctx.code === null ? 'pareamento fechado' : 'código inválido'), paired: false }
   }
   const pub = toB64(cpub)
-  ctx.trust.add({ pub, role: 'client', machineId: msg.machineId, name: msg.name, os: msg.os })
+  ctx.trust.add({ pub, role: 'client', machineId: msg.machineId, name: msg.name, os: msg.os, browser: msg.os === 'phone' })
   ctx.trust.revokeOthers(msg.machineId, pub, 'client')
   const hpub = ctx.trust.ownKey().pub
   const nonceH = randomBytes(NONCE_LEN)

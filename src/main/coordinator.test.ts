@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildThreadPrompt, extractQuestion } from './coordinator.ts'
+import { ASK_RULE } from './ask-rule.ts'
 import type { Project } from '../shared/types.ts'
 
 test('thread prompt mentions connectors', () => {
@@ -124,4 +125,62 @@ test('prompts send applying a worktree to the queue instead of asking whether th
     assert.match(p, /reinicia o app/)
     assert.match(p, /[Nn]unca (pergunte ao usuário se há threads rodando|peça ao usuário para confirmar que não há threads rodando)/)
   }
+})
+
+test('an antigravity thread is told it only reads, and ends like the others', () => {
+  const p = buildThreadPrompt({ name: 'Demo' } as Project, 'obj', 'antigravity', 'x:skill')
+  assert.match(p, /SÓ LEITURA/)
+  assert.doesNotMatch(p, /queue_apply|list_connectors|update_plan|TaskCreate|aprovação|x:skill/)
+  for (const part of [ASK_RULE, 'PENDENTE:', 'RESUMO:', 'obj']) assert.ok(p.includes(part), part)
+  assert.ok(buildThreadPrompt({ name: 'Demo' } as Project, 'obj', 'codex').includes('PENDENTE:'))
+})
+
+test('the coordinator hears about antigravity only when it is available', () => {
+  const project = { name: 'P', path: null, processes: [], threads: [], messages: [] } as unknown as Project
+  assert.match(buildPlanPrompt(project, ['claude', 'antigravity'], 'oi'), /use apenas quando o usuário pedir/)
+  assert.doesNotMatch(buildPlanPrompt(project, ['claude'], 'oi'), /antigravity: só lê/)
+})
+
+test('parsePlan reads forward and drops empty text', () => {
+  const plan = parsePlan({ reply: 'ok', tasks: [], forward: [{ threadTitle: 'Login', text: 'e o logout' }, { threadTitle: 'x', text: ' ' }] }, '', installed)
+  assert.deepEqual(plan.forward, [{ threadTitle: 'Login', text: 'e o logout' }])
+})
+
+test('parsePlan without forward gives []', () => {
+  assert.deepEqual(parsePlan({ reply: 'ok', tasks: [] }, '', installed).forward, [])
+  assert.deepEqual(parsePlan(undefined, 'texto', installed).forward, [])
+})
+
+test('PLAN_SCHEMA has an optional forward', () => {
+  assert.ok('forward' in PLAN_SCHEMA.properties)
+  assert.ok(!(PLAN_SCHEMA.required as string[]).includes('forward'))
+})
+
+test('the plan prompt sends a complement to the thread that already has the request', () => {
+  const p = prompt([])
+  assert.ok(p.includes('"forward": [{"threadTitle","text"}]'))
+  assert.match(p, /completa, corrige ou detalha[^\n]*NÃO crie task[^\n]*"forward"/)
+  assert.match(p, /assunto realmente diferente/)
+})
+
+const NOW = Date.parse('2026-01-01T12:00:00Z')
+const ago = (min: number) => new Date(NOW - min * 60_000).toISOString()
+const lineOf = (t: Thread) =>
+  buildPlanPrompt({ name: 'P', path: null, processes: [], threads: [t], messages: [] } as unknown as Project, ['claude'], 'oi', [], false, NOW)
+    .split('\n')
+    .find((l) => l.startsWith(`- "${t.title}"`))!
+
+test('a thread still working is listed with its goal and age', () => {
+  for (const state of ['running', 'queued'] as const) {
+    const line = lineOf(thread('Login', state, { objective: 'arrumar o login\ndo painel ' + 'x'.repeat(400), createdAt: ago(3) }))
+    assert.match(line, /objetivo: arrumar o login do painel/)
+    assert.match(line, /criada há 3 min/)
+    assert.ok(line.length < 320, String(line.length))
+  }
+  assert.doesNotMatch(lineOf(thread('Login', 'running', { objective: 'o', createdAt: ago(45) })), /criada há/)
+})
+
+test('only a thread finished a short while after being asked keeps its goal in the list', () => {
+  assert.match(lineOf(thread('Login', 'done', { objective: 'arrumar', createdAt: ago(5), summary: 'feito' })), /feito.*objetivo: arrumar.*criada há 5 min/)
+  assert.doesNotMatch(lineOf(thread('Login', 'done', { objective: 'arrumar', createdAt: ago(90) })), /objetivo|criada há/)
 })

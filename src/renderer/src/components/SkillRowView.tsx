@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { SkillRow } from '../types'
 import { countLine } from '../plugin-list'
 import { Toggle } from './Toggle'
@@ -14,7 +15,7 @@ function tip(r: SkillRow): string {
 }
 
 /** One item of the project's skills panel. */
-export function SkillRowView({ row, busy, onToggle }: { row: SkillRow; busy: boolean; onToggle: (on: boolean) => void }) {
+export function SkillRowView({ row, busy, action, onToggle }: { row: SkillRow; busy: boolean; action?: ReactNode; onToggle: (on: boolean) => void }) {
   return (
     <div className="up-row" title={tip(row)}>
       <span className="up-text">
@@ -27,6 +28,7 @@ export function SkillRowView({ row, busy, onToggle }: { row: SkillRow; busy: boo
           {row.on && !row.installed && <span className="up-missing-mark"> · falta instalar</span>}
         </span>
       </span>
+      {action}
       <Toggle on={row.on} disabled={busy} label={`Usar ${row.name} neste projeto`} onChange={onToggle} />
     </div>
   )

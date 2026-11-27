@@ -106,3 +106,28 @@ test('releaseConnector allows the pending cards of that connector and tool in ev
   assert.equal(t1.approval, undefined)
   assert.equal(t2.approval?.connector?.tool, 'deploy')
 })
+
+test('project allow-all allows a normal ask with no card and without writing the thread flag', async () => {
+  const t = thread()
+  const ap = new ThreadApprovals(() => {})
+  assert.equal(await ap.ask(t, bash('npm test'), true), 'allow')
+  assert.equal(t.approval, undefined)
+  assert.equal(t.allowAll, undefined)
+  assert.deepEqual(t.steps, [])
+})
+
+test('with project allow-all off the ask waits for the user', async () => {
+  const t = thread()
+  const ap = new ThreadApprovals(() => {})
+  const p = ap.ask(t, bash('npm test'), false)
+  assert.equal(await pending(p), true)
+  assert.equal(t.approval?.summary, 'npm test')
+})
+
+test('project allow-all does not cover connector asks', async () => {
+  const t = thread()
+  const ap = new ThreadApprovals(() => {})
+  const p = ap.ask(t, conn('get_logs'), true)
+  assert.equal(await pending(p), true)
+  assert.equal(t.approval?.connector?.tool, 'get_logs')
+})

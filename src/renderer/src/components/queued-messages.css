@@ -1,0 +1,16 @@
+/* Messages waiting for a busy thread or coordinator, above the message box */
+.qm { list-style: none; margin: 0; padding: 6px 16px; display: flex; flex-direction: column; gap: 6px; max-height: 34vh; overflow-y: auto; flex-shrink: 0; }
+.qm-item { padding: 8px 10px; border: 1px dashed var(--line-hi); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.qm-held { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+.qm-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.qm-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--yellow); }
+.qm-held .qm-badge { color: var(--red-text); }
+.qm-text { font-size: 13px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.qm-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.qm-actions button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line-hi); font-size: 11.5px; color: var(--muted); }
+.qm-actions button:hover { color: var(--text); background: var(--card-hi); }
+.qm-actions button:disabled { opacity: 0.5; cursor: default; }
+.qm-actions .qm-main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.qm-actions .qm-main:hover { color: var(--on-accent); background: var(--accent); filter: brightness(1.08); }
+.qm-edit { display: flex; flex-direction: column; gap: 6px; }
+.qm-edit textarea { width: 100%; resize: vertical; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--accent-line); background: transparent; color: var(--text); font: inherit; font-size: 13px; }

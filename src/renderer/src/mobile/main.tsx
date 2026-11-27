@@ -1,0 +1,15 @@
+import { createRoot } from 'react-dom/client'
+import '@xterm/xterm/css/xterm.css'
+import '../themes/dark.css'
+import '../themes/flat.css'
+import '../themes/light.css'
+import './mobile.css'
+import './nav.css'
+import './chat.css'
+import './screens.css'
+import './ansi.css'
+import '../components/project-status.css'
+import '../themes/flat-overrides.css'
+import { App } from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(<App />)

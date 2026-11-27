@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { app, safeStorage } from 'electron'
 import type { AccountsState, ClaudeAccount } from '../shared/types.ts'
 import type { ClaudeAuth, RateInfo } from './adapters/auth.ts'
+import { claudeEnv } from './adapters/claude-env.ts'
+import { runSettings } from './adapters/claude-settings.ts'
 import { resolveCli, spawnCli } from './adapters/proc.ts'
 import { execFile } from 'node:child_process'
 
@@ -187,11 +189,10 @@ export class Accounts extends EventEmitter {
     this.changed(false)
     const dir = join(app.getPath('userData'), 'probe')
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-    const env: NodeJS.ProcessEnv = { ...process.env, ...this.env(a) }
-    if (a.kind === 'login') delete env.CLAUDE_CODE_OAUTH_TOKEN
+    const env = claudeEnv(this.env(a))
     let err: string | undefined
     let seen = false
-    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project', '--tools', '', '--strict-mcp-config', '--model', 'haiku']
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project', '--tools', '', '--strict-mcp-config', '--model', 'haiku', '--settings', runSettings('none', null, env)]
     await spawnCli(cli, args, {
       cwd: dir,
       env,
@@ -218,8 +219,7 @@ export class Accounts extends EventEmitter {
   private detectPlan(): Promise<void> {
     const cli = resolveCli('claude')
     if (!cli) return Promise.resolve()
-    const env = { ...process.env }
-    delete env.CLAUDE_CODE_OAUTH_TOKEN
+    const env = claudeEnv({})
     return new Promise((resolve) => {
       execFile(cli.cmd, [...cli.prefix, 'auth', 'status', '--json'], { env, timeout: 15000, windowsHide: true }, (e, out) => {
         try {

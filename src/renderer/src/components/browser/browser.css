@@ -1,0 +1,48 @@
+/* minimized: the square floats on the top right of the project view */
+.overview { position: relative; }
+.browser-square { position: absolute; z-index: 6; top: 72px; right: clamp(18px, calc(var(--panel-w, 420px) - 340px), 118px); width: 58px; height: 58px; border-radius: 12px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line-hi); color: var(--muted); box-shadow: 0 8px 22px color-mix(in srgb, var(--shadow) 40%, transparent); -webkit-app-region: no-drag; transition: color .12s, border-color .12s; }
+.browser-square:hover, .browser-square:focus-visible { color: var(--accent); border-color: var(--accent-line); }
+.browser-square.loading { border-color: var(--accent-line); }
+.browser-square-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+/* keeps the header text and the first card clear of the square */
+.overview:has(.browser-square) .overview-header p { padding-right: calc(clamp(18px, calc(var(--panel-w, 420px) - 340px), 118px) + 50px); }
+.overview:has(.browser-square) .thread-list { padding-top: 28px; }
+
+/* maximized: below the dialogs of the app, above the rest; the margin around the panel is the "outside" */
+.browser-back { position: fixed; inset: 0; z-index: 15; padding: 44px 28px 24px; display: flex; background: color-mix(in srgb, var(--scrim) 65%, transparent); -webkit-app-region: no-drag; }
+.browser-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--side); border: 1px solid var(--line-hi); border-radius: 12px; overflow: hidden; }
+.browser-tabs { display: flex; align-items: center; gap: 4px; padding: 6px 10px 0; }
+.browser-tab-list { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+.browser-tab { flex: 0 1 190px; min-width: 56px; display: flex; align-items: center; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--muted); padding-right: 3px; }
+.browser-tab.active { background: var(--panel); border-color: var(--line-hi); color: var(--text); }
+.browser-tab.loading .browser-tab-name { font-style: italic; }
+.browser-tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 12.5px; padding: 6px 4px 6px 10px; }
+.browser-tab-close { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; }
+.browser-tab-close:hover, .browser-tab-close:focus-visible { background: var(--card-hi); color: var(--text); }
+.browser-bar, .browser-devices { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.browser-bar .icon-btn:disabled, .browser-devices .icon-btn:disabled { opacity: .35; cursor: default; }
+.browser-address { flex: 1; min-width: 0; }
+.browser-address input { width: 100%; }
+.browser-panel input:not([type="checkbox"]), .browser-panel select { font: inherit; font-size: 13px; color: inherit; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 8px; padding: 5px 10px; }
+.browser-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12.5px; padding: 5px 10px; border: 1px solid var(--line-hi); border-radius: 8px; max-width: 220px; }
+.browser-btn span { overflow: hidden; text-overflow: ellipsis; }
+.browser-btn[aria-pressed="true"] { border-color: var(--accent-line); color: var(--accent); }
+.browser-devices { justify-content: center; color: var(--muted); }
+.browser-panel input.browser-side { width: 82px; text-align: center; }
+.browser-side:disabled { opacity: .5; }
+.browser-devices select.browser-kind { flex: 0 0 auto; width: auto; }
+.browser-scale { font-size: 12px; min-width: 38px; }
+.browser-error { padding: 6px 12px; font-size: 12.5px; color: var(--red); border-bottom: 1px solid var(--line); }
+/* the native page is drawn over this area */
+.browser-stage { flex: 1; min-height: 0; overflow: auto; background: var(--bg); }
+
+.browser-import { max-width: 520px; margin: 28px auto; padding: 0 18px; display: grid; gap: 12px; font-size: 13.5px; line-height: 1.5; }
+.browser-import p { color: var(--muted); }
+.browser-import .browser-import-note { color: var(--yellow); }
+.browser-import label { display: flex; align-items: center; gap: 8px; }
+.browser-import-count { font-size: 12.5px; }
+.browser-import-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.browser-import-actions .danger { margin-right: auto; color: var(--red); }
+.browser-import-actions .primary { padding: 6px 16px; font-size: 13px; }
+.browser-import-actions button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 1150px) { .browser-bar .browser-btn span { display: none; } }

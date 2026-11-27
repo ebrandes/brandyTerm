@@ -118,3 +118,42 @@ test('the askThread note (busy, no session) is added to notes', () => {
   const r = dispatchReplies(s, project([live('a', 'Logs MCP', 'running')]), { answers: [], resume: [], ask: [{ threadTitle: 'Logs MCP', text: '?' }] })
   assert.deepEqual(r.notes, ['A thread está ocupada.'])
 })
+
+const none = { answers: [], ask: [], resume: [] }
+
+test('forward reaches a running, queued or finished thread and lists it as forwarded', () => {
+  for (const state of ['running', 'queued', 'done'] as const) {
+    const s = sender()
+    const r = dispatchReplies(s, project([th('a', 'Logs MCP', state)]), { ...none, forward: [{ threadTitle: 'Logs MCP', text: 'inclua o stderr' }] })
+    assert.deepEqual(s.sent, [{ threadId: 'a', text: 'inclua o stderr' }], state)
+    assert.deepEqual([r.forwarded, r.resumed, r.notes], [['a'], [], []], state)
+  }
+})
+
+test('forward leaves alone threads that are waiting, interrupted, failed, cancelled or retired', () => {
+  const retired = { ...th('a', 'Logs MCP', 'done'), retired: { reason: 'discarded', at: 'x' } } as Thread
+  const others = (['waiting', 'interrupted', 'failed', 'cancelled'] as const).map((state) => th('a', 'Logs MCP', state))
+  for (const t of [retired, ...others]) {
+    const s = sender()
+    const r = dispatchReplies(s, project([t]), { ...none, forward: [{ threadTitle: 'Logs MCP', text: 'x' }] })
+    assert.deepEqual([s.sent, r.forwarded], [[], []], t.state)
+    assert.match(r.notes[0], /^Complemento não repassado/)
+  }
+})
+
+test('forward with an ambiguous title sends nothing and names the candidates', () => {
+  const s = sender()
+  const p = project([th('a', 'Corrigir MCP Context7', 'running'), th('b', 'Corrigir MCP logs', 'queued')])
+  const r = dispatchReplies(s, p, { ...none, forward: [{ threadTitle: 'Corrigir MCP', text: 'x' }] })
+  assert.deepEqual(s.sent, [])
+  assert.match(r.notes[0], /ambíguo.*Corrigir MCP Context7.*Corrigir MCP logs/)
+})
+
+test('a thread answered in the same plan takes the complement after the answer', () => {
+  const t = th('a', 'Banco', 'waiting')
+  const s = sender()
+  const run = { ...s, sendToThread: (p: Project, id: string, text: string) => (s.sendToThread(p, id, text), void (t.state = 'running')) }
+  const r = dispatchReplies(run, project([t]), { ...none, answers: [{ threadTitle: 'Banco', text: 'Postgres' }], forward: [{ threadTitle: 'Banco', text: 'na versão 16' }] })
+  assert.deepEqual(s.sent.map((x) => x.text), ['Postgres', 'na versão 16'])
+  assert.deepEqual(r.notes, [])
+})

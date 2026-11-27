@@ -32,6 +32,13 @@ export function renameProject(p: Project, name: unknown): ActionResult {
   return ok
 }
 
+/** "Permitir tudo" for the whole project: the owner's choice on this machine, never for the demo */
+export function setProjectAllowAll(p: Project, on: boolean): ActionResult {
+  if (p.demo) return no('O projeto de demonstração não aceita permitir tudo.')
+  p.allowAll = on ? true : undefined
+  return ok
+}
+
 export function setProjectArchived(p: Project, archived: boolean, now = new Date()): ActionResult {
   if (archived) p.archivedAt ??= now.toISOString()
   else p.archivedAt = undefined

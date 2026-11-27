@@ -1,10 +1,12 @@
 import { app } from 'electron'
+import { join } from 'node:path'
 import type { Engine } from '../engine.ts'
 import { registry } from '../rpc/registry.ts'
 import { appSettings } from '../settings.ts'
 import { DEFAULT_REMOTE } from './remote-settings.ts'
 import { publishMdns } from './mdns.ts'
 import { HostServer } from './server.ts'
+import { phoneWebRoot } from './mobile-static.ts'
 import { TrustStore } from './trust.ts'
 import { loadIdentity } from './identity.ts'
 import { readGuard } from './read-guard.ts'
@@ -17,6 +19,8 @@ export interface Remote {
   server(): HostServer | null
   /** running, off, or the port that could not be opened */
   status(): RemoteStatus
+  /** called when a device's last connection ends (also when it is revoked) */
+  onGone(cb: (deviceId: string) => void): void
   stop(): Promise<void>
 }
 
@@ -24,6 +28,7 @@ export interface Remote {
 export function startRemote(engine: Engine): Remote {
   const trust = new TrustStore(app.getPath('userData'))
   const guard = readGuard({ userData: () => app.getPath('userData'), attachmentsRoot })
+  const gone: ((deviceId: string) => void)[] = []
   const runner = hostRunner({
     desired: () => {
       const r = { ...DEFAULT_REMOTE, ...appSettings().remote }
@@ -39,7 +44,9 @@ export function startRemote(engine: Engine): Remote {
       trust,
       machine: () => engine.state.machine ?? loadIdentity(),
       publish: publishMdns,
-      guard
+      guard,
+      webRoot: () => phoneWebRoot(__dirname, !!process.env.ELECTRON_RENDERER_URL),
+      onGone: id => { for (const cb of gone) cb(id) }
     })
   })
   const sync = (): void => void runner.sync()
@@ -50,6 +57,7 @@ export function startRemote(engine: Engine): Remote {
     trust,
     server: runner.server,
     status: runner.status,
+    onGone: cb => { gone.push(cb) },
     async stop() {
       engine.off('change', sync)
       await runner.stop()

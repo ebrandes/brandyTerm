@@ -23,8 +23,15 @@ const api: BrandyApi = {
   clearCoordinatorContext: (a) => ipcRenderer.invoke('project:clear-context', a),
   revealProject: (a) => ipcRenderer.invoke('project:reveal', a),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  settingsFile: {
+    export: () => ipcRenderer.invoke('settings:export'),
+    import: () => ipcRenderer.invoke('settings:import'),
+    open: () => ipcRenderer.invoke('settings:open-file'),
+    applyText: (text) => ipcRenderer.invoke('settings:apply-text', text)
+  },
   setWindowTheme: (id) => ipcRenderer.invoke('window:set-theme', id),
   setRemoteHidden: (a) => ipcRenderer.invoke('project:set-remote-hidden', a),
+  setProjectAllowAll: (a) => ipcRenderer.invoke('project:set-allow-all', a),
   send: (a) => ipcRenderer.invoke('chat:send', a),
   saveAttachment: (a) => ipcRenderer.invoke('attach:save', a),
   openAttachment: (p) => ipcRenderer.invoke('attach:open', p),
@@ -38,9 +45,13 @@ const api: BrandyApi = {
   reportThread: (a) => ipcRenderer.invoke('thread:report', a),
   resolveThread: (a) => ipcRenderer.invoke('thread:resolve', a),
   retireThread: (a) => ipcRenderer.invoke('thread:retire', a),
+  cancelQueued: (a) => ipcRenderer.invoke('queue:cancel', a),
+  editQueued: (a) => ipcRenderer.invoke('queue:edit', a),
+  resendQueued: (a) => ipcRenderer.invoke('queue:resend', a),
   approveApply: (id) => ipcRenderer.invoke('apply:approve', id),
   cancelApply: (id) => ipcRenderer.invoke('apply:cancel', id),
   retryApply: (id) => ipcRenderer.invoke('apply:retry', id),
+  deferApply: (id) => ipcRenderer.invoke('apply:defer', id),
   setAllowAll: (a) => ipcRenderer.invoke('thread:allowAll', a),
   usageReport: (month) => ipcRenderer.invoke('usage:report', month),
   listArchived: (ids) => ipcRenderer.invoke('archive:list', ids),
@@ -84,10 +95,50 @@ const api: BrandyApi = {
     importList: () => ipcRenderer.invoke('connectors:import-list'),
     import: (a) => ipcRenderer.invoke('connectors:import', a)
   },
+  agentActions: {
+    run: (agent, kind) => ipcRenderer.invoke('agents:action-run', { agent, kind }),
+    cancel: () => ipcRenderer.invoke('agents:action-cancel'),
+    recheck: () => ipcRenderer.invoke('agents:recheck'),
+    onStatus: (cb) => listen('agents:action-status', cb)
+  },
   update: {
     get: () => ipcRenderer.invoke('update:get'),
     onChange: (cb) => listen('update:status', cb),
     openRelease: () => ipcRenderer.invoke('update:open-release')
+  },
+  files: {
+    resolve: (a) => ipcRenderer.invoke('files:resolve', a),
+    open: (path) => ipcRenderer.invoke('files:open', path),
+    reveal: (path) => ipcRenderer.invoke('files:reveal', path)
+  },
+  browser: {
+    get: () => ipcRenderer.invoke('browser:get'),
+    onChange: (cb) => listen('browser:changed', cb),
+    onReveal: (cb) => listen('browser:reveal', cb),
+    show: (rect) => ipcRenderer.invoke('browser:show', rect),
+    setBounds: (rect) => ipcRenderer.invoke('browser:bounds', rect),
+    hide: () => ipcRenderer.invoke('browser:hide'),
+    open: () => ipcRenderer.invoke('browser:open'),
+    close: () => ipcRenderer.invoke('browser:close'),
+    newTab: () => ipcRenderer.invoke('browser:tab-new'),
+    activateTab: (id) => ipcRenderer.invoke('browser:tab-activate', id),
+    closeTab: (id) => ipcRenderer.invoke('browser:tab-close', id),
+    setPanelOpen: (open) => ipcRenderer.invoke('browser:panel', open),
+    navigate: (input) => ipcRenderer.invoke('browser:navigate', input),
+    nav: (action) => ipcRenderer.invoke('browser:nav', action),
+    setDevice: (device) => ipcRenderer.invoke('browser:device', device),
+    importInfo: () => ipcRenderer.invoke('browser:import-info'),
+    importChrome: (req) => ipcRenderer.invoke('browser:import', req),
+    fill: (username) => ipcRenderer.invoke('browser:fill', username),
+    clearData: () => ipcRenderer.invoke('browser:clear')
+  },
+  general: {
+    send: (text) => ipcRenderer.invoke('general:send', text),
+    setAgent: (agent) => ipcRenderer.invoke('general:set-agent', agent),
+    confirm: (proposalId, option) => ipcRenderer.invoke('general:confirm', { proposalId, option }),
+    cancel: (proposalId) => ipcRenderer.invoke('general:cancel', proposalId),
+    stop: () => ipcRenderer.invoke('general:stop'),
+    archived: () => ipcRenderer.invoke('general:archived')
   },
   notify: {
     setView: (view) => ipcRenderer.invoke('notify:view', view),
@@ -103,10 +154,12 @@ const api: BrandyApi = {
     openBytes: (a) => ipcRenderer.invoke('remote:open-bytes', a),
     status: () => ipcRenderer.invoke('remote:status'),
     openPairing: () => ipcRenderer.invoke('remote:open-pairing'),
+    openPhonePairing: () => ipcRenderer.invoke('remote:open-phone-pairing'),
     closePairing: () => ipcRenderer.invoke('remote:close-pairing'),
     devices: () => ipcRenderer.invoke('remote:devices'),
     revoke: (a) => ipcRenderer.invoke('remote:revoke', a),
     setTerminal: (a) => ipcRenderer.invoke('remote:set-terminal', a),
+    setBrowser: (a) => ipcRenderer.invoke('remote:set-browser', a),
     discovered: () => ipcRenderer.invoke('remote:discovered'),
     discover: (on) => ipcRenderer.invoke('remote:discover', on),
     pair: (a) => ipcRenderer.invoke('remote:pair', a),
@@ -121,6 +174,15 @@ const api: BrandyApi = {
     onExit: (cb) => listen('term:exit', cb),
     readClipboard: () => ipcRenderer.invoke('clipboard:read'),
     writeClipboard: (text) => ipcRenderer.invoke('clipboard:write', text)
+  },
+  pluginAdd: {
+    pickFolder: () => ipcRenderer.invoke('pluginAdd:pick-folder'),
+    analyze: (a) => ipcRenderer.invoke('pluginAdd:analyze', a),
+    inspect: (a) => ipcRenderer.invoke('pluginAdd:inspect', a),
+    scan: (a) => ipcRenderer.invoke('pluginAdd:scan', a),
+    install: (a) => ipcRenderer.invoke('pluginAdd:install', a),
+    cancel: (token) => ipcRenderer.invoke('pluginAdd:cancel', token),
+    remove: (id) => ipcRenderer.invoke('pluginAdd:remove', id)
   }
 }
 

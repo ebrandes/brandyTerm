@@ -1,0 +1,48 @@
+// The general chat: a conversation outside any project. It answers, forwards to a project's
+// coordinator, or proposes opening or cloning one, which only happens after the user confirms.
+import type { AgentId, Message, Usage } from './types.ts'
+
+/** what a button of a proposal does; the values stay in the main process, the screen sends the index */
+export type GeneralOption =
+  | { kind: 'forward'; name: string; projectId: string }
+  | { kind: 'open'; name: string; path: string }
+  | { kind: 'clone'; name: string; repo: string; dest: string }
+
+export interface GeneralProposal {
+  id: string
+  options: GeneralOption[]
+  /** the user's own words, sent to the coordinator once confirmed */
+  request: string
+  state: 'pending' | 'running' | 'done' | 'cancelled' | 'failed'
+}
+
+export interface GeneralMessage extends Message {
+  /** who answered */
+  agent?: AgentId
+  route?: { projectId: string; projectName: string }
+  proposal?: GeneralProposal
+}
+
+export interface GeneralChatState {
+  agent: AgentId
+  messages: GeneralMessage[]
+  /** one CLI session per agent; `seen` is the last message it already knows */
+  sessions: Partial<Record<AgentId, { id: string; seen: string }>>
+  usage: Usage
+  busy: boolean
+  /** messages sent and not answered yet, the one running included */
+  waiting: number
+  /** a request waiting for the user to give a folder or a repository address */
+  asked?: string
+  /** how many old messages are in the archive file */
+  archived?: number
+}
+
+export interface GeneralChatApi {
+  send(text: string): Promise<void>
+  setAgent(agent: AgentId): Promise<void>
+  confirm(proposalId: string, option: number): Promise<void>
+  cancel(proposalId: string): Promise<void>
+  stop(): Promise<void>
+  archived(): Promise<GeneralMessage[]>
+}

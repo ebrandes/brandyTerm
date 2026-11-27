@@ -45,6 +45,7 @@ export function runSlash(e: Engine, p: Project, cmd: { name: string; args: strin
   }
   const agent = t ? t.agent : p.coordinator.agent
   if (!s.sessionId || !agent) return note('Nada para compactar ainda.')
+  if (agent === 'antigravity') return note('O Antigravity não compacta por aqui: use /clear para começar uma conversa nova.')
   if (agent !== 'claude') return note('O Codex já compacta sozinho ao passar do limite de contexto.')
   if (t) {
     // thread compaction: its own session, not the coordinator's

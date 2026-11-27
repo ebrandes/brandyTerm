@@ -3,6 +3,7 @@ import { ArrowUpRight, CircleCheck, MessageCircleQuestion, Send } from 'lucide-r
 import type { Message, Project } from '../types'
 import { api } from '../api'
 import { canAnswer } from '../../../shared/ask-question.ts'
+import { AskApply } from './AskApply'
 import { AskOptions, onOptionKeys } from './AskOptions'
 import { AskStepper } from './AskStepper'
 import './ask-card.css'
@@ -50,6 +51,9 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
     }
   }
 
+  // closed by a decision taken elsewhere (the apply queue), the card says which
+  const closedBy = !stale && t?.askClosed?.question === ask.question ? t.askClosed.label : undefined
+
   if (!open)
     return (
       <div className="ask answered">
@@ -58,7 +62,7 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
           <span>{ask.question}{questions ? ` (+${questions.length - 1})` : ''}</span>
         </div>
         <div className="ask-done">
-          <CircleCheck size={13} aria-hidden /> Respondida · a thread continuou
+          <CircleCheck size={13} aria-hidden /> {closedBy ?? 'Respondida · a thread continuou'}
         </div>
       </div>
     )
@@ -91,6 +95,7 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
         <MessageCircleQuestion size={16} aria-hidden />
         <span>{ask.question}</span>
       </div>
+      <AskApply projectId={project.id} threadId={ask.threadId} ask={ask} />
       <AskOptions options={options} recommended={ask.recommended} disabled={sent} onPick={(o) => void answer(o)} />
       <form
         className="ask-form"

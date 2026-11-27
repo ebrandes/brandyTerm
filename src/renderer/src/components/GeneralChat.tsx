@@ -1,0 +1,112 @@
+import { Loader2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { GeneralChatState, GeneralMessage } from '../../../shared/general-chat.ts'
+import { AGENT_NAMES, type AgentInfo, type Project } from '../types'
+import { api } from '../api'
+import { report } from '../notice'
+import { AgentBadge } from './AgentBadge'
+import { GeneralCards } from './GeneralCards'
+import { GeneralComposer } from './GeneralComposer'
+import { GeneralMessageView } from './GeneralMessageView'
+import './general-chat.css'
+
+interface Props {
+  chat?: GeneralChatState
+  agents: AgentInfo[]
+  projects: Project[]
+  draft: string
+  onDraft: (text: string) => void
+  onOpenProject: (projectId: string) => void
+}
+
+export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProject }: Props) {
+  const endRef = useRef<HTMLDivElement>(null)
+  const messages = chat?.messages ?? []
+  const archivedCount = chat?.archived ?? 0
+  const [showOld, setShowOld] = useState(false)
+  const [old, setOld] = useState<GeneralMessage[]>([])
+
+  // read again when more messages move to the archive while the old ones are open
+  useEffect(() => {
+    if (!showOld) return
+    let alive = true
+    api.general.archived().then((list) => alive && setOld(list)).catch(report)
+    return () => { alive = false }
+  }, [showOld, archivedCount])
+
+  const last = messages.at(-1)
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' })
+  }, [last?.id, last?.proposal?.state, chat?.busy])
+
+  const installed = agents.filter((a) => a.installed)
+  const ready = installed.some((a) => a.id === chat?.agent)
+  const running = !!chat?.busy || messages.some((m) => m.proposal?.state === 'running')
+
+  const view = (m: GeneralMessage, readOnly?: boolean) => (
+    <GeneralMessageView key={m.id} message={m}>
+      {(m.proposal || m.route) && (
+        <GeneralCards
+          message={m}
+          readOnly={readOnly}
+          canOpen={projects.some((p) => p.id === m.route?.projectId)}
+          onConfirm={(id, option) => void api.general.confirm(id, option).catch(report)}
+          onCancel={(id) => void api.general.cancel(id).catch(report)}
+          onOpenProject={onOpenProject}
+        />
+      )}
+    </GeneralMessageView>
+  )
+
+  return (
+    <main className="chat general-chat">
+      <header className="chat-header">
+        <h1>Chat geral</h1>
+        <p>Perguntas sem projeto. Pedidos sobre um projeto vão para o coordenador dele.</p>
+        <div className="gen-agents" role="radiogroup" aria-label="Agente do chat geral">
+          {installed.map((a) => (
+            <button
+              key={a.id}
+              role="radio"
+              aria-checked={chat?.agent === a.id}
+              className={`gen-agent${chat?.agent === a.id ? ' active' : ''}`}
+              onClick={() => void api.general.setAgent(a.id).catch(report)}
+            >
+              <AgentBadge agent={a.id} size="sm" /> {AGENT_NAMES[a.id]}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div className="chat-scroll">
+        {archivedCount > 0 && (
+          <button className="gen-secondary gen-older" onClick={() => setShowOld((v) => !v)}>
+            {showOld ? 'Ocultar antigas' : `Mostrar antigas (${archivedCount})`}
+          </button>
+        )}
+        {showOld && old.length > 0 && <div className="gen-archive">{old.map((m) => view(m, true))}</div>}
+        {!messages.length && !archivedCount && (
+          <p className="empty">Pergunte qualquer coisa, ou algo como “quero ver os logs do meu projeto”.</p>
+        )}
+        {messages.map((m) => view(m))}
+        {chat?.busy && (
+          <div className="working pad"><Loader2 size={14} className="spin" /> Pensando…</div>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {!installed.length && <p className="gen-status">Nenhum agente instalado nesta máquina.</p>}
+      <GeneralComposer
+        draft={draft}
+        onDraft={onDraft}
+        disabled={!ready}
+        onStop={running ? () => void api.general.stop().catch(report) : undefined}
+        onSend={(text) => {
+          onDraft('')
+          // a failed send gives the text back
+          void api.general.send(text).catch((e) => { onDraft(text); report(e) })
+        }}
+      />
+    </main>
+  )
+}

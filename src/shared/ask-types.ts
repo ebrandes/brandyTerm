@@ -6,6 +6,12 @@ export interface AskQuestion {
   recommended?: boolean
 }
 
+/** A question answered without a reply to the thread, and what its closed card says. */
+export interface AskClosed {
+  question: string
+  label: string
+}
+
 /** A question card in a chat: it routes the answer back to the thread. */
 export interface AskRef {
   threadId: string

@@ -26,6 +26,8 @@ export interface RunOpts {
    * 'work' = thread that may run commands and edit, asking `approve` before anything not read-only;
    * 'scan' = claude-security scan in a throwaway folder (claude only) */
   tools: 'none' | 'readonly' | 'work' | 'scan'
+  /** no tools at all: codex needs every tool feature switched off (claude 'none' already has none) */
+  locked?: boolean
   /** claude: keep one live process for this key across turns (the coordinator, per project) */
   keepAlive?: string
   /** 'work' runs: asks the user before a tool that is not pre-allowed; resolves with the decision */
@@ -44,11 +46,14 @@ export interface RunOpts {
   appendSystem?: string
   /** what the usage ledger records about this run */
   tag?: RunTag
+  /** claude: the task list of the session being resumed (TaskUpdate refers to ids from earlier turns) */
+  tasks?: Todo[]
 }
 
 export type AgentEvent =
   | { kind: 'session'; sessionId: string }
-  | { kind: 'activity'; text: string }
+  /** a step of the run; with `id` it is a tool call that stays open until its tool-end */
+  | { kind: 'activity'; text: string; id?: string }
   /** a file the run created or edited (absolute path) */
   | { kind: 'file'; path: string; op: 'write' | 'edit' }
   | { kind: 'text'; text: string }
@@ -58,11 +63,18 @@ export type AgentEvent =
   | { kind: 'context'; used: number; limit?: number }
   /** any other sign that the run is still alive (tool progress, thinking) */
   | { kind: 'alive' }
+  /** a tool call is still running (heartbeat), or one that never becomes a step opened or ended (`done`) */
+  | { kind: 'progress'; id: string; label?: string; elapsed?: number; done?: boolean }
+  /** a tool call just ended; for claude also the point where it can read a message sent mid-turn */
+  | { kind: 'tool-end'; id?: string }
   | { kind: 'done'; ok: boolean; text: string; structured?: unknown; error?: string; limited?: boolean; account?: string }
 
 export interface RunHandle {
   done: Promise<void>
   cancel(): void
+  /** sends one more user message into the running turn; false when it cannot (missing: never can).
+   * The returned function tells whether the agent read it. */
+  push?(text: string, attachments: Attachment[]): false | (() => boolean)
 }
 
 export interface AgentAdapter {

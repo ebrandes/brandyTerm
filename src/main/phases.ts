@@ -23,7 +23,8 @@ export function sessionModel(t: Thread): { model?: string; effort: Effort } {
 }
 
 export function runSpec(t: Thread): { model?: string; effort: Effort; tools: 'readonly' | 'work' } {
-  return { ...sessionModel(t), tools: inPlan(t) ? 'readonly' : 'work' }
+  // Antigravity only reads: it has no work mode
+  return { ...sessionModel(t), tools: inPlan(t) || t.agent === 'antigravity' ? 'readonly' : 'work' }
 }
 
 /** The prompt that opens the thread's current session: the plan, the execution of a plan, or the usual one. */

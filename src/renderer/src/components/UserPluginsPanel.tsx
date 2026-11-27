@@ -4,6 +4,7 @@ import { api } from '../api'
 import { countLine as summary, viewPlugins } from '../plugin-list'
 import { SideSection } from './SideSection'
 import { Toggle } from './Toggle'
+import { RemoveAddedButton } from '../plugins/RemoveAddedButton'
 import './userplugins.css'
 
 export const HOOKS_TIP = 'hooks: rodam em toda thread e podem mudar o estilo das respostas.'
@@ -26,6 +27,7 @@ function Row({ p }: { p: UserPlugin }) {
         </span>
         <span className="up-sub">{summary(p)}</span>
       </span>
+      {p.added && <RemoveAddedButton id={p.id} name={p.name} />}
       <Toggle on={p.on} label={`Usar ${p.name} nas threads`} onChange={(on) => void api.setUserPlugin({ id: p.id, on })} />
     </div>
   )

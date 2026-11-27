@@ -1,0 +1,27 @@
+/* Adding and removing plugins (PluginSection.tsx). The dialog frame comes from connectors.css. */
+/* Windows: the .titlebar drag strip swallows clicks of whatever scrolls under it */
+.added-row { -webkit-app-region: no-drag; }
+.added-row .added-remove { margin-left: auto; }
+.icon-btn.sm.added-remove { flex: none; color: var(--faint); }
+.icon-btn.sm.added-remove:hover:not(:disabled) { color: var(--red); }
+.icon-btn.sm.added-remove.asking { width: auto; padding: 0 7px; font-size: 11px; color: var(--red); }
+
+.modal.add-modal { width: 600px; }
+.add-modal code { overflow-wrap: anywhere; user-select: text; }
+.add-items { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+/* the buttons of a long list keep their height and the list scrolls */
+.add-items .conn-preset { flex: none; }
+.add-review { display: flex; flex-direction: column; gap: 6px; user-select: text; }
+.add-title { font-size: 14px; margin: 0; }
+.add-title span { font-weight: 400; color: var(--faint); }
+.add-origin { display: flex; flex-direction: column; gap: 2px; }
+.add-modal .add-origin { font-size: 12px; }
+.add-modal .add-risk { font-size: 12.5px; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--line-hi); color: var(--text); }
+.add-modal .add-risk.alto { border-color: var(--red); }
+.add-modal .add-risk.medio { border-color: var(--amber); }
+.add-group h4 { margin: 4px 0 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); }
+.add-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--muted); }
+.add-limits { margin: 6px 0 0; padding-left: 16px; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.add-warn { font-size: 12px; line-height: 1.4; color: var(--amber); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.add-scan { font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; user-select: text; }
+.add-scan.blocked { color: var(--amber); }

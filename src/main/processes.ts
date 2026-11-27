@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import type { ProcessInfo } from '../shared/types.ts'
+import { clipAnsi, keepColors, stripAnsi } from '../shared/ansi.ts'
 import { killTree, trackChild } from './adapters/proc.ts'
 import type { RunningProcess } from '../shared/proc-stop-labels.ts'
 import { createProcScanner } from './proc-scan.ts'
@@ -8,9 +9,6 @@ import { stopTree, systemDeps } from './proc-stop.ts'
 
 const MAX_LOG = 300
 const PORT_RE = /(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})/gi
-// strips ANSI colors that dev servers love to print
-// eslint-disable-next-line no-control-regex
-const ANSI_RE = /\u001b\[[0-9;]*[A-Za-z]/g
 
 /**
  * Runs long-lived user commands (frontend on one port, backend on another…).
@@ -41,9 +39,11 @@ export class ProcessManager {
     })
     const feed = (chunk: string) => {
       for (const raw of chunk.split(/\r?\n/)) {
-        const line = raw.replace(ANSI_RE, '').trimEnd()
-        if (!line) continue
-        info.log.push(line.slice(0, 400))
+        // the colors stay in the log: each screen shows or strips them
+        const colored = keepColors(raw).trimEnd()
+        const line = stripAnsi(colored)
+        if (!line.trim()) continue
+        info.log.push(clipAnsi(colored, 400))
         for (const m of line.matchAll(PORT_RE)) {
           const port = Number(m[1])
           if (port > 0 && port < 65536 && !info.ports.includes(port)) info.ports.push(port)

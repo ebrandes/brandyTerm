@@ -22,6 +22,7 @@ export const plan = (reply: string, memory: MemoryNote[] = []): Plan => ({
   answers: [],
   ask: [],
   resume: [],
+  forward: [],
   memory
 })
 

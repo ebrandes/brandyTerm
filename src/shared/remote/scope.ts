@@ -11,6 +11,7 @@ export const SCOPED: Record<string, Where> = {
   'chat:send': 'projectId', 'fs:list': 'projectId', 'thread:cancel': 'projectId', 'thread:approve': 'projectId',
   'thread:resolve': 'projectId', 'thread:report': 'projectId', 'thread:allowAll': 'projectId', 'archive:reopen': 'projectId',
   'thread:retire': 'projectId',
+  'queue:cancel': 'projectId', 'queue:edit': 'projectId', 'queue:resend': 'projectId',
   'artifact:read': 'projectId', 'artifact:diff': 'projectId', 'artifact:open': 'projectId', 'process:start': 'projectId',
   'process:stop': 'projectId', 'process:remove': 'projectId', 'attach:save': 'projectId',
   'attach:read': 'projectId', 'artifact:bytes': 'projectId',
@@ -21,7 +22,9 @@ export const SCOPED: Record<string, Where> = {
 
 /** Channels known to name no project (archive:list names several, in an array). Anything not here or in SCOPED is refused by the host. */
 export const UNSCOPED = new Set([
-  'state:get', 'archive:list', 'settings:set', 'project:set-remote-hidden', 'plugin:install', 'plugin:open-report', 'logs:open', 'usage:report',
+  'state:get', 'archive:list', 'settings:set', 'settings:export', 'settings:import', 'settings:open-file', 'settings:apply-text',
+  'project:set-remote-hidden', 'project:set-allow-all', 'plugin:install', 'plugin:open-report', 'logs:open',
+  'pluginAdd:pick-folder', 'pluginAdd:analyze', 'pluginAdd:inspect', 'pluginAdd:scan', 'pluginAdd:install', 'pluginAdd:cancel', 'pluginAdd:remove', 'usage:report',
   'logs:read', 'logs:summarize', 'logs:summarize-cancel',
   'project:open-folder', 'attach:open', 'process:open-port', 'clipboard:read', 'clipboard:write',
   'accounts:activate', 'accounts:auto', 'accounts:rename', 'accounts:remove', 'accounts:probe',
@@ -29,12 +32,16 @@ export const UNSCOPED = new Set([
   'remote:hosts', 'remote:states', 'remote:call', 'remote:open-pairing', 'remote:close-pairing', 'remote:devices',
   'remote:revoke', 'remote:set-terminal', 'remote:discovered', 'remote:pair', 'remote:rename', 'remote:open-bytes',
   'remote:discover',
-  'remote:status',
+  'remote:status', 'remote:open-phone-pairing', 'remote:set-browser', 'remote:peers',
+  'browser:mirror-tabs', 'browser:mirror-start', 'browser:mirror-stop', 'browser:mirror-input', 'browser:mirror-activate', 'browser:mirror-nav', 'browser:mirror-navigate',
   'fs:browse', 'project:add-path',
   'skills:setLibrary',
   'update:get', 'update:open-release',
+  'agents:action-run', 'agents:action-cancel', 'agents:recheck',
   'notify:view', 'notify:take-target',
-  'window:set-theme'
+  'window:set-theme',
+  // never remote (deny); resolve carries a project id, but the renderer only asks for local projects
+  'files:resolve', 'files:open', 'files:reveal'
 ])
 
 /** The project id a scoped call refers to; null when the channel is unscoped or the id is not a string. */

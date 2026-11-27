@@ -1,0 +1,25 @@
+/* Brandy Flat: o Brandy um pouco mais claro e sem sombras. Todo texto passa no AA. */
+:root[data-theme='brandy-flat'] {
+  color-scheme: dark;
+  --bg: #1d1d26; --side: #18181f; --panel: #252530; --card: #282833; --card-hi: #2f2f3c;
+  --line: #3a3a48; --line-hi: #4a4a5a; --text: #f0f0f6; --muted: #bebecd; --faint: #a8a8b9;
+  --accent: #aea3fc; --accent-soft: rgba(174,163,252,.09); --accent-line: rgba(174,163,252,.5); --on-accent: #17141f;
+  --yellow: #ecc058; --green: #55cc94; --red: #f89090;
+  --amber: #f3aa48; --amber-soft: rgba(243,170,72,.09);
+  --claude: #ee936c; --codex: #cdcff5; --antigravity: #82b4ff;
+  --term-bg: #17171e; --term-fg: #e4e4ee; --term-cursor: #aea3fc; --term-selection: rgba(174,163,252,.32);
+  --ansi-black: #2f2f3c; --ansi-red: #ef7373; --ansi-green: #6fbf4a; --ansi-yellow: #d4b02c;
+  --ansi-blue: #6c9be0; --ansi-magenta: #bd8cc2; --ansi-cyan: #2fbdbf; --ansi-white: #d3d7cf;
+  --ansi-bright-black: #9092a0; --ansi-bright-red: #ff8f8f; --ansi-bright-green: #8ae234; --ansi-bright-yellow: #fce94f;
+  --ansi-bright-blue: #8fbcec; --ansi-bright-magenta: #d4a9d0; --ansi-bright-cyan: #4ee6e6; --ansi-bright-white: #f6f6f4;
+  --text-soft: #d8d8e2; --text-dim: #c6c6d3; --dot-off: #585869; --knob: #c6c6d3; --red-text: #ffbcbc;
+  --red-soft: #f0959b; --orange-text: #ee936c; --warn: #ffca4d; --danger-bg: #9c4343;
+  --on-danger: #ffffff; --danger-hover: #b04a4a; --toast-bg: #63343a; --toast-line: #9c4f54;
+  --on-toast: #ffffff; --scrim: #101016; --scrim-art: #121218; --shadow: transparent; --overlay: #ffffff;
+  --media-bg: #18181f; --checker-a: #2f2f3c; --checker-b: #282833; --code-bg: #1a1a22;
+  --code-head-bg: #202029; --code-text: #dedee9; --code-dim: #d2d2de; --diff-text: #e4e4ee;
+  --md-text: #e4e4ee; --md-h3: #d1ceee; --md-marker: #a397e8; --md-strong: #f6f4ff; --md-em: #eae8f7;
+  --md-link: #bcb3ff; --md-link-hover: #d0caff; --md-code: #f3be93; --md-quote: #c3c1d1;
+  --md-th-bg: #202029; --hl-keyword: #cf9ded; --hl-string: #aed9b0; --hl-number: #f3be93;
+  --hl-comment: #9797a9; --hl-title: #8fb6ff; --hl-attr: #ffd079; --hl-meta: #93e0ff;
+}

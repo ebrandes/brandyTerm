@@ -11,7 +11,7 @@ const reader = (id: ThemeId) => (name: string) => css[id].get(name) ?? ''
 const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white']
 const TERM_KEYS = ['background', 'foreground', 'cursor', 'selectionBackground', ...ANSI, ...ANSI.map((c) => 'bright' + c[0].toUpperCase() + c.slice(1))]
 
-test('o terminal recebe fundo, texto, cursor, seleção e as 16 cores nos 6 temas', () => {
+test('o terminal recebe fundo, texto, cursor, seleção e as 16 cores nos 7 temas', () => {
   for (const { id } of THEMES) {
     const theme = terminalTheme(reader(id)) as Record<string, string>
     for (const key of TERM_KEYS) assert.ok(theme[key], `${id}: ${key}`)

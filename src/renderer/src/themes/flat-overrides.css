@@ -1,0 +1,11 @@
+/* Brandy Flat, cores chapadas: o que não se resolve com variável.
+   As sombras de modais e menus já somem com --shadow: transparent. */
+:root[data-theme='brandy-flat'] .composer:focus-within { border-color: var(--accent); box-shadow: none; }
+:root[data-theme='brandy-flat'] .pstatus-waiting { box-shadow: none; }
+:root[data-theme='brandy-flat'] .art-back { backdrop-filter: none; }
+
+/* opacidade em bloco com texto derrubaria o contraste abaixo do AA */
+:root[data-theme='brandy-flat'] .resolved .tcard,
+:root[data-theme='brandy-flat'] .ask.answered,
+:root[data-theme='brandy-flat'] .machine-group.offline .project-item,
+:root[data-theme='brandy-flat'] .conn-more { opacity: 1; }

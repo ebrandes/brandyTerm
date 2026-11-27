@@ -50,7 +50,7 @@ export function entryFor(agent: AgentId, opts: RunOpts, r: RunResult, now = new 
     model: r.model ?? opts.model,
     effort: opts.effort,
     tier: opts.tag?.tier,
-    // Codex counts cached tokens inside its input; Claude reports them apart
+    // Codex counts cached tokens inside its input; Claude and Antigravity report them apart
     input: agent === 'codex' ? Math.max(0, u.input - u.cached) : u.input,
     output: u.output,
     cached: u.cached,

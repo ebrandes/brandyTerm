@@ -1,0 +1,27 @@
+import type { AgentCommand } from '../../../shared/agent-actions.ts'
+import './detected-procs.css'
+
+interface Props {
+  title: string
+  command: AgentCommand
+  onCancel: () => void
+  onRun: () => void
+  onRecheck: () => void
+}
+
+/** Shows exactly what would run. A command that is not ours to run is only shown. */
+export function AgentActionConfirm({ title, command, onCancel, onRun, onRecheck }: Props) {
+  return (
+    <div className="agent-box stop-confirm" role="group" aria-label={title} onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
+      <p>{title}</p>
+      <code className="agent-command">{command.display}</code>
+      <p className="stop-hint">{command.note}</p>
+      <div className="stop-actions">
+        <button onClick={onCancel} autoFocus>Cancelar</button>
+        <button className="stop-go" onClick={command.runnable ? onRun : onRecheck}>
+          {command.runnable ? 'Rodar' : 'Verificar de novo'}
+        </button>
+      </div>
+    </div>
+  )
+}

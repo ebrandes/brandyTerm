@@ -2,6 +2,7 @@ import { Archive, CircleCheck, CircleDot, ShieldCheck, ShieldQuestion, X } from 
 import type { ApprovalDecision, Thread } from '../types'
 import { contextLabel, contextShare } from '../health'
 import { api } from '../api'
+import { report } from '../notice'
 import { ruleLabel } from '../rule-label'
 import { LoginCard } from '../connectors/LoginCard'
 import { canRetire } from '../../../shared/thread-retire.ts'
@@ -134,6 +135,25 @@ export function AllowAllChip({ t, projectId }: { t: Thread; projectId: string })
       >
         <X size={11} />
       </button>
+    </span>
+  )
+}
+
+/** The project's "permitir tudo", a state apart from the thread's: its X turns off only the project's. Keep it visible. */
+export function ProjectAllowAllChip({ project }: { project: Project }) {
+  return (
+    <span className="chip warn" title="Comandos e edições das threads deste projeto rodam sem perguntar">
+      <ShieldCheck size={12} /> Projeto: permitindo tudo
+      {!project.machine?.remote && (
+        <button
+          className="chip-x"
+          onClick={() => void api.setProjectAllowAll({ projectId: project.id, on: false }).catch(report)}
+          aria-label="Voltar a pedir aprovação neste projeto"
+          title="Voltar a pedir aprovação no projeto"
+        >
+          <X size={11} />
+        </button>
+      )}
     </span>
   )
 }

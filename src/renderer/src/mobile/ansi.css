@@ -1,0 +1,38 @@
+/* The 16 ANSI colors of the theme, as in the desktop's terminal. A colored background without a color of its
+   own takes the terminal's background as text color; the foreground rules come after, so they win. */
+.ansi-bg-0 { background: var(--ansi-black); color: var(--term-bg); }
+.ansi-bg-1 { background: var(--ansi-red); color: var(--term-bg); }
+.ansi-bg-2 { background: var(--ansi-green); color: var(--term-bg); }
+.ansi-bg-3 { background: var(--ansi-yellow); color: var(--term-bg); }
+.ansi-bg-4 { background: var(--ansi-blue); color: var(--term-bg); }
+.ansi-bg-5 { background: var(--ansi-magenta); color: var(--term-bg); }
+.ansi-bg-6 { background: var(--ansi-cyan); color: var(--term-bg); }
+.ansi-bg-7 { background: var(--ansi-white); color: var(--term-bg); }
+.ansi-bg-8 { background: var(--ansi-bright-black); color: var(--term-bg); }
+.ansi-bg-9 { background: var(--ansi-bright-red); color: var(--term-bg); }
+.ansi-bg-10 { background: var(--ansi-bright-green); color: var(--term-bg); }
+.ansi-bg-11 { background: var(--ansi-bright-yellow); color: var(--term-bg); }
+.ansi-bg-12 { background: var(--ansi-bright-blue); color: var(--term-bg); }
+.ansi-bg-13 { background: var(--ansi-bright-magenta); color: var(--term-bg); }
+.ansi-bg-14 { background: var(--ansi-bright-cyan); color: var(--term-bg); }
+.ansi-bg-15 { background: var(--ansi-bright-white); color: var(--term-bg); }
+.ansi-fg-0 { color: var(--ansi-black); }
+.ansi-fg-1 { color: var(--ansi-red); }
+.ansi-fg-2 { color: var(--ansi-green); }
+.ansi-fg-3 { color: var(--ansi-yellow); }
+.ansi-fg-4 { color: var(--ansi-blue); }
+.ansi-fg-5 { color: var(--ansi-magenta); }
+.ansi-fg-6 { color: var(--ansi-cyan); }
+.ansi-fg-7 { color: var(--ansi-white); }
+.ansi-fg-8 { color: var(--ansi-bright-black); }
+.ansi-fg-9 { color: var(--ansi-bright-red); }
+.ansi-fg-10 { color: var(--ansi-bright-green); }
+.ansi-fg-11 { color: var(--ansi-bright-yellow); }
+.ansi-fg-12 { color: var(--ansi-bright-blue); }
+.ansi-fg-13 { color: var(--ansi-bright-magenta); }
+.ansi-fg-14 { color: var(--ansi-bright-cyan); }
+.ansi-fg-15 { color: var(--ansi-bright-white); }
+.ansi-bold { font-weight: 700; }
+.ansi-dim { color: var(--muted); }
+.ansi-italic { font-style: italic; }
+.ansi-underline { text-decoration: underline; }

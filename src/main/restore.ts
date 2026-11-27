@@ -1,11 +1,15 @@
 import { backfillSent } from '../shared/thread-report-state.ts'
 import type { Project } from '../shared/types.ts'
 import { unescapeReply } from './coordinator.ts'
+import { holdAll } from './message-queue.ts'
 
 /** Normalizes projects loaded from disk: nothing that was in flight when the app closed is still running. */
 export function restoreProjects(projects: Project[]): void {
   for (const p of projects) {
     p.busy = false
+    // nothing queued goes out by itself after a restart: it stays visible, to be sent again
+    holdAll(p)
+    for (const t of p.threads) holdAll(t)
     // replies saved before the fix may hold literal "\n" instead of line breaks
     for (const m of [...p.messages, ...p.threads.flatMap((t) => t.messages)]) if (m.author !== 'user') m.text = unescapeReply(m.text)
     p.processes ??= []
@@ -16,6 +20,8 @@ export function restoreProjects(projects: Project[]): void {
       t.steps ??= []
       // a pending approval or a report in progress belonged to a run that died with the app
       t.approval = undefined
+      t.tool = undefined
+      t.activityAt = undefined
       t.reporting = undefined
       if (p.demo) continue
       if (t.state === 'running' || t.state === 'queued') {
