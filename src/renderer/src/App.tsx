@@ -21,6 +21,7 @@ import { ApplyItems } from './apply-items'
 import { Notice } from './components/Notice'
 import { useRemoteHosts } from './useRemoteHosts'
 import { useThreadActions } from './useThreadActions'
+import { openedIn, showThread, type Opened } from './thread-selection'
 import { reuse } from './reuse-state'
 import { groupProjects, showGroups, showRemoteToggle } from './machine-groups'
 import { report } from './notice'
@@ -38,7 +39,7 @@ export function App() {
   const [activeId, setActiveId] = useState<string | null>(null)
   // the general chat replaces the project's conversation and panel
   const [general, setGeneral] = useState(false)
-  const [selected, setSelected] = useState<Record<string, string | undefined>>({})
+  const [opened, setOpened] = useState<Opened>()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const files = useDraftFiles()
   const [sending, setSending] = useState(false)
@@ -125,18 +126,20 @@ export function App() {
     if (revealedIsListed) setRevealed(undefined)
   }, [revealedIsListed])
   activeRef.current = project && !project.demo && !general ? project.id : null
-  const actions = useThreadActions(project?.id ?? '', setSelected)
-  const threadId = project ? selected[project.id] : undefined
+  const actions = useThreadActions(project?.id ?? '', setOpened)
+  const threadId = project ? openedIn(opened, project.id) : undefined
   const thread = project?.threads.find((t) => t.id === threadId)
   const draftKey = project ? `${project.id}:${thread?.id ?? 'main'}` : ''
+  /** a click on a project always lands on its coordinator */
   const selectProject = (id: string) => {
     setGeneral(false)
     setActiveId(id)
+    setOpened(showThread(id))
   }
   const openThread = (projectId: string, id: string | undefined) => {
     setBoard(false)
     selectProject(projectId)
-    setSelected((s) => ({ ...s, [projectId]: id }))
+    setOpened(showThread(projectId, id))
   }
   /** also reaches an archived project, which the list does not show */
   const goTo = (projectId: string, id?: string) => {
@@ -244,7 +247,7 @@ export function App() {
           sending={sending}
           sendError={sendError}
           onSend={() => void send()}
-          onBack={() => setSelected((s) => ({ ...s, [project.id]: undefined }))}
+          onBack={() => setOpened(undefined)}
           terminalOpen={!!terminals[project.id]}
           onToggleTerminal={() => toggleTerminal(project.id)}
           onOpenThread={actions.open}
