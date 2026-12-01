@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus, RefreshCw, Trash2 } from 'lucide-react'
 import type { AccountsState, ClaudeAccount, LimitWindow } from '../types'
 import { AccountLogin } from './AccountLogin'
+import { ConfirmRemove } from './ConfirmRemove'
 import { api } from '../api'
 import { usageLine } from '../side-summary'
 import './accounts.css'
@@ -33,6 +34,7 @@ export function UsageRing({ value, size = 22 }: { value?: number; size?: number 
 
 function AccountRow({ a, active }: { a: ClaudeAccount; active: boolean }) {
   const [editing, setEditing] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const week = pct(a.sevenDay)
   const five = pct(a.fiveHour)
   const limited = (a.limitedUntil ?? 0) > Date.now() / 1000
@@ -98,11 +100,24 @@ function AccountRow({ a, active }: { a: ClaudeAccount; active: boolean }) {
           <RefreshCw size={12} className={a.checking ? 'spin' : ''} />
         </button>
         {a.kind === 'token' && (
-          <button onClick={() => void api.accounts.remove(a.id)} title="Remover conta" aria-label={`Remover ${a.label}`}>
+          <button onClick={() => setRemoving(true)} title="Remover conta" aria-label={`Remover ${a.label}`}>
             <Trash2 size={12} />
           </button>
         )}
       </div>
+      {removing && (
+        <ConfirmRemove
+          name={a.label}
+          label="Remover conta"
+          onCancel={() => setRemoving(false)}
+          onConfirm={() => {
+            setRemoving(false)
+            void api.accounts.remove(a.id)
+          }}
+        >
+          A conta sai do BrandyTerm e o acesso guardado dela é apagado. Para usar de novo, será preciso adicioná-la outra vez.
+        </ConfirmRemove>
+      )}
     </div>
   )
 }

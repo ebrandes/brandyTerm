@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom'
 import { CircleCheck, CircleOff, FileText, Globe, PlugZap, Settings2, Trash2 } from 'lucide-react'
 import type { ScopeChoice } from '../../../shared/connector-scope-menu.ts'
 import { ProjectContextMenu, type MenuItem } from '../components/ProjectContextMenu'
@@ -32,22 +31,4 @@ export function ConnectorMenu({ name, at, testing, error, scope, onScope, onConf
     { id: 'remove', label: 'Remover…', icon: <Trash2 size={14} />, danger: true, separated: true, run: onRemove }
   ]
   return <ProjectContextMenu x={at.x} y={at.y} label={`Ações de ${name}`} items={items} note={error} onClose={onClose} />
-}
-
-export function ConfirmRemove({ name, onCancel, onConfirm }: { name: string; onCancel: () => void; onConfirm: () => void }) {
-  // portal: the sidebar's section styles must not leak into the dialog
-  return createPortal(
-    <div className="modal-back" role="dialog" aria-modal="true" aria-label="Remover conector"
-      onKeyDown={(e) => { if (e.key === 'Escape') onCancel() }}>
-      <div className="modal">
-        <h3>Remover “{name}”?</h3>
-        <p>As chaves e o login guardados deste conector serão apagados. Para usar de novo, será preciso adicioná-lo outra vez.</p>
-        <div className="modal-actions">
-          <button onClick={onCancel} autoFocus>Cancelar</button>
-          <button className="danger" onClick={onConfirm}>Remover</button>
-        </div>
-      </div>
-    </div>,
-    document.body
-  )
 }

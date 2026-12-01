@@ -7,7 +7,8 @@ import type { Project } from '../types'
 import { api } from '../api'
 import { report } from '../notice'
 import { ConfigureConnector } from './ConfigureConnector'
-import { ConfirmRemove, ConnectorMenu } from './ConnectorMenu'
+import { ConnectorMenu } from './ConnectorMenu'
+import { ConfirmRemove } from '../components/ConfirmRemove'
 import { FixConnector } from './FixConnector'
 import { LogsModal } from './LogsModal'
 import { RAILWAY_HINT, entrarArgs, showsEntrar } from './status'
@@ -122,8 +123,10 @@ export function ConnectorRow({ c, projects, here }: Props) {
       )}
       {logs && <LogsModal area="mcp" initialQuery={c.name} onClose={() => setLogs(false)} />}
       {removing && (
-        <ConfirmRemove name={c.name} onCancel={() => setRemoving(false)}
-          onConfirm={() => { setRemoving(false); run(api.connectors.remove({ id: c.id })) }} />
+        <ConfirmRemove name={c.name} label="Remover conector" onCancel={() => setRemoving(false)}
+          onConfirm={() => { setRemoving(false); run(api.connectors.remove({ id: c.id })) }}>
+          As chaves e o login guardados deste conector serão apagados. Para usar de novo, será preciso adicioná-lo outra vez.
+        </ConfirmRemove>
       )}
     </div>
   )
