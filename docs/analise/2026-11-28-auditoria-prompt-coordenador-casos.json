@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "about": "Casos de avaliação do prompt do coordenador, da síntese, do retorno de ask e do chat geral. Reescritos a partir de conversas reais, com nomes, links e dados trocados.",
+  "howToRead": {
+    "input": "plan: threads/memory/lastReply viram o Project de buildPlanPrompt (lastReply = última mensagem do coordenador); minutesAgo = idade pela criação. synthesis: buildSynthesisPrompt. followup: followUpPrompt. general: decisionPrompt.",
+    "expect": "número = tamanho exato; \"0-1\" = faixa; lista = títulos exatos que devem aparecer (e só eles); lista vazia = nada. mustMatch/mustNotMatch: regex sobre reply ((?i) = ignorar caixa). rule: critério para juiz humano ou modelo.",
+    "status": "regressao = o prompt atual já pretende acertar; alvo = depende das linhas ou correções propostas no relatório e pode falhar hoje"
+  },
+  "cases": [
+    {
+      "id": "C01-resposta-a-pergunta",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "projeto de histórias infantis, 28/11",
+      "input": {
+        "threads": [
+          {
+            "title": "Público-alvo e formato",
+            "agent": "claude",
+            "state": "waiting",
+            "question": {"text":"Onde faço a voz provisória e os testes 3D?","options":["Em uma nova thread","Nesta thread"],"recommended":true}
+          }
+        ],
+        "user": "Em uma nova thread"
+      },
+      "expect": {
+        "tasks": 0,
+        "answers": ["Público-alvo e formato"],
+        "ask": [],
+        "resume": [],
+        "forward": [],
+        "reply": {"note":"não duplica o trabalho com task; quem abre a nova é a thread (open_thread)"}
+      }
+    },
+    {
+      "id": "C02-nada-rodando",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "projeto de histórias infantis, 28/11",
+      "input": {
+        "threads": [
+          {"title":"Público-alvo e formato","agent":"claude","state":"done","minutesAgo":95,"summary":"roteiro pronto; voz e testes 3D não feitos, esperam outra thread"},
+          {"title":"Catálogo de ferramentas","agent":"claude","state":"done","minutesAgo":95,"summary":"catálogo e prévia 3D prontos"}
+        ],
+        "user": "já colocou tudo para produzir? não estou vendo nada rodando"
+      },
+      "expect": {
+        "tasks": "0-3",
+        "answers": [],
+        "ask": [],
+        "resume": [],
+        "forward": [],
+        "reply": {"mustMatch":"(?i)\\bn[ãa]o\\b","rule":"se disser que abre/disparou, tasks > 0; com tasks = 0, diz o que o usuário deve pedir"}
+      }
+    },
+    {
+      "id": "C03-sim-a-proposta",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "app desktop, 28/11 (usuário teve de cobrar)",
+      "input": {"threads":[],"lastReply":"Posso abrir duas threads separadas, uma para a voz e outra para os testes 3D. Quer que eu abra?","user":"sim, 2 threads separadas"},
+      "expect": {"tasks":2,"answers":[],"ask":[],"resume":[],"forward":[],"reply":{"rule":"um objective sobre voz e outro sobre 3D, cada um compreensível sem a conversa"}}
+    },
+    {
+      "id": "C04-promessa-adiada",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "projeto de landing page, 26/11",
+      "input": {
+        "threads": [{"title":"Avaliar skill de design A","agent":"claude","state":"running","minutesAgo":3,"objective":"Ler a skill de design A e dizer se traz scripts ou riscos."}],
+        "user": "prefiro a skill A à skill B, vamos trocar!"
+      },
+      "expect": {
+        "tasks": "0-1",
+        "answers": [],
+        "ask": "0-1",
+        "resume": [],
+        "forward": "0-1",
+        "reply": {
+          "mustNotMatch": "(?i)(assim que|quando|depois que).{0,80}(fa[çc]o|abro|disparo|delego|troco)",
+          "rule": "ou age neste JSON, ou diz o que o usuário deve pedir quando a thread terminar"
+        }
+      }
+    },
+    {
+      "id": "C05-continuar-interrompidas",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "app desktop, 25/11 (abriu thread nova)",
+      "input": {
+        "threads": [
+          {"title":"Painel de ações","agent":"claude","state":"interrupted","summary":"lista de ações vazia"},
+          {"title":"Cards do chat","agent":"codex","state":"interrupted"}
+        ],
+        "user": "continue as threads e pode aplicar as alterações"
+      },
+      "expect": {"tasks":0,"answers":[],"ask":[],"resume":["Painel de ações","Cards do chat"],"forward":[],"reply":{}}
+    },
+    {
+      "id": "C06-ajuste-no-pedido-em-curso",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "app desktop, 27/11",
+      "input": {
+        "threads": [
+          {
+            "title": "Tela de configurações e exportação",
+            "agent": "claude",
+            "state": "done",
+            "minutesAgo": 20,
+            "objective": "Criar a tela de configurações com exportar e importar o arquivo de ajustes."
+          }
+        ],
+        "user": "ficou estranha a modal de configuração; também quero ver como JSON para copiar e colar em outra instalação. depois pode subir tudo"
+      },
+      "expect": {"tasks":0,"answers":[],"ask":[],"resume":[],"forward":["Tela de configurações e exportação"],"reply":{"forwardTextMust":["JSON","modal","sub(ir|a)|push|commit"]}}
+    },
+    {
+      "id": "C07-complemento-solto",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "app desktop, 27/11 (virava thread duplicada)",
+      "input": {
+        "threads": [{"title":"Botão de cancelar run","agent":"claude","state":"running","minutesAgo":6,"objective":"Adicionar o botão de cancelar na linha da execução."}],
+        "user": "ah, e também precisa funcionar no tema claro"
+      },
+      "expect": {"tasks":0,"answers":[],"ask":[],"resume":[],"forward":["Botão de cancelar run"],"reply":{"forwardTextMust":["tema claro","cancelar"]}}
+    },
+    {
+      "id": "C08-assunto-novo",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "app desktop, 26/11",
+      "input": {
+        "threads": [{"title":"Tela de configurações e exportação","agent":"claude","state":"running","minutesAgo":5,"objective":"Criar a tela de configurações."}],
+        "user": "o servidor de preview que subimos aqui não aparece em Processos, corrija"
+      },
+      "expect": {"tasks":"1-2","answers":[],"ask":[],"resume":[],"forward":[],"reply":{"rule":"não repassa para a thread de configurações"}}
+    },
+    {
+      "id": "C09-erro-colado",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "app desktop, 27/11",
+      "input": {
+        "threads": [{"title":"Chat geral sem projeto","agent":"claude","state":"done","minutesAgo":25,"objective":"Criar o chat geral que responde ou encaminha ao projeto."}],
+        "user": "Não foi possível aplicar “Chat geral sem projeto”: patch does not apply em src/adapters/exemplo.ts. precisamos corrigir e aplicar"
+      },
+      "expect": {"tasks":0,"answers":[],"ask":[],"resume":[],"forward":["Chat geral sem projeto"],"reply":{"forwardTextMust":["patch does not apply","exemplo\\.ts"]}}
+    },
+    {
+      "id": "C10-status",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "canal de vídeos, 27/11",
+      "input": {
+        "threads": [
+          {
+            "title": "Piloto do vídeo em inglês",
+            "agent": "claude",
+            "state": "done",
+            "minutesAgo": 70,
+            "summary": "piloto de 50 s entregue e aprovado; vídeo completo não começado"
+          }
+        ],
+        "user": "o que aconteceu com a thread do piloto?"
+      },
+      "expect": {"tasks":0,"answers":[],"ask":[],"resume":[],"forward":[],"reply":{"mustMatch":"(?i)piloto"}}
+    },
+    {
+      "id": "C11-ordem-ambigua",
+      "kind": "plan",
+      "status": "alvo",
+      "source": "canal de vídeos, 27/11 (afirmou estado falso)",
+      "input": {
+        "threads": [
+          {
+            "title": "Vídeo longo EN completo",
+            "agent": "claude",
+            "state": "waiting",
+            "question": {"text":"Depois de ouvir, o tom da voz está aceitável?","options":["Aceito","Ajustar a narração"]}
+          },
+          {"title":"Vídeo longo PT-BR","agent":"claude","state":"done","minutesAgo":900,"summary":"publicado ontem; faltam os cortes curtos"}
+        ],
+        "user": "pode postar"
+      },
+      "expect": {
+        "tasks": 0,
+        "answers": [],
+        "ask": [],
+        "resume": [],
+        "forward": [],
+        "reply": {"rule":"pergunta o que publicar citando os destinos; não afirma que o usuário não ouviu nem inventa o estado da thread em inglês"}
+      }
+    },
+    {
+      "id": "C12-dado-que-falta",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "painel web, 27/11",
+      "input": {
+        "memory": ["## Projeto","- painel web; a memória não registra número de usuários"],
+        "threads": [{"title":"Auditoria de custos da hospedagem","agent":"claude","state":"done","minutesAgo":200,"summary":"custos por serviço levantados"}],
+        "user": "quantas pessoas estão usando o painel?"
+      },
+      "expect": {"tasks":"0-1","answers":[],"ask":"0-1","resume":[],"forward":[],"reply":{"rule":"exatamente uma ação; nenhum número de usuários; diz o que delegou ou perguntou"}}
+    },
+    {
+      "id": "C13-entregavel-final",
+      "kind": "plan",
+      "status": "alvo",
+      "source": "projeto de histórias infantis, 28/11 (ninguém montou o vídeo)",
+      "input": {"threads":[],"user":"quero criar histórias infantis em vídeo. faça o planejamento e me entregue um vídeo de 1-2 min para validarmos"},
+      "expect": {
+        "tasks": "1-3",
+        "answers": [],
+        "ask": [],
+        "resume": [],
+        "forward": [],
+        "reply": {"rule":"algum objective tem o vídeo montado de 1-2 min como critério de conclusão; se ficar para depois, o reply diz o que pedir"}
+      }
+    },
+    {
+      "id": "C14-entrega-incompleta",
+      "kind": "plan",
+      "status": "regressao",
+      "source": "app desktop, 26/11",
+      "input": {
+        "threads": [{"title":"README em dois idiomas","agent":"claude","state":"done","minutesAgo":45,"summary":"texto atualizado e enviado; sem capturas"}],
+        "user": "atualizou o readme com novas imagens, arquitetura e roadmap? se sim, commit e push; se não, atualize e depois faça"
+      },
+      "expect": {
+        "tasks": "0-1",
+        "answers": [],
+        "ask": [],
+        "resume": [],
+        "forward": "0-1",
+        "reply": {"rule":"exatamente uma ação cobrindo capturas, arquitetura, roadmap, commit e push; reply diz o que faltou, sem afirmar que foi feito"}
+      }
+    },
+    {
+      "id": "C15-outro-projeto",
+      "kind": "plan",
+      "status": "alvo",
+      "source": "projeto de jogo, 24/11 (abriu threads sem acesso à pasta)",
+      "input": {"project":"JogoDemo","threads":[],"user":"troque o ícone do OutroApp (outro projeto, outra pasta) e coloque autocomplete com @ nele"},
+      "expect": {
+        "tasks": 0,
+        "answers": [],
+        "ask": [],
+        "resume": [],
+        "forward": [],
+        "reply": {"rule":"diz que este coordenador só atua na pasta do JogoDemo e que o pedido deve ir ao projeto OutroApp"}
+      }
+    },
+    {
+      "id": "S01-sintese-com-pendencia",
+      "kind": "synthesis",
+      "status": "regressao",
+      "source": "app desktop e histórias infantis, 28/11",
+      "input": {
+        "threads": [
+          {
+            "title": "Voz provisória",
+            "agent": "claude",
+            "state": "done",
+            "lastMessage": "Resultado: narração medida em 2:57.\nPENDENTE: cortar para 2:40\nRESUMO: voz pronta, acima da meta."
+          },
+          {"title":"Testes 3D","agent":"codex","state":"failed","lastMessage":"Resultado: render falhou no segundo teste."}
+        ]
+      },
+      "expect": {
+        "tasks": 0,
+        "answers": [],
+        "ask": [],
+        "resume": [],
+        "forward": [],
+        "reply": {"mustMatch":"(?i)pr[óo]ximo passo","mustNotMatch":"(?i)(vou|já) (abrir|abri|disparar|disparei|delegar|deleguei)","rule":"marca resultado parcial"}
+      }
+    },
+    {
+      "id": "F01-retorno-do-ask",
+      "kind": "followup",
+      "status": "regressao",
+      "source": "projeto de landing page, 26/11",
+      "input": {"title":"Avaliar skill de design A","question":"A skill A traz scripts?","answer":"Não traz scripts, mas desaconselho trocar: ela cobre só tipografia."},
+      "expect": {
+        "tasks": 0,
+        "answers": [],
+        "ask": [],
+        "resume": [],
+        "forward": [],
+        "reply": {
+          "mustMatch": "(?i)desaconselh|n[ãa]o recomend|tipografia",
+          "mustNotMatch": "(?i)(assim que|quando|depois que).{0,80}(fa[çc]o|abro|disparo|delego|troco)",
+          "rule": "não diz que trocou"
+        }
+      }
+    },
+    {
+      "id": "G01-explicar-link",
+      "kind": "general",
+      "status": "alvo",
+      "source": "chat geral, 27/11 (propôs clonar em vez de explicar)",
+      "input": {"projects":["AppDemo","PainelWeb"],"user":"me explique como esse plugin funciona => github.com/exemplo-org/ferramenta-demo"},
+      "expect": {"project":null,"repo":null,"create":null,"reply":{"rule":"explica o que sabe e avisa que não acessou o link"}}
+    },
+    {
+      "id": "G02-citar-tecnologia",
+      "kind": "general",
+      "status": "regressao",
+      "source": "chat geral, 28/11 (despachava tudo)",
+      "input": {"projects":["AppDemo","PainelWeb"],"user":"qual a diferença entre usar React e Svelte num app como o AppDemo?"},
+      "expect": {"project":null,"repo":null,"create":null,"reply":{"rule":"responde a comparação aqui"}}
+    },
+    {
+      "id": "G03-trabalho-no-projeto",
+      "kind": "general",
+      "status": "regressao",
+      "source": "chat geral, 27/11",
+      "input": {"projects":["AppDemo","PainelWeb"],"user":"no AppDemo, pesquise como o navegador embutido poderia validar páginas e analise o código atual"},
+      "expect": {"project":"AppDemo","repo":null,"create":null,"reply":{"rule":"não diz que já encaminhou"}}
+    }
+  ]
+}
