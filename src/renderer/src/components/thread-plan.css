@@ -1,0 +1,23 @@
+/* The plan under a thread chip in the coordinator chat. Steps reuse .todo from styles.css, made compact. */
+.chip-plan { margin: -3px 0 0 14px; padding-left: 10px; border-left: 1px solid var(--line); font-size: 12px; }
+.chip-plan-head { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.chip-plan-head:hover { color: var(--text); }
+.chip-plan-chev { flex: none; }
+.chip-plan-head[aria-expanded='true'] .chip-plan-chev { transform: rotate(90deg); }
+.chip-plan-count { font-variant-numeric: tabular-nums; }
+.chip-plan-now { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); }
+.chip-plan-now::before { content: '· '; }
+.chip-plan ul { list-style: none; margin: 0; padding: 0 0 2px 4px; }
+/* one line per step; the full text is in the tooltip */
+.chip-plan .todo { gap: 7px; align-items: center; font-size: 12px; padding: 1.5px 0; }
+.chip-plan .todo svg { margin-top: 0; }
+.chip-plan .todo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-plan .todo .chip-plan-again { color: var(--muted); }
+/* yellow is the running colour: a step left open by a thread that is not executing must not wear it */
+.chip-plan.waiting .todo.in_progress svg:not(.chip-plan-again) { color: var(--amber); }
+.chip-plan.queued .todo.in_progress,
+.chip-plan.stopped .todo.in_progress,
+.chip-plan.finished .todo.in_progress { color: var(--muted); }
+.chip-plan.queued .todo.in_progress svg,
+.chip-plan.stopped .todo.in_progress svg,
+.chip-plan.finished .todo.in_progress svg { color: var(--faint); }

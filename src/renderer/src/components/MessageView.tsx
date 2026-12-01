@@ -1,9 +1,11 @@
 import { ListChecks, Sparkles, User } from 'lucide-react'
-import { memo } from 'react'
+import { Fragment, memo } from 'react'
 import { AGENT_NAMES, type AgentId, type Message, type Thread } from '../types'
 import { AgentBadge } from './AgentBadge'
 import { Rich } from './Rich'
 import { ThreadChip } from './ThreadChip'
+import { ThreadPlan } from './ThreadPlan'
+import { latestLinks } from '../chip-plan'
 import { MessageFiles } from './MessageFiles'
 import { ArtifactCards } from './ArtifactCards'
 import { filesForSummary } from '../artifacts'
@@ -67,7 +69,10 @@ function View({ m, agent, thread, project, onOpenThread }: MessageProps) {
         {linked.length > 0 && (
           <div className="thread-chips">
             {linked.map((t) => (
-              <ThreadChip key={t.id} t={t} onOpen={onOpenThread} />
+              <Fragment key={t.id}>
+                <ThreadChip t={t} onOpen={onOpenThread} />
+                {!thread && latestLinks(project.messages).get(t.id) === m.id && <ThreadPlan t={t} />}
+              </Fragment>
             ))}
           </div>
         )}

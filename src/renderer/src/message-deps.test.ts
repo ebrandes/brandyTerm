@@ -57,3 +57,13 @@ test('inside a thread, a reply with a question follows the thread', () => {
   const props = { ...base(reply), thread }
   assert.ok(!sameMessage(props, { ...props, thread: { ...thread, state: 'waiting' } }))
 })
+
+test('a chat message redraws when a newer one takes the plan of its thread, and only then', () => {
+  const first = m({ author: 'coordinator', threads: ['a'] })
+  const props = base(first)
+  const alone = { ...props, project: { ...props.project, messages: [first] } }
+  const other = { ...alone, project: { ...alone.project, messages: [first, m({ id: 'm2' })] } }
+  assert.ok(sameMessage(alone, other))
+  const again = { ...alone, project: { ...alone.project, messages: [first, m({ id: 'm3', author: 'coordinator', threads: ['a'] })] } }
+  assert.ok(!sameMessage(alone, again))
+})
