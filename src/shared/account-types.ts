@@ -31,5 +31,5 @@ export interface AccountsState {
   /** last automatic switch, shown in the sidebar */
   lastSwitch?: string
   /** `claude setup-token` running for a new account */
-  login?: { label: string; error?: string }
+  login?: { label: string; error?: string; url?: string }
 }

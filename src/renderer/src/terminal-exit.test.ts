@@ -9,3 +9,7 @@ test('a shell that ended says Enter opens another', () => {
 test('a connector login terminal shows no Enter hint: Enter does nothing there', () => {
   assert.equal(exitNotice('connector-login-railway', 1), '\r\n\x1b[2m[processo encerrado (1)]\x1b[0m\r\n')
 })
+
+test('the account login terminal shows no Enter hint either', () => {
+  assert.equal(exitNotice('account-login', 0), '\r\n\x1b[2m[processo encerrado (0)]\x1b[0m\r\n')
+})

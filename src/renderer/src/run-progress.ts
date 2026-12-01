@@ -1,5 +1,5 @@
 // What the chat's run panel shows, derived from the same thread fields as the overview card.
-import type { Message, Thread } from '../../shared/types.ts'
+import type { Message, Thread, Todo } from '../../shared/types.ts'
 
 /**
  * Index of the message the run panel follows, -1 for none. While running it is the last one, so
@@ -36,4 +36,13 @@ export function runProgress(t: Thread) {
     /** only the latest actions are kept, so this is not a total */
     steps: t.steps
   }
+}
+
+const FROM_CHARS = 60
+
+/** What the plan says under a step the work came back to; nothing once it is done again. */
+export function loopNote(x: Todo): string | undefined {
+  if (!x.again || x.status === 'completed') return undefined
+  const from = x.from && x.from.length > FROM_CHARS ? `${x.from.slice(0, FROM_CHARS - 1)}…` : x.from
+  return [x.again > 1 ? `retomada (${x.again}ª vez)` : 'retomada', from && `voltou de "${from}"`, x.why && `motivo: ${x.why}`].filter(Boolean).join(' · ')
 }

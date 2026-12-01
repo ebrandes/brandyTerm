@@ -146,6 +146,8 @@ export interface BrandyApi {
     addToken(args: { label: string; token: string }): Promise<void>
     /** runs `claude setup-token` in the 'account-login' terminal */
     loginStart(args: { label: string; rows: number }): Promise<void>
+    /** types the code shown by the sign-in page into the running login */
+    loginCode(code: string): Promise<void>
     loginCancel(): Promise<void>
   }
   /** MCP connectors of this machine (never routed to a paired machine). Secret values go in, never come out. */

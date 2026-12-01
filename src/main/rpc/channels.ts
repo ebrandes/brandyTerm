@@ -83,6 +83,7 @@ export const RULES = {
   'accounts:probe': 'deny',
   'accounts:add-token': 'deny',
   'accounts:login-start': 'deny',
+  'accounts:login-code': 'deny',
   'accounts:login-cancel': 'deny',
   // connectors are installed, configured and logged in only on the machine they belong to
   'connectors:presets': 'deny',

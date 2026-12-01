@@ -62,7 +62,8 @@ export type AgentEvent =
   | { kind: 'text'; text: string }
   /** the run is using a connector, skill or plugin; `liveOnly`: counted elsewhere (the connector hub) */
   | { kind: 'use'; use: UsageRef; id?: string; liveOnly?: boolean }
-  | { kind: 'todos'; items: Todo[] }
+  /** `stable`: a step's position is its identity from one list to the next */
+  | { kind: 'todos'; items: Todo[]; stable?: boolean }
   | { kind: 'usage'; input: number; output: number; cached: number; costUsd?: number; model?: string }
   /** context in use after the last model call, and the model's window */
   | { kind: 'context'; used: number; limit?: number }

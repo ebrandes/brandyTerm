@@ -15,10 +15,11 @@
 .pstatus-static { display: none; }
 @keyframes pstatus-spin { to { transform: rotate(360deg); } }
 
-/* reduced motion: static clock icon instead of the spinner */
+/* reduced motion: static clock icon instead of the spinner (not on Windows, see .spin in styles.css) */
 @media (prefers-reduced-motion: reduce) {
-  .pstatus-arc, .pstatus-track { display: none; }
-  .pstatus-static { display: inline; }
-  .pstatus-spinner svg { overflow: visible; }
-  .pstatus-spinner circle.pstatus-track { display: inline; opacity: .6; }
+  html:not([data-platform='win32']) .pstatus-arc,
+  html:not([data-platform='win32']) .pstatus-track { display: none; }
+  html:not([data-platform='win32']) .pstatus-static { display: inline; }
+  html:not([data-platform='win32']) .pstatus-spinner svg { overflow: visible; }
+  html:not([data-platform='win32']) .pstatus-spinner circle.pstatus-track { display: inline; opacity: .6; }
 }

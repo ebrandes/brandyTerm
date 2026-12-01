@@ -1,10 +1,15 @@
 import { OPEN_DECISION } from '../shared/apply-pending.ts'
 import { pendingDecision } from '../shared/ask-detect.ts'
+import { contextFailure, contextFailText, type ContextFailure } from '../shared/context-fail.ts'
 import type { Message, Thread } from '../shared/types.ts'
 import type { AgentEvent } from './adapters/types.ts'
 import { extractPending, extractQuestion, extractSummary } from './coordinator.ts'
+import { buildHandoff } from './thread-handoff.ts'
 
 type MakeMsg = (author: Message['author'], text: string, extra?: Partial<Message>) => Message
+
+/** a turn that ended "well" and said nothing; the agent may still have used tools */
+export const NO_REPLY = 'O agente encerrou o turno sem responder; confira se o pedido foi atendido ou envie de novo.'
 
 /**
  * Moves a finished thread to its final state from the run's last event:
@@ -19,10 +24,22 @@ export function settleThread(t: Thread, done: Extract<AgentEvent, { kind: 'done'
   }
   if (!done?.ok) {
     t.state = 'failed'
+    const full = contextFailure(done?.error)
+    if (full) {
+      outOfContext(t, full, done!.error!, msg)
+      return undefined
+    }
+    // the new session got going: what failed now is something else
+    if (t.sessionId) t.handoff = undefined
     t.note = done?.error ?? 'falhou'
     t.messages.push(msg('system', `Falhou: ${t.note}`, { isError: true }))
     return undefined
   }
+  if (!done.text.trim()) {
+    unanswered(t, msg)
+    return undefined
+  }
+  t.handoff = undefined
   t.messages.push(msg('agent', done.text))
   const summary = extractSummary(done.text)
   const pending = extractPending(done.text)
@@ -38,6 +55,36 @@ export function settleThread(t: Thread, done: Extract<AgentEvent, { kind: 'done'
   t.pending = pending
   t.resolved = !t.pending
   return undefined
+}
+
+/**
+ * The session cannot go on: it is dropped (resuming it would hit the same wall) and the next one
+ * starts from a handoff. Nothing is retried by itself.
+ */
+function outOfContext(t: Thread, kind: ContextFailure, error: string, msg: MakeMsg): void {
+  const { note, what, next } = contextFailText(kind, !!t.handoff)
+  const tasks = t.tasks?.length ? t.tasks : t.todos
+  const files = t.files?.length ?? 0
+  const kept = [
+    t.plan?.text && 'o plano',
+    tasks.length && `${tasks.filter((x) => x.status === 'completed').length} de ${tasks.length} tarefas concluídas`,
+    files && (files === 1 ? '1 arquivo alterado' : `${files} arquivos alterados`)
+  ].filter(Boolean)
+  const saved = `O que já foi feito não é desfeito${kept.length ? `: ${kept.join(', ')}` : ''}.`
+  t.note = note
+  t.handoff = buildHandoff(t)
+  t.sessionId = undefined
+  t.messages.push(msg('system', [what, saved, next, `Detalhe técnico: ${error}`].join('\n\n'), { isError: true }))
+}
+
+/** Done, but with no answer to rely on, so not resolved. A command ("/…") may well have none. */
+function unanswered(t: Thread, msg: MakeMsg): void {
+  const command = !!t.messages.findLast((m) => m.author === 'user')?.text.startsWith('/')
+  t.state = 'done'
+  t.note = undefined
+  t.pending = command ? undefined : NO_REPLY
+  t.resolved = command
+  if (!command) t.messages.push(msg('system', NO_REPLY))
 }
 
 /** The question of a summary that only says a decision of the user is still open. */

@@ -2,7 +2,8 @@ import type { Attachment, Message, Project, Thread } from '../shared/types.ts'
 import type { AgentEvent, RunHandle, RunOpts } from './adapters/types.ts'
 import { ADAPTERS } from './adapters/index.ts'
 import type { ThreadApprovals } from './approvals.ts'
-import { AUTOCOMPACT } from './coordinator-memory.ts'
+import { contextFailure, contextFailText } from '../shared/context-fail.ts'
+import { threadAutocompact } from '../shared/context-limit.ts'
 import { buildThreadPrompt } from './coordinator.ts'
 import { zeroUsage } from './new-thread.ts'
 import { afterPlan, execPrompt, inPlan, runSpec } from './phases.ts'
@@ -92,7 +93,7 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
           return decision
         }),
       plugins: host.pluginsFor(p.path ?? null),
-      autocompact: AUTOCOMPACT,
+      autocompact: threadAutocompact(t.context?.limit),
       appendSystem: t.agent === 'claude' ? ASK_SYSTEM : undefined,
       attachments
     },
@@ -139,7 +140,9 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
         return runThread(host, p, t, execPrompt(p, t), direct, t.attachments, run)
       }
       if (next === 'fallback') {
-        t.messages.push(host.msg('system', `Plano indisponível (${r.done?.error ?? 'sem resposta'}): seguindo em fase única com ${t.model}.`))
+        const full = contextFailure(r.done?.error)
+        const why = full ? contextFailText(full, false).note : (r.done?.error ?? 'sem resposta')
+        t.messages.push(host.msg('system', `Plano indisponível (${why}): seguindo em fase única com ${t.model}.`))
         return runThread(host, p, t, buildThreadPrompt(p, t.objective, t.agent, t.skill), direct, t.attachments, run)
       }
     }

@@ -3,6 +3,7 @@ import type { Message, Project, Summary, Thread } from '../shared/types.ts'
 import { buildSynthesisPrompt } from './coordinator.ts'
 import type { Engine } from './engine.ts'
 import { promisesAction } from './plan-check.ts'
+import { NO_REPLY } from './settle.ts'
 import { withNotes } from './plan-dispatch.ts'
 import { stableBlock } from './memory.ts'
 import { holdStable, remember, rotateSession, stableChanged } from './coordinator-memory.ts'
@@ -12,7 +13,8 @@ const TERMINAL = new Set(['done', 'failed', 'cancelled', 'interrupted'])
 
 /** A thread the user talked to directly reports back in the main chat, without a synthesis. */
 export function reportDirect(engine: Engine, p: Project, t: Thread): void {
-  const text = t.state === 'done' ? `A thread “${t.title}” respondeu.` : `A thread “${t.title}” falhou: ${t.note}`
+  const answer = t.pending === NO_REPLY ? 'terminou sem responder' : 'respondeu'
+  const text = t.state === 'done' ? `A thread “${t.title}” ${answer}.` : `A thread “${t.title}” falhou: ${t.note}`
   const summaries: Summary[] | undefined =
     t.state === 'done' && t.summary ? [threadSummary(t, t.summary)] : undefined
   const post = (): void => {

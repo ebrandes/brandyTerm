@@ -89,3 +89,26 @@ test('the end of the run leaves no tool on screen', () => {
   c.send({ kind: 'done', ok: true, text: '' })
   assert.equal(c.t.tool, undefined)
 })
+
+const plan = (animate: 'completed' | 'in_progress') => ({
+  kind: 'todos' as const,
+  stable: true,
+  items: [{ text: 'animar', status: animate }, { text: 'revisar', status: 'in_progress' as const }]
+})
+
+test('a step reopened between two lists is noted on the thread and on the session task list', () => {
+  const c = clock()
+  c.t.agent = 'claude'
+  c.send(plan('completed'))
+  c.send(plan('in_progress'))
+  assert.deepEqual(c.t.todos[0], { text: 'animar', status: 'in_progress', again: 1, from: 'revisar' })
+  assert.deepEqual(c.t.tasks, c.t.todos)
+})
+
+test('a resumed turn, with the steps on screen cleared, still sees the way back', () => {
+  const c = clock()
+  c.t.agent = 'claude'
+  c.t.tasks = plan('completed').items
+  c.send(plan('in_progress'))
+  assert.equal(c.t.todos[0].again, 1)
+})

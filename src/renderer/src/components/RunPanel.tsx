@@ -1,6 +1,6 @@
-import { ChevronRight, Circle, CircleCheck, ListChecks, Loader2, Square } from 'lucide-react'
+import { ChevronRight, Circle, CircleCheck, ListChecks, Loader2, Square, Undo2 } from 'lucide-react'
 import type { Thread } from '../types'
-import { runProgress } from '../run-progress'
+import { loopNote, runProgress } from '../run-progress'
 import { stepsView } from '../steps-view'
 import { RunActivity } from './RunActivity'
 import { WatchBanner } from './WatchBanner'
@@ -59,19 +59,29 @@ export function RunPanel({ t, projectId, stepsOpen, onToggleSteps, onCancel }: P
                 {/* queued or waiting for you: no status strip, so cancel sits here */}
                 {!spinning && cancelButton}
               </div>
-              {todos.map((x, i) => (
-                <div key={i} className={`todo ${x.status}`}>
-                  {x.status === 'completed' ? (
-                    <CircleCheck size={14} />
-                  ) : x.status === 'in_progress' && spinning ? (
-                    // a run that stopped leaves its step open: nothing spins any more
-                    <Loader2 size={14} className="spin" />
-                  ) : (
-                    <Circle size={14} />
-                  )}
-                  <span>{x.text}</span>
-                </div>
-              ))}
+              {todos.map((x, i) => {
+                const back = loopNote(x)
+                return (
+                  <div key={i} className={`todo ${x.status}`}>
+                    {x.status === 'completed' ? (
+                      <CircleCheck size={14} />
+                    ) : x.status === 'in_progress' && spinning ? (
+                      // a run that stopped leaves its step open: nothing spins any more
+                      <Loader2 size={14} className="spin" />
+                    ) : (
+                      <Circle size={14} />
+                    )}
+                    <div className="todo-body">
+                      <span>{x.text}</span>
+                      {back && (
+                        <small className="todo-loop">
+                          <Undo2 size={11} /> {back}
+                        </small>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>

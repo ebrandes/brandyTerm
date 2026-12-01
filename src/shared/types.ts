@@ -101,6 +101,14 @@ export interface Message {
 export interface Todo {
   text: string
   status: 'pending' | 'in_progress' | 'completed'
+  /** times the step left "completed" to be worked on again */
+  again?: number
+  /** the step in progress when the work came back to this one */
+  from?: string
+  /** the reason the agent gave for coming back */
+  why?: string
+  /** the step's own wording, when `text` shows another one while it is in progress */
+  key?: string
 }
 
 export type ApprovalDecision = 'allow' | 'deny' | 'always' | 'all' | 'forever'
@@ -216,6 +224,8 @@ export interface Thread {
   /** why the last report failed; cleared by a retry or a new turn */
   reportError?: string
   sessionId?: string
+  /** left by a session that ran out of context: what the next one starts from */
+  handoff?: string
   /** files of the request that opened the thread, sent with its first run */
   attachments?: Attachment[]
   messages: Message[]

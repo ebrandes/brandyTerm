@@ -21,7 +21,8 @@ const userMessage = (msg: NewMessage, item: QueuedMessage): Message => msg('user
 /** The prompt and files of a new turn asked by the user on an existing thread. */
 export function followUp(p: Project, t: Thread, text: string, atts: Attachment[], raw: boolean): { prompt: string; attachments: Attachment[] } {
   const fresh = !t.sessionId
-  const prompt = raw || !fresh ? text : `${firstPrompt(p, t)}\n\nMensagem do usuário:\n${text}`
+  const restart = () => [firstPrompt(p, t), t.handoff, `Mensagem do usuário:\n${text}`].filter(Boolean).join('\n\n')
+  const prompt = raw || !fresh ? text : restart()
   // a thread without a session (interrupted before starting) gets its original files again
   return { prompt, attachments: fresh && !raw ? [...(t.attachments ?? []), ...atts] : atts }
 }

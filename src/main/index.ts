@@ -141,14 +141,6 @@ function createWindow(): void {
 // Electron keeps only the last call: every privileged scheme goes in this one
 protocol.registerSchemesAsPrivileged([ATTACHMENT_SCHEME, ARTIFACT_SCHEME])
 
-/** reads each account's limits at startup unless they are fresh (each check is a tiny Haiku run) */
-async function refreshLimits(accounts: Accounts): Promise<void> {
-  for (const a of [...accounts.state.list]) {
-    const age = a.checkedAt ? Date.now() - Date.parse(a.checkedAt) : Infinity
-    if (age > 30 * 60 * 1000) await accounts.probe(a.id)
-  }
-}
-
 // A second dev instance on the same Mac: its own data folder and no single-instance lock (nothing reads
 // userData at import time, so setting it here, before whenReady, is early enough)
 const dataOverride = process.env.BRANDY_USER_DATA ? resolve(process.env.BRANDY_USER_DATA) : null
@@ -198,7 +190,7 @@ app.whenReady().then(async () => {
   remote = startRemote(engine)
   hosts = startClient({ engine, remote, getWin: () => win })
   // a measuring run must not spend tokens
-  if (!perfOn) void refreshLimits(accounts)
+  if (!perfOn) void accounts.keepFresh()
   registerAppIpc({ engine, getWin: () => win, pushState })
   registerAttachmentIpc()
   registerLogsIpc()

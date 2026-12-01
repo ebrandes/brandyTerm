@@ -2,6 +2,7 @@ import { modelLabel } from '../../../shared/thread-phase'
 import { CircleCheck, CircleDot, Circle, MessageSquare, Square, X } from 'lucide-react'
 import { AGENT_NAMES, EFFORT_LABEL, type Todo } from '../types'
 import type { BoardItem } from './Board'
+import { loopNote } from '../run-progress'
 import { api } from '../api'
 
 /** "há 12 s", "há 3 min", "há 2 h", "há 9 d" */
@@ -99,7 +100,11 @@ export function BoardDetail({ item, now, onClose, onOpen }: Props) {
           <ul className="board-todos">
             {t.todos.map((x, i) => (
               <li key={i} className={x.status}>
-                <TodoIcon status={x.status} /> {x.text}
+                <TodoIcon status={x.status} />
+                <span>
+                  {x.text}
+                  {loopNote(x) && <small className="todo-loop">{loopNote(x)}</small>}
+                </span>
               </li>
             ))}
           </ul>

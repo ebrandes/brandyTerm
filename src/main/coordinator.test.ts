@@ -229,3 +229,10 @@ test('only a thread finished a short while after being asked keeps its goal in t
   assert.match(lineOf(thread('Login', 'done', { objective: 'arrumar', createdAt: ago(5), summary: 'feito' })), /feito.*objetivo: arrumar.*criada há 5 min/)
   assert.doesNotMatch(lineOf(thread('Login', 'done', { objective: 'arrumar', createdAt: ago(90) })), /objetivo|criada há/)
 })
+
+test('each agent that keeps a plan is told to reopen a step it goes back to, and to number the laps', () => {
+  const prompt = (agent: 'claude' | 'codex' | 'antigravity') => buildThreadPrompt({ name: 'Demo' } as Project, 'obj', agent)
+  assert.match(prompt('claude'), /reabra-a com TaskUpdate.*"\(volta N\/M\)"/)
+  assert.match(prompt('codex'), /desmarque-a.*"\(volta N\/M\)"/)
+  assert.doesNotMatch(prompt('antigravity'), /reabra-a|desmarque-a|volta N/)
+})

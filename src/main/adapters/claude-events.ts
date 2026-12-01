@@ -39,7 +39,7 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
   let parent: string | undefined
   // Claude Code 2.1.x plans with TaskCreate/TaskUpdate; ids are sequential per session
   const tasks: Todo[] = seed.map((t) => ({ ...t }))
-  const emitTasks = () => onEvent({ kind: 'todos', items: tasks.map((t) => ({ ...t })) })
+  const emitTasks = () => onEvent({ kind: 'todos', items: tasks.map((t) => ({ ...t })), stable: true })
 
   const toolUse = (b: any) => {
     skills.use(b)
@@ -53,7 +53,15 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
     } else if (b.name === 'TaskUpdate') {
       const t = tasks[Number(b.input?.taskId) - 1]
       const st = b.input?.status
-      if (t && (st === 'pending' || st === 'in_progress' || st === 'completed')) t.status = st
+      if (t && (st === 'pending' || st === 'in_progress' || st === 'completed')) {
+        // the description sent while reopening a done task says why it came back
+        if (t.status === 'completed' && st !== 'completed') {
+          const why = typeof b.input.description === 'string' ? b.input.description.trim().slice(0, 140) : ''
+          if (why) t.why = why
+          else delete t.why
+        } else if (st === 'completed') delete t.why
+        t.status = st
+      }
       if (t && typeof b.input?.subject === 'string') t.text = b.input.subject
       // an id this stream does not know must not replace the thread's steps with a partial list
       if (t) emitTasks()
@@ -62,10 +70,11 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
     } else if (b.name === 'TodoWrite' && Array.isArray(b.input?.todos)) {
       onEvent({
         kind: 'todos',
-        items: b.input.todos.map((t: any) => ({
-          text: String(t.status === 'in_progress' && t.activeForm ? t.activeForm : t.content),
-          status: t.status === 'completed' || t.status === 'in_progress' ? t.status : 'pending'
-        }))
+        items: b.input.todos.map((t: any) => {
+          const text = String(t.status === 'in_progress' && t.activeForm ? t.activeForm : t.content)
+          const status = t.status === 'completed' || t.status === 'in_progress' ? t.status : 'pending'
+          return { text, status, ...(text === String(t.content) ? {} : { key: String(t.content) }) }
+        })
       })
     } else {
       const file = fileFromTool(b.name, b.input)

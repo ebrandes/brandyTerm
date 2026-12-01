@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { enqueueMessage } from './message-queue.ts'
+import { followUp } from './thread-queue.ts'
 import { queueRig as rig, ok, bad, later } from './thread-queue.fixture.ts'
 import type { Attachment } from '../shared/types.ts'
 
@@ -138,4 +139,14 @@ test('a refused push leaves the message queued, in order', () => {
   enqueueMessage(r.t, { text: 'dois' })
   r.emit({ kind: 'tool-end' })
   assert.deepEqual([r.t.queued!.map((q) => q.text), r.t.messages.length], [['um', 'dois'], 0])
+})
+
+test('a thread that ran out of context resumes in a new session with the plan, the handoff and the message', () => {
+  const r = rig([], { state: 'failed', plan: { model: 'fable', effort: 'medium', done: true, text: '1. varrer temporários' }, handoff: 'JÁ FEITO: a.ts' })
+  const sent = followUp(r.p, r.t, 'Continue de onde parou.', [], false)
+  const at = ['1. varrer temporários', 'JÁ FEITO: a.ts', 'Continue de onde parou.'].map((x) => sent.prompt.indexOf(x))
+  assert.ok(at[0] >= 0 && at[0] < at[1] && at[1] < at[2], String(at))
+  assert.equal(followUp(r.p, r.t, '/review', [], true).prompt, '/review')
+  r.t.sessionId = 's2'
+  assert.equal(followUp(r.p, r.t, 'oi', [], false).prompt, 'oi')
 })

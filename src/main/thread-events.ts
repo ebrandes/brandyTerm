@@ -2,6 +2,7 @@ import type { Project, Thread } from '../shared/types.ts'
 import type { AgentEvent } from './adapters/types.ts'
 import { addThreadFile } from './artifact-files.ts'
 import { findNewMedia } from './artifact-media.ts'
+import { trackReopens } from './plan-loop.ts'
 import { clearTools, closeTool, countAction, countResult, liveRun, markProgress, openTool, pushStep } from './run-tools.ts'
 import { clearUses, endUse, startUse } from './thread-usage.ts'
 
@@ -74,10 +75,12 @@ function apply(p: Project, t: Thread, e: AgentEvent, now: Date): boolean {
   }
   if (e.kind === 'todos') {
     did()
-    if (JSON.stringify(t.todos) !== JSON.stringify(e.items)) markProgress(t, now.getTime())
-    t.todos = e.items
-    if (t.agent === 'claude') t.tasks = e.items
-    const cur = e.items.find((i) => i.status === 'in_progress')
+    // a new turn clears the steps on screen: the session's task list still has the earlier one
+    const items = trackReopens(t.todos.length ? t.todos : (t.tasks ?? []), e.items, !!e.stable)
+    if (JSON.stringify(t.todos) !== JSON.stringify(items)) markProgress(t, now.getTime())
+    t.todos = items
+    if (t.agent === 'claude') t.tasks = items
+    const cur = items.find((i) => i.status === 'in_progress')
     if (cur) t.note = cur.text
     return true
   }

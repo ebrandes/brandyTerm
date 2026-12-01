@@ -58,10 +58,31 @@ test('a resumed turn updates the tasks created in an earlier one', () => {
     { text: 'render', status: 'pending' }
   ]
   const events = collect([use('1', 'TaskUpdate', { taskId: '2', status: 'in_progress' })], seed)
-  assert.deepEqual(events, [{ kind: 'todos', items: [seed[0], { text: 'render', status: 'in_progress' }] }])
+  assert.deepEqual(events, [{ kind: 'todos', items: [seed[0], { text: 'render', status: 'in_progress' }], stable: true }])
   assert.equal(seed[1].status, 'pending', 'the thread state is not changed in place')
 })
 
 test('an update to an unknown task does not wipe the steps on screen', () => {
   assert.deepEqual(collect([use('1', 'TaskUpdate', { taskId: '5', status: 'completed' })]), [])
+})
+
+const reopen = (input: object) => collect([use('1', 'TaskUpdate', { taskId: '1', ...input })], [{ text: 'roteiro', status: 'completed' }])
+const first = (events: AgentEvent[]) => events.flatMap((e) => (e.kind === 'todos' ? [e.items[0]] : []))[0]
+
+test('the description sent while reopening a done task is why it came back, kept short', () => {
+  assert.equal(first(reopen({ status: 'in_progress', description: '  falhou na revisão ' })).why, 'falhou na revisão')
+  assert.equal(first(reopen({ status: 'in_progress', description: 'x'.repeat(300) })).why?.length, 140)
+  assert.equal('why' in first(reopen({ status: 'in_progress' })), false)
+})
+
+test('a description in any other update is not a reason, and closing the task drops the reason', () => {
+  const events = collect([use('1', 'TaskUpdate', { taskId: '1', status: 'in_progress', description: 'o que fazer' })], [{ text: 'a', status: 'pending' }])
+  assert.equal('why' in first(events), false)
+  const closed = collect([use('1', 'TaskUpdate', { taskId: '1', status: 'completed' })], [{ text: 'a', status: 'in_progress', why: 'velho' }])
+  assert.equal('why' in first(closed), false)
+})
+
+test('a TodoWrite step worded differently while in progress keeps its own wording as key', () => {
+  const events = collect([use('1', 'TodoWrite', { todos: [{ content: 'Animar', activeForm: 'Animando', status: 'in_progress' }] })])
+  assert.deepEqual(events, [{ kind: 'todos', items: [{ text: 'Animando', status: 'in_progress', key: 'Animar' }] }])
 })

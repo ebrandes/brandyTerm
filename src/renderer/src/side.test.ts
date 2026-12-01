@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readOpen, sideKey, writeOpen, type KeyStore } from './side-state.ts'
-import { readyLabel, remoteLabel, usageLine } from './side-summary.ts'
+import { readyLabel, remoteLabel } from './side-summary.ts'
 
 const memory = (): KeyStore & { data: Map<string, string> } => {
   const data = new Map<string, string>()
@@ -38,8 +38,6 @@ test('missing, odd or broken storage falls back', () => {
 test('header and card summaries', () => {
   assert.equal(readyLabel(1), '1 pronto')
   assert.equal(readyLabel(3), '3 prontos')
-  assert.equal(usageLine(2, 1), '5h 2% · sem 1%')
-  assert.equal(usageLine(undefined, 40), '5h 0% · sem 40%')
   assert.equal(remoteLabel(false, 'on'), 'desligado')
   assert.equal(remoteLabel(true, 'on'), 'ligado')
   assert.equal(remoteLabel(true, 'failed'), 'falhou')

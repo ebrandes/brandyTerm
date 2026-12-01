@@ -45,7 +45,7 @@ test("a subagent's own task list does not replace the thread's steps", () => {
     use('3', 'TaskUpdate', { taskId: '1', status: 'completed' }, 'a1'),
     use('4', 'TodoWrite', { todos: [{ content: 'outra', status: 'pending' }] }, 'a1')
   )
-  assert.deepEqual(events.filter((e) => e.kind === 'todos'), [{ kind: 'todos', items: [{ text: 'etapa da thread', status: 'pending' }] }])
+  assert.deepEqual(events.filter((e) => e.kind === 'todos'), [{ kind: 'todos', items: [{ text: 'etapa da thread', status: 'pending' }], stable: true }])
   assert.deepEqual(texts(events), ['Agente Explore: Mapear'])
 })
 

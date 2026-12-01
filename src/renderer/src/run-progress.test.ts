@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { panelAnchor, runProgress } from './run-progress.ts'
+import { loopNote, panelAnchor, runProgress } from './run-progress.ts'
 import type { Message, Thread, Todo } from '../../shared/types.ts'
 
 const msg = (author: Message['author'], extra: Partial<Message> = {}) => ({ id: author, author, text: 'x', at: '', ...extra }) as Message
@@ -76,4 +76,20 @@ test('waiting for a permission is not running: the amber card speaks, nothing sp
   const r = runProgress(thread({ approval: { id: 'a' } as Thread['approval'], todos: todos('in_progress') }))
   assert.deepEqual([r.running, r.spinning, r.now], [true, false, undefined])
   assert.equal(runProgress(thread()).spinning, true)
+})
+
+test('a step that came back says so, how many times, from where and why', () => {
+  const x: Todo = { text: 'animar', status: 'in_progress', again: 2, from: 'Revisar', why: 'som atrasado' }
+  assert.equal(loopNote(x), 'retomada (2ª vez) · voltou de "Revisar" · motivo: som atrasado')
+  assert.equal(loopNote({ text: 'animar', status: 'pending', again: 1 }), 'retomada')
+})
+
+test('a long step name is cut in the note', () => {
+  const note = loopNote({ text: 'a', status: 'in_progress', again: 1, from: 'y'.repeat(200) })
+  assert.equal(note, `retomada · voltou de "${'y'.repeat(59)}…"`)
+})
+
+test('a step that never came back, or is done again, has no note', () => {
+  assert.equal(loopNote({ text: 'a', status: 'in_progress' }), undefined)
+  assert.equal(loopNote({ text: 'a', status: 'completed', again: 1 }), undefined)
 })

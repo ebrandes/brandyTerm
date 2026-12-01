@@ -1,4 +1,5 @@
-import { Archive, CircleCheck, CircleDot, ShieldCheck, ShieldQuestion, X } from 'lucide-react'
+import { useState } from 'react'
+import { Archive, CircleCheck, CircleDot, RotateCw, ShieldCheck, ShieldQuestion, X } from 'lucide-react'
 import type { ApprovalDecision, Thread } from '../types'
 import { contextLabel, contextShare } from '../health'
 import { api } from '../api'
@@ -6,6 +7,7 @@ import { report } from '../notice'
 import { ruleLabel } from '../rule-label'
 import { LoginCard } from '../connectors/LoginCard'
 import { canRetire } from '../../../shared/thread-retire.ts'
+import { threadContextUse } from '../../../shared/context-limit.ts'
 import type { Project } from '../types'
 import './attention.css'
 
@@ -37,6 +39,8 @@ export function ThreadAttention({ machine, ...props }: AttentionProps & { machin
 
 /** An interrupted or failed thread can be discarded; a set-aside one points to what replaced it. */
 function SetAside({ t, projectId, onOpenThread }: AttentionProps) {
+  // one click, one turn: a second one before the thread shows as running would queue a copy
+  const [sending, setSending] = useState(false)
   const r = t.retired
   if (r) {
     const by = r.by
@@ -56,10 +60,27 @@ function SetAside({ t, projectId, onOpenThread }: AttentionProps) {
     )
   }
   if (!canRetire(t)) return null
+  const full = t.state === 'failed' && !!t.handoff
+  const resume = () => {
+    setSending(true)
+    api
+      .send({ projectId, threadId: t.id, text: 'Continue de onde parou.' })
+      .catch(report)
+      .finally(() => setSending(false))
+  }
   return (
     <div className="attn pending">
-      <p className="attn-hint">Escreva aqui para retomar de onde parou, ou descarte se não precisa mais.</p>
+      <p className="attn-hint">
+        {full
+          ? 'A conversa desta thread ficou sem espaço. O que foi feito continua salvo; continue numa sessão nova.'
+          : 'Escreva aqui para retomar de onde parou, ou descarte se não precisa mais.'}
+      </p>
       <div className="attn-actions">
+        {full && (
+          <button className="primary" disabled={sending} onClick={resume}>
+            <RotateCw size={13} /> Continuar em sessão nova
+          </button>
+        )}
         <button onClick={() => void api.retireThread({ projectId, threadId: t.id })} title="Tira esta thread das pendências, sem apagar">
           <Archive size={13} /> Descartar
         </button>
@@ -160,7 +181,7 @@ export function ProjectAllowAllChip({ project }: { project: Project }) {
 
 /** Header chips of a thread: "permitindo tudo" (with a way to turn it off) and context in use. */
 export function ThreadChips({ t, projectId, connectorNames }: { t: Thread; projectId: string; connectorNames?: Record<string, string> }) {
-  const ctx = t.context && t.context.used > 0 ? t.context : undefined
+  const ctx = t.context && t.context.used > 0 ? threadContextUse(t.context) : undefined
   const rules = t.allow?.length ?? 0
   return (
     <>
@@ -174,7 +195,7 @@ export function ThreadChips({ t, projectId, connectorNames }: { t: Thread; proje
         )
       )}
       {ctx && (
-        <span className={`chip${contextShare(ctx) >= 0.7 ? ' warn' : ''}`} title="Contexto em uso na sessão desta thread; perto do limite, o Claude compacta sozinho">
+        <span className={`chip${contextShare(ctx) >= 0.7 ? ' warn' : ''}`} title="Contexto em uso na sessão desta thread; ao chegar perto do limite, o agente resume a conversa sozinho">
           contexto {contextLabel(ctx)}
         </span>
       )}

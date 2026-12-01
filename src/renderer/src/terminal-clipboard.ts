@@ -1,11 +1,12 @@
 import type { Terminal } from '@xterm/xterm'
 import { api } from './api'
+import { clipboardAction } from './terminal-keys'
 
 const MAC = navigator.platform.toUpperCase().includes('MAC')
 
 /**
- * Copy and paste for an xterm instance: Cmd+C / Cmd+V on macOS, Ctrl+Shift+C / Ctrl+Shift+V
- * elsewhere, and right click (copies the selection, or pastes when nothing is selected).
+ * Copy and paste for an xterm instance: the keys of `clipboardAction`, and right click
+ * (copies the selection, or pastes when nothing is selected).
  * Goes through the main process clipboard, so it works without renderer clipboard access.
  */
 export function wireClipboard(term: Terminal, host: HTMLElement): void {
@@ -21,13 +22,15 @@ export function wireClipboard(term: Terminal, host: HTMLElement): void {
 
   term.attachCustomKeyEventHandler((ev) => {
     if (ev.type !== 'keydown') return true
-    const mod = MAC ? ev.metaKey && !ev.ctrlKey : ev.ctrlKey && ev.shiftKey
-    const key = ev.key.toLowerCase()
-    if (!mod || (key !== 'c' && key !== 'v')) return true
-    // on macOS Cmd+C without a selection does nothing; Ctrl+C still reaches the shell as SIGINT
+    const action = clipboardAction(ev, term.hasSelection(), MAC)
+    if (!action) return true
     ev.preventDefault()
-    if (key === 'c') copy()
-    else paste()
+    if (action === 'paste') paste()
+    else {
+      copy()
+      // off macOS the next Ctrl+C must interrupt again
+      if (!MAC) term.clearSelection()
+    }
     return false
   })
 

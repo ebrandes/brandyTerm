@@ -1,23 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, RefreshCw, Trash2 } from 'lucide-react'
-import type { AccountsState, ClaudeAccount, LimitWindow } from '../types'
+import type { AccountsState, ClaudeAccount } from '../types'
 import { AccountLogin } from './AccountLogin'
 import { ConfirmRemove } from './ConfirmRemove'
 import { api } from '../api'
-import { usageLine } from '../side-summary'
+import { accountView } from '../account-view'
 import './accounts.css'
 
-const pct = (w?: LimitWindow) => (w ? Math.round(w.utilization * 100) : undefined)
 const level = (p?: number) => (p === undefined ? 'unknown' : p >= 90 ? 'high' : p >= 70 ? 'mid' : 'low')
-
-function resets(w?: LimitWindow): string {
-  if (!w?.resetsAt) return ''
-  const d = new Date(w.resetsAt * 1000)
-  const hours = (d.getTime() - Date.now()) / 3600000
-  if (hours <= 0) return 'renovando'
-  if (hours < 24) return `renova ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-  return `renova ${d.toLocaleDateString('pt-BR', { weekday: 'short' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit' })}h`
-}
 
 /** Weekly usage ring, like Claude Code's status dot. */
 export function UsageRing({ value, size = 22 }: { value?: number; size?: number }) {
@@ -32,23 +22,11 @@ export function UsageRing({ value, size = 22 }: { value?: number; size?: number 
   )
 }
 
-function AccountRow({ a, active }: { a: ClaudeAccount; active: boolean }) {
+function AccountRow({ a, all, active, now }: { a: ClaudeAccount; all: ClaudeAccount[]; active: boolean; now: number }) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const week = pct(a.sevenDay)
-  const five = pct(a.fiveHour)
-  const limited = (a.limitedUntil ?? 0) > Date.now() / 1000
-  const detail = a.error
-    ? a.error
-    : limited
-      ? `no limite · ${resets(a.sevenDay?.utilization && a.sevenDay.utilization >= 1 ? a.sevenDay : a.fiveHour)}`
-      : week === undefined
-        ? a.checking
-          ? 'lendo limites…'
-          : 'limites ainda não lidos'
-        : usageLine(five, week)
-  const renew = !a.error && !limited && week !== undefined ? resets(a.sevenDay) : ''
-  const detailTip = renew ? `5h ${five ?? 0}% · semana ${week}% · ${renew}` : detail
+  const { lines, week, limited, age, twin } = accountView(a, all, now)
+  const readAt = a.checkedAt ? `Lido em ${new Date(a.checkedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : undefined
   return (
     <div className={`acct${active ? ' active' : ''}${limited || a.error ? ' blocked' : ''}`}>
       <button
@@ -81,9 +59,21 @@ function AccountRow({ a, active }: { a: ClaudeAccount; active: boolean }) {
               {a.plan && <span className="acct-plan">{a.plan}</span>}
             </span>
           )}
-          <span className="acct-detail" title={detailTip}>
-            {detail}
-          </span>
+          {lines.map((line) => (
+            <span key={line} className="acct-detail" title={readAt}>
+              {line}
+            </span>
+          ))}
+          {age && (
+            <span className="acct-note" title={readAt}>
+              {age}
+            </span>
+          )}
+          {twin && (
+            <span className="acct-note" title="Mesmo uso semanal e mesma renovação: provavelmente é a mesma assinatura, e trocar entre elas não libera uso extra">
+              mesmos limites de {twin}
+            </span>
+          )}
           {week !== undefined && (
             <span className={`acct-bar ${level(week)}`}>
               <span style={{ width: `${Math.min(100, week)}%` }} />
@@ -125,6 +115,13 @@ function AccountRow({ a, active }: { a: ClaudeAccount; active: boolean }) {
 /** Sidebar block: Claude accounts with weekly usage, the active one, auto switch and add account. */
 export function AccountsPanel({ state }: { state: AccountsState }) {
   const [adding, setAdding] = useState(false)
+  // reset times and reading age move on even when the accounts do not change
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setTick((n) => n + 1), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const now = Date.now()
   return (
     <div className="side-section accounts">
       <div className="side-head acct-head">
@@ -134,7 +131,7 @@ export function AccountsPanel({ state }: { state: AccountsState }) {
         </button>
       </div>
       {state.list.map((a) => (
-        <AccountRow key={a.id} a={a} active={a.id === state.activeId} />
+        <AccountRow key={a.id} a={a} all={state.list} active={a.id === state.activeId} now={now} />
       ))}
       <label className="acct-auto" title="Quando a conta em uso chega no limite (5h ou semanal), as próximas execuções vão para a outra conta">
         <input type="checkbox" checked={state.autoSwitch} onChange={(e) => void api.accounts.setAuto(e.target.checked)} />

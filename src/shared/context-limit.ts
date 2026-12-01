@@ -12,8 +12,24 @@ export const COMPACT_RATIO = 0.85
 export const SESSION_CONTEXT = 80_000
 /** the Claude CLI refuses an --autocompact window below this */
 const MIN_AUTOCOMPACT = 100_000
-/** window the agent compacts itself at inside a turn (threads and coordinator) */
+/** window the agent compacts itself at inside a turn (coordinator and general chat) */
 export const AUTOCOMPACT = 120_000
+/**
+ * The same for threads, which read files and command output: right after a compaction a thread can
+ * already hold 40k to 80k (instructions, skills, re-attached files), so they need more room above that.
+ */
+export const THREAD_AUTOCOMPACT = 160_000
+
+/** --autocompact window of a thread: a smaller model window keeps a fifth free; never below the CLI minimum. */
+export function threadAutocompact(limit?: number): number {
+  return Math.max(MIN_AUTOCOMPACT, Math.min(THREAD_AUTOCOMPACT, limit ? Math.floor(limit * 0.8) : THREAD_AUTOCOMPACT))
+}
+
+/** A thread's context against the point where its agent compacts, not against the model's whole window. */
+export function threadContextUse(c: ContextUse): ContextUse {
+  const compactsAt = threadAutocompact(c.limit)
+  return { used: c.used, limit: c.limit ? Math.min(c.limit, compactsAt) : compactsAt }
+}
 
 /** Limit shown and enforced: the model's window, but never above the coordinator ceiling. */
 export function coordinatorLimit(reported?: number, limit = coordinatorContextLimit): number {

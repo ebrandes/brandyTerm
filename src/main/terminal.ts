@@ -143,6 +143,13 @@ export function registerTerminalIpc(cwdOf: (projectId: string) => string | null 
   ), ruleOf('term:kill'))
 }
 
+/** types into a pty from the main process; false when it is not running */
+export function writeTerminal(id: string, data: string): boolean {
+  const pty = ptys.get(id)
+  pty?.write(data)
+  return !!pty
+}
+
 export function killTerminal(id: string): void {
   ptys.get(id)?.kill()
   ptys.delete(id)

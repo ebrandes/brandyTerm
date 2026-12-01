@@ -82,6 +82,7 @@ const api: BrandyApi = {
     probe: (id) => ipcRenderer.invoke('accounts:probe', id),
     addToken: (a) => ipcRenderer.invoke('accounts:add-token', a),
     loginStart: (a) => ipcRenderer.invoke('accounts:login-start', a),
+    loginCode: (code) => ipcRenderer.invoke('accounts:login-code', code),
     loginCancel: () => ipcRenderer.invoke('accounts:login-cancel')
   },
   connectors: {

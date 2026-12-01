@@ -174,3 +174,22 @@ test('the run is launched with the project allow-all: codex opens the network fr
   const launch = (allowAll?: boolean) => live('codex', allowAll).runs[0]
   assert.deepEqual([launch(true).allowAll, launch(false).allowAll, launch(undefined).allowAll], [true, false, false])
 })
+
+test('threads run with the later compaction point, whatever the model window', async () => {
+  for (const [limit, expected] of [[1_000_000, 160_000], [200_000, 160_000], [undefined, 160_000], [90_000, 100_000]] as const) {
+    const r = rig([ok('RESUMO: ok', 's1')], { plan: undefined, agent: 'codex', context: limit ? { used: 1, limit } : undefined })
+    r.start('pedido', true)
+    await r.settle()
+    assert.equal(r.runs[0].autocompact, expected, String(limit))
+  }
+})
+
+test('a plan that runs out of context is announced in Portuguese', async () => {
+  const thrash: RunResult = { done: { kind: 'done', ok: false, text: '', error: 'Autocompact is thrashing: the context refilled to the limit' }, usage }
+  const r = rig([thrash, ok('RESUMO: ok', 's-exec')])
+  r.start('PROMPT DE PLANO', false)
+  await r.settle()
+  const note = r.t.messages.find((m) => m.text.startsWith('Plano indisponível'))!.text
+  assert.match(note, /Contexto esgotado/)
+  assert.doesNotMatch(note, /thrashing/)
+})

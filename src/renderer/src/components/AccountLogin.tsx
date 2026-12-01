@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { LogIn, X } from 'lucide-react'
+import { Copy, LogIn, RotateCcw, X } from 'lucide-react'
 import type { AccountsState } from '../types'
 import { attach, dispose } from '../terminals'
 import { api } from '../api'
@@ -20,6 +20,10 @@ export function AccountLogin({ login, count, onClose }: Props) {
   const [token, setToken] = useState('')
   const [error, setError] = useState<string>()
   const [running, setRunning] = useState(!!login)
+  // each new attempt gets a new terminal
+  const [attempt, setAttempt] = useState(0)
+  const [code, setCode] = useState('')
+  const [copied, setCopied] = useState<string>()
   const start = useRef(count)
   const box = useRef<HTMLDivElement>(null)
 
@@ -49,7 +53,7 @@ export function AccountLogin({ login, count, onClose }: Props) {
     }
     e.term.focus()
     return () => e.host.remove()
-  }, [running])
+  }, [running, attempt])
 
   const begin = async () => {
     setError(undefined)
@@ -62,12 +66,42 @@ export function AccountLogin({ login, count, onClose }: Props) {
     }
   }
 
+  const retry = () => {
+    dispose(TERM)
+    setAttempt((n) => n + 1)
+    setCode('')
+    setCopied(undefined)
+    void begin()
+  }
+
+  const showError = (err: unknown) => setError(String((err as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+
+  const copyLink = async (url: string) => {
+    setError(undefined)
+    try {
+      await api.term.writeClipboard(url)
+      setCopied(url)
+    } catch (err) {
+      showError(err)
+    }
+  }
+
+  const sendCode = async () => {
+    setError(undefined)
+    try {
+      await api.accounts.loginCode(code)
+      setCode('')
+    } catch (err) {
+      showError(err)
+    }
+  }
+
   const saveToken = async () => {
     setError(undefined)
     try {
       await api.accounts.addToken({ label: label || 'Outra conta', token })
     } catch (err) {
-      setError(String((err as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+      showError(err)
     }
   }
 
@@ -88,8 +122,8 @@ export function AccountLogin({ login, count, onClose }: Props) {
         {!running ? (
           <>
             <p className="acct-help">
-              Abre o navegador para entrar no claude.ai. Entre com a conta que quer adicionar: se o navegador já estiver logado em outra, saia dela antes ou
-              copie o link para uma janela anônima. O token gerado fica guardado no chaveiro do sistema e só é usado pelo BrandyTerm.
+              Abre o navegador para entrar no claude.ai. Se ele já estiver logado em outra conta, use o botão "Copiar link de login" que aparece em seguida e
+              abra o link numa janela anônima. O token gerado fica guardado no chaveiro do sistema e só é usado pelo BrandyTerm.
             </p>
             <button className="acct-primary" onClick={() => void begin()}>
               <LogIn size={14} /> Entrar pelo navegador
@@ -106,11 +140,39 @@ export function AccountLogin({ login, count, onClose }: Props) {
           </>
         ) : (
           <>
-            <p className="acct-help">Termine o login no navegador. Se ele pedir um código, cole aqui no terminal. A conta entra sozinha quando o token aparecer.</p>
+            <p className="acct-help">
+              Para outra conta: copie o link, abra numa janela anônima, entre e autorize. Se aparecer um código, cole abaixo. A conta entra sozinha quando o
+              login terminar.
+            </p>
+            <div className="acct-login-row">
+              <button onClick={() => login?.url && void copyLink(login.url)} disabled={!login?.url}>
+                <Copy size={13} /> Copiar link de login
+              </button>
+              <span className="acct-help" role="status">
+                {!login?.url ? 'Gerando o link…' : copied === login.url ? 'Copiado' : ''}
+              </span>
+            </div>
+            <form
+              className="acct-paste-row acct-code"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (code.trim()) void sendCode()
+              }}
+            >
+              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Código do navegador" aria-label="Código do navegador" autoComplete="off" />
+              <button type="submit" disabled={!code.trim()}>
+                Enviar
+              </button>
+            </form>
             <div className="acct-term" ref={box} />
           </>
         )}
         {(error || login?.error) && <p className="acct-error">{error ?? login?.error}</p>}
+        {running && login?.error && (
+          <button className="acct-primary" onClick={retry}>
+            <RotateCcw size={14} /> Tentar de novo
+          </button>
+        )}
       </div>
     </div>,
     document.querySelector('.app') ?? document.body
