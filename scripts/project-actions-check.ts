@@ -68,13 +68,13 @@ check('archive sets archivedAt once; restore clears it', () => {
   assert.equal(p.path, '/tmp/a')
 })
 
-check('allow all: off by default, on and off by hand, refused for the demo project', () => {
+check('allow all: on and off by hand, off stored as false, refused for the demo project', () => {
   const p = project('a', '/tmp/a')
   assert.equal(p.allowAll, undefined)
   assert.deepEqual(setProjectAllowAll(p, true), { ok: true })
   assert.equal(p.allowAll, true)
   assert.deepEqual(setProjectAllowAll(p, false), { ok: true })
-  assert.equal(p.allowAll, undefined)
+  assert.equal(p.allowAll, false)
   const demo = { ...project('d', ''), demo: true }
   assert.equal(setProjectAllowAll(demo, true).ok, false)
   assert.equal(demo.allowAll, undefined)

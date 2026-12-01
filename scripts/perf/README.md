@@ -1,0 +1,41 @@
+# Medição de desempenho
+
+Mede o app desta pasta (build de produção) numa instância separada, com `BRANDY_USER_DATA`
+temporário e dados sintéticos. Não lê os dados reais, não chama agentes e não toca no app aberto.
+Uma janela de teste aparece sem roubar o foco; não cubra nem minimize durante a execução.
+
+```sh
+npm run perf -- --label antes                      # todos os cenários, 3 repetições (~17 min)
+npm run perf -- --label antes --scenarios soak     # memória por 10 min (--soak-min muda a duração)
+npm run perf -- --label x --scenarios typing,longlist --reps 1 --no-build
+npm run perf:compare -- antes depois               # tabela markdown; --changed mostra só o que mudou
+node scripts/perf/seed-state.ts /tmp/estado.json   # só o estado sintético
+node scripts/perf-bench.ts /tmp/estado.json        # custo de stringify, clone e escrita
+```
+
+Resultados em `docs/analise/perf-data/<label>.json`: `median` (mediana das repetições),
+`p95` (de todas as amostras) e `runs` (mediana de cada repetição, que mostra o ruído).
+Na comparação, `melhor`/`pior` exige mais de 10% e repetições sem sobreposição.
+
+## Cenários
+
+| cenário | o que faz |
+| --- | --- |
+| `startup` | tempo desde o início do processo até cada etapa e até a interface pintada |
+| `idle` | 65 s parado, com 4 projetos e ~120 threads |
+| `load5`, `load30` | N threads sintéticas mandando 2 eventos por segundo cada, uma delas aberta |
+| `typing` | 150 caracteres no campo, no chat do projeto (40 mensagens) e numa thread de 600 |
+| `typing-load` | 250 caracteres numa thread em execução, com 10 threads transmitindo |
+| `longlist` | abre e fecha 6 vezes a thread de 600 mensagens |
+| `soak` | carga de 10 threads com dados de tamanho fixo, GC antes de cada amostra; inclinação do heap |
+
+## Métricas
+
+- `cpu*%`: percentual de `app.getAppMetrics()` (relativo à máquina toda, não a um núcleo).
+- `loop*Ms`: atraso do event loop do processo principal.
+- `ipcSendMsPerS`: tempo do principal preso em `webContents.send('state')`.
+  `ipcMBPerS` é estimado pelo tamanho do último estado gravado.
+- `diskBlockMs*`: tempo do principal preso gravando o estado.
+- `typing.js*`: tecla até o React aplicar e o layout calcular; `frame*` inclui esperar o quadro.
+
+Se a máquina estiver ocupada, os números sobem: compare execuções feitas em sequência.
