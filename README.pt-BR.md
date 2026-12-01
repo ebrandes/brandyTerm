@@ -87,7 +87,7 @@
 - **Terminal integrado.** Um shell de verdade por projeto (xterm.js + node-pty), aberto na pasta do projeto.
 - **Várias contas do Claude.** Adicione contas extras com `claude setup-token`; os tokens ficam criptografados no chaveiro do sistema. O BrandyTerm pode trocar de conta sozinho antes que um limite de uso interrompa uma execução.
 - **Plugins e skills do Claude.** Alguns plugins fixados num commit são baixados na instalação ([Superpowers](https://github.com/obra/superpowers), [TokenEconomizer](https://github.com/microsoft/TokenEconomizer) e dois de [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official)). Cada projeto escolhe suas skills e plugins no painel Skills da barra lateral; a escolha fica em `.brandyterm/skills.json` e viaja com o git do projeto. `/skill-init`, `/skill-refresh` e `/skill-install` sugerem, atualizam e importam itens de uma biblioteca de skills (um repositório git, `ebrandes/claude-kit` por padrão, trocado no rodapé do painel).
-- **Acesso remoto na rede local.** Vem desligado. Pareie outros computadores e escolha quais projetos ficam disponíveis para eles.
+- **Acesso remoto na rede local.** Vem desligado. Parear dois computadores vale nos dois sentidos: cada um vê e comanda os projetos visíveis do outro, e o acesso remoto fica ligado nos dois. O celular só controla. Você escolhe quais projetos ficam disponíveis.
 - **Versão e aviso de atualização.** A versão aparece ao lado do logo. O BrandyTerm verifica na abertura e a cada 6 horas se há uma release mais nova no GitHub ou, num clone git, commits novos no `origin/main`. Ele nunca instala nada: abre a página da release ou mostra o comando `git pull` para copiar.
 
 ## Capturas de tela

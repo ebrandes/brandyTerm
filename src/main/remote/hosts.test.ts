@@ -215,14 +215,18 @@ test('mDNS: only unpaired hosts are discovered; a trusted host seen again is ret
   assert.equal(stopped, true)
 })
 
-test('pairing as a client does not let the host control this machine', async () => {
+test('a host that cannot dial back (older version) gets no control over this machine', async () => {
   const { hosts, host, trust, hostTrust } = rig({ trusted: false })
+  let asked = 0
+  hosts['deps'].serverPort = () => 47321
+  hosts['deps'].onMutual = () => { asked++ }
   hosts.start()
   await hosts.pair('10.0.0.5:7000', host.openPairing())
   const hostPub = hostTrust.ownKey().pub
   assert.equal(trust.get(toB64(hostPub), 'client'), undefined) // the server's accept predicate
   assert.equal(trust.get(toB64(hostPub), 'host')?.machineId, '11111111-1111-4111-8111-111111111111')
   assert.deepEqual(trust.list('client'), [])
+  assert.equal(asked, 0)
 })
 
 test('a machine trusted in both roles is dialed; revoking the client role keeps the host role', async () => {

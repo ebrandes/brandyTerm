@@ -43,3 +43,16 @@ test('machine ids that are not a UUID are refused (they name folders on the peer
     assert.equal(parsePaired(paired({ machineId: id })), null, id)
   }
 })
+
+test('parsePair: the port is optional (older versions, the phone) and must be an unprivileged integer', () => {
+  assert.equal(parsePair(pair())?.port, undefined)
+  assert.equal(parsePair(pair({ port: 47321 }))?.port, 47321)
+  for (const port of [0, 80, 1023, 70000, 47321.5, '47321', null])
+    assert.equal(parsePair(pair({ port })), null, String(port))
+})
+
+test('parsePaired: mutual only when it is exactly true', () => {
+  assert.equal(parsePaired(paired({ mutual: true }))?.mutual, true)
+  for (const over of [{}, { mutual: false }, { mutual: 'true' }, { mutual: 1 }])
+    assert.equal('mutual' in parsePaired(paired(over))!, false, JSON.stringify(over))
+})

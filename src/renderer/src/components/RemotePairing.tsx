@@ -68,7 +68,7 @@ function Discovered({ h }: { h: DiscoveredHost }) {
   )
 }
 
-/** Pairing both ways: this machine's code, and the computers on the network that are waiting for one. */
+/** Both ends of pairing: this machine's code, and the computers on the network that are waiting for one. */
 export function RemotePairing() {
   const [found, setFound] = useState<DiscoveredHost[]>([])
   const [failed, setFailed] = useState(false)
@@ -93,7 +93,7 @@ export function RemotePairing() {
   return (
     <>
       <p className="rp-hint">
-        O pareamento vale numa direção: cada computador pareia com o outro para poder comandá-lo. Para comandar nos dois sentidos, pareie em cada máquina.
+        Parear dois computadores vale nos dois sentidos: cada um vê e comanda os projetos visíveis do outro, e o Acesso remoto fica ligado nos dois. O celular só controla.
       </p>
       <PhonePair />
       <NewPairing />

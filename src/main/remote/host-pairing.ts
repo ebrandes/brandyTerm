@@ -13,12 +13,18 @@ export interface PairingCtx {
   code: string | null
   trust: TrustStore
   machine: MachineInfo
+  /** the server can dial this peer back */
+  mutual?: boolean
 }
+
+/** A computer to dial back, on the port its Acesso remoto listens on. */
+export interface PairedPeer { pub: string; machine: MachineInfo; port: number }
 
 const fail = (reason: PairFailReason): string => JSON.stringify({ t: 'pair-fail', reason })
 
-/** Returns the reply to send; adds the client to the trust store on success. */
-export function handlePair(text: string, ctx: PairingCtx): { reply: string; paired: boolean } {
+/** Returns the reply to send; adds the client to the trust store on success. With `peer`, the pairing holds
+ * both ways: the caller also trusts it as a host, once it has saved its address. */
+export function handlePair(text: string, ctx: PairingCtx): { reply: string; paired: boolean; peer?: PairedPeer } {
   const msg = parsePair(text)
   if (!msg) {
     // fail closed: a malformed attempt still burns one of the window's tries
@@ -38,5 +44,10 @@ export function handlePair(text: string, ctx: PairingCtx): { reply: string; pair
   const hpub = ctx.trust.ownKey().pub
   const nonceH = randomBytes(NONCE_LEN)
   const proof = hostProof(ctx.code, hpub, cpub, nonceH, nonceC)
-  return { reply: JSON.stringify(pairedMsg(toB64(hpub), toB64(nonceH), proof, ctx.machine)), paired: true }
+  // the phone only controls: it serves nothing
+  const peer: PairedPeer | undefined = ctx.mutual && msg.os !== 'phone' && msg.port !== undefined
+    ? { pub, machine: { id: msg.machineId, name: msg.name, os: msg.os }, port: msg.port }
+    : undefined
+  const reply = JSON.stringify(pairedMsg(toB64(hpub), toB64(nonceH), proof, ctx.machine, !!peer))
+  return { reply, paired: true, ...(peer ? { peer } : {}) }
 }
