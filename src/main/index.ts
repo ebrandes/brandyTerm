@@ -39,7 +39,7 @@ import { configureDiagLog } from './diag-log.ts'
 import { configureLedger } from './usage-ledger.ts'
 import { startConnectors } from './connectors/index.ts'
 import { registerConnectorsIpc } from './connectors/connectors-ipc.ts'
-import { refreshSkills, startSkills } from './skills/wiring.ts'
+import { rereadSkills, startSkills } from './skills/wiring.ts'
 import { ApplyQueue } from './apply-queue.ts'
 import { appGateway } from './apply-gateway.ts'
 import { bindApplyPending } from './apply-pending.ts'
@@ -47,7 +47,7 @@ import { maybeSynthesize } from './synthesis.ts'
 import { registerApplyIpc } from './apply-ipc.ts'
 import { registerLogsIpc } from './logs-ipc.ts'
 import { startNotifications } from './notify/index.ts'
-import { perfCount, perfFlush, perfMark, perfOn, perfWindow, startPerf } from './perf.ts'
+import { perfFlush, perfMark, perfOn, perfPush, perfScenario, perfSwitches, perfWindow, startPerf } from './perf.ts'
 import { startPerfLoad } from './perf-load.ts'
 import { createStatePush } from './state-push.ts'
 import { loadWindowTheme } from './window-theme.ts'
@@ -72,16 +72,14 @@ let hosts: RemoteHosts | null = null
 
 const statePush = createStatePush({
   window: () => win,
-  send: (w) => {
-    perfCount('push')
-    w.webContents.send('state', engine.state)
-  }
+  send: (w) => perfPush(() => w.webContents.send('state', engine.state))
 })
 const pushState = statePush.push
 
 // a phone mirrors the internal browser while this computer is locked or the window covered: without this Chromium
 // paints no frames then. It has to be set before the app is ready, so it can't wait for remote access to be turned on
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+perfSwitches()
 
 /** the renderer's theme, kept for the colors the window has before the page paints */
 const themeFile = (): string => join(app.getPath('userData'), 'window-theme.json')
@@ -112,12 +110,14 @@ function createWindow(): void {
   perfWindow(win)
   win.once('ready-to-show', () => {
     perfMark('ready-to-show')
-    win?.show()
+    // a measuring window does not take the keyboard from whoever is working
+    if (perfOn) win?.showInactive()
+    else win?.show()
   })
-  // a skills.json or settings.json edited outside the app shows when the user comes back
+  // skills, plugins, a skills.json or settings.json changed outside the app show when the user comes back
   win.on('focus', () => {
     refreshSettings(engine)
-    refreshSkills(engine)
+    rereadSkills()
     pushState()
   })
   // pushes are held while the window is out of sight
@@ -132,9 +132,9 @@ function createWindow(): void {
   })
 
   if (process.env['ELECTRON_RENDERER_URL']) {
-    void win.loadURL(process.env['ELECTRON_RENDERER_URL'] + (perfOn ? '?perf=1' : ''))
+    void win.loadURL(process.env['ELECTRON_RENDERER_URL'] + (perfOn ? `?perf=${perfScenario}` : ''))
   } else {
-    void win.loadFile(join(__dirname, '../renderer/index.html'), perfOn ? { query: { perf: '1' } } : undefined)
+    void win.loadFile(join(__dirname, '../renderer/index.html'), perfOn ? { query: { perf: perfScenario } } : undefined)
   }
 }
 
@@ -155,6 +155,8 @@ const dataOverride = process.env.BRANDY_USER_DATA ? resolve(process.env.BRANDY_U
 if (dataOverride) {
   mkdirSync(dataOverride, { recursive: true })
   app.setPath('userData', dataOverride)
+  // a measuring run leaves nothing in the real log folder
+  if (perfOn) app.setAppLogsPath(join(dataOverride, 'logs'))
 }
 
 if (!dataOverride && !app.requestSingleInstanceLock()) app.quit()
@@ -237,7 +239,7 @@ app.whenReady().then(async () => {
   }))
   const connectors = await startConnectors({
     engine, userData: app.getPath('userData'), hosts: hosts ?? undefined, getWin: () => win?.webContents,
-    app: appGateway(applyQueue), ...skills,
+    app: appGateway(applyQueue, engine), ...skills,
     browser: agentBrowser({ engine, page: browserPage, getWin: () => win })
   })
   perfMark('startConnectors')

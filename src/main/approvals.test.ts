@@ -124,10 +124,10 @@ test('with project allow-all off the ask waits for the user', async () => {
   assert.equal(t.approval?.summary, 'npm test')
 })
 
-test('project allow-all does not cover connector asks', async () => {
+test('project allow-all covers connector asks: no card, nothing written on the thread', async () => {
   const t = thread()
   const ap = new ThreadApprovals(() => {})
-  const p = ap.ask(t, conn('get_logs'), true)
-  assert.equal(await pending(p), true)
-  assert.equal(t.approval?.connector?.tool, 'get_logs')
+  assert.equal(await ap.ask(t, conn('get_logs'), true), 'allow')
+  assert.deepEqual([t.approval, t.allow, t.allowAll], [undefined, undefined, undefined])
+  assert.deepEqual(t.steps, [])
 })

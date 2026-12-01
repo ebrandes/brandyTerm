@@ -10,12 +10,14 @@ import type { CatalogItem } from '../../shared/types.ts'
 import { codeModeEnv } from '../adapters/claude-env.ts'
 import { resolveCli } from '../adapters/proc.ts'
 import type { GwHandler } from '../connectors/gateway-server.ts'
+import { diagLogOnChange } from '../diag-log.ts'
 import type { Engine } from '../engine.ts'
 import { discoverPlugins } from '../plugins.ts'
 import { scanDir, scanPlugin, type ScanResult } from '../security.ts'
 import { appSettings } from '../settings.ts'
 import { setSkillEnv } from '../skill-commands.ts'
 import { fallbackOn, installedMap, loadUserPlugins, userPluginsState } from '../user-plugins.ts'
+import { createAutoRefresh, skillTargets, type AutoRefresh } from './auto-refresh.ts'
 import { readCatalog } from './catalog.ts'
 import type { SkillsDeps } from './handler-ctx.ts'
 import { createSkillsHandler } from './handler.ts'
@@ -114,15 +116,35 @@ export function refreshSkills(e: Engine, only?: string): void {
   e.state.projectSkills = views
 }
 
+/** Reads what is installed again and rebuilds the panels. */
+export function reloadSkills(e: Engine): void {
+  loadUserPlugins()
+  e.state.userPlugins = userPluginsState()
+  refreshSkills(e)
+}
+
+let autoRefresh: AutoRefresh | undefined
+
+/** The reload for what changed outside the app: on disk changes, on focus and from the refresh button. */
+export const rereadSkills = (): void => autoRefresh?.now()
+
+function watchSkills(e: Engine): void {
+  autoRefresh = createAutoRefresh({
+    targets: skillTargets(join(homedir(), '.claude')),
+    reload: () => reloadSkills(e),
+    snapshot: () => JSON.stringify([e.state.userPlugins, e.state.projectSkills]),
+    publish: () => e.touch(),
+    onError: (error) => diagLogOnChange('skills:auto-refresh', 'skills', 'warn', 'atualização automática das skills falhou', { error: String(error) }),
+  })
+}
+
 /** `--scope user`; a plugin outside the catalog is scanned first. On success the panels re-read. */
 async function install(e: Engine, id: string, item?: CatalogItem): Promise<{ ok: boolean; erro?: string }> {
   const dir = scanner()
   const scan = (spec: string) => (dir ? scanPlugin(spec, dir) : Promise.resolve(NO_SCANNER))
   const r = await installPlugin(id, { item, knownMarkets: knownMarkets(), run: claude, scan })
   if (r.ok) {
-    loadUserPlugins()
-    e.state.userPlugins = userPluginsState()
-    refreshSkills(e)
+    reloadSkills(e)
     e.touch()
   }
   return r
@@ -160,7 +182,7 @@ export function startSkills(e: Engine): { skills: GwHandler; isSkillsThread: (t:
   const deps: SkillsDeps = {
     paths: paths(),
     findThread: (ref) => findThread(e, ref),
-    ask: (t, a) => e.approvals.ask(t, a),
+    approvals: e.approvals,
     install: (id, item) => install(e, id, item),
     scanDir: (dir) => {
       const s = scanner()
@@ -173,6 +195,7 @@ export function startSkills(e: Engine): { skills: GwHandler; isSkillsThread: (t:
     changed,
   }
   refreshSkills(e)
+  watchSkills(e)
   // a project opened later gets its panel on the next change
   e.on('change', () => {
     if (e.state.projects.some((p) => p.path && !e.state.projectSkills?.[p.id])) changed()

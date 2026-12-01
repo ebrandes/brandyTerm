@@ -1,5 +1,5 @@
 // The general chat: a conversation outside any project. It answers, forwards to a project's
-// coordinator, or proposes opening or cloning one, which only happens after the user confirms.
+// coordinator, or proposes opening, cloning or creating one, which only happens after the user confirms.
 import type { AgentId, Message, Usage } from './types.ts'
 
 /** what a button of a proposal does; the values stay in the main process, the screen sends the index */
@@ -7,6 +7,8 @@ export type GeneralOption =
   | { kind: 'forward'; name: string; projectId: string }
   | { kind: 'open'; name: string; path: string }
   | { kind: 'clone'; name: string; repo: string; dest: string }
+  /** a new project; `exists`: the folder is already there, and empty */
+  | { kind: 'create'; name: string; path: string; exists: boolean }
 
 export interface GeneralProposal {
   id: string
@@ -19,15 +21,17 @@ export interface GeneralProposal {
 export interface GeneralMessage extends Message {
   /** who answered */
   agent?: AgentId
-  route?: { projectId: string; projectName: string }
+  /** `created`: nothing was forwarded, the project was made and registered */
+  route?: { projectId: string; projectName: string; created?: boolean }
   proposal?: GeneralProposal
 }
 
 export interface GeneralChatState {
   agent: AgentId
   messages: GeneralMessage[]
-  /** one CLI session per agent; `seen` is the last message it already knows */
-  sessions: Partial<Record<AgentId, { id: string; seen: string }>>
+  /** one CLI session per agent; `seen` is the last message it already knows, `v` the version of
+   *  the instructions it learned */
+  sessions: Partial<Record<AgentId, { id: string; seen: string; v?: number }>>
   usage: Usage
   busy: boolean
   /** messages sent and not answered yet, the one running included */

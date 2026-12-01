@@ -26,13 +26,16 @@ export function AskCard({ questions, answer }: {
         <span className="pstatus pstatus-waiting" aria-hidden="true" />
         Aguardando você{several && ` (${s.at + 1} de ${questions.length})`}
       </div>
+      {questions[0].context && <p className="m-why"><strong>O que ela estava fazendo:</strong> {questions[0].context}</p>}
       <p className="m-question">{q.text}</p>
+      {q.why && <p className="m-why"><strong>Por que precisa de você:</strong> {q.why}</p>}
       {q.options?.map((option, i) => (
         <button
           key={option} className={`m-option${current === option && !s.typed[s.at] ? ' picked' : ''}`}
           onClick={() => setS(pick(s, option))}
         >
-          {option}{q.recommended && i === 0 && <em> (recomendada)</em>}
+          <span>{option}{q.recommended && i === 0 && <em> (recomendada)</em>}</span>
+          {q.effects?.[i] && <small>{q.effects[i]}</small>}
         </button>
       ))}
       <input

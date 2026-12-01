@@ -1,12 +1,13 @@
 // The general chat's turns and proposals. The agent only answers with a decision; anything that
-// clones, registers or opens a folder waits for the user's click, with values kept here.
+// creates, clones, registers or opens a folder waits for the user's click, with values kept here.
 import { randomUUID } from 'node:crypto'
 import type { GeneralChatState, GeneralMessage, GeneralOption, GeneralProposal } from '../shared/general-chat.ts'
 import { AUTOCOMPACT } from '../shared/context-limit.ts'
 import type { AgentId, Project } from '../shared/types.ts'
 import type { AgentEvent, RunHandle, RunOpts } from './adapters/types.ts'
 import type { CloneRun } from './general-actions.ts'
-import { DECISION_SCHEMA, decisionPrompt } from './general-prompt.ts'
+import { DECISION_SCHEMA, decisionPrompt, GENERAL_SYSTEM, PROMPT_VERSION } from './general-prompt.ts'
+import { basename } from 'node:path'
 import { decideRoute, eligible, onlyLocator, parseDecision, pathsIn, type Decision } from './general-route.ts'
 import type { RunResult } from './run.ts'
 
@@ -28,6 +29,9 @@ export interface GeneralHost {
   /** a folder that may not be searched, opened or cloned into */
   forbidden(path: string): boolean
   cloneDest(name: string): string
+  /** may this folder become a new project? */
+  checkCreate(path: string): { path: string; exists: boolean } | { error: string }
+  createFolder(path: string): { path: string } | { error: string }
   clone(url: string, dest: string): CloneRun
   /** why this agent must not get this folder */
   blocked(agent: AgentId, path: string): string | undefined
@@ -35,7 +39,7 @@ export interface GeneralHost {
 
 /** the single place that says how the general chat runs an agent: no tools, no project folder */
 export function generalRunOpts(cwd: string, prompt: string, sessionId?: string): RunOpts {
-  return { cwd, prompt, sessionId, tools: 'none', locked: true, schema: DECISION_SCHEMA, autocompact: AUTOCOMPACT, tag: { kind: 'general' } }
+  return { cwd, prompt, sessionId, tools: 'none', locked: true, schema: DECISION_SCHEMA, appendSystem: GENERAL_SYSTEM, autocompact: AUTOCOMPACT, tag: { kind: 'general' } }
 }
 
 export function createGeneralChat(host: GeneralHost) {
@@ -65,6 +69,23 @@ export function createGeneralChat(host: GeneralHost) {
     return { projectId: p.id, projectName: p.name }
   }
 
+  /** the agent's answer is never thrown away: what the app has to say goes after it */
+  const withReply = (d: Decision, note: string) => [d.reply, note].filter(Boolean).join('\n\n')
+
+  /** the folder comes from what the user wrote, or the usual place; nothing is made before the click */
+  function proposeNew(name: string, d: Decision, text: string, agent: AgentId): GeneralMessage {
+    const written = pathsIn(text, host.home)[0]
+    // a name with separators would let the model pick the folder
+    if (!written && !/^(?!\.)[^\\/:*?"<>|\x00-\x1f]+$/.test(name)) return fail('Informe o caminho completo da pasta do projeto novo.')
+    const dest = written ?? host.cloneDest(name)
+    const why = host.blocked(agent, dest)
+    if (why) return fail(why)
+    const ok = host.checkCreate(dest)
+    if ('error' in ok) return fail(ok.error)
+    const option: GeneralOption = { kind: 'create', name: basename(ok.path), path: ok.path, exists: ok.exists }
+    return say(d.reply || 'Posso criar o projeto:', { agent, proposal: proposal([option], '') })
+  }
+
   function unregistered(name: string, d: Decision, text: string, request: string, agent: AgentId): void {
     const g = host.state()
     const written = d.project ? pathsIn(text, host.home).filter((p) => host.isDir(p) && !host.forbidden(p)) : []
@@ -73,7 +94,7 @@ export function createGeneralChat(host: GeneralHost) {
     if (allowed.length) {
       const options = allowed.map((path): GeneralOption => ({ kind: 'open', name, path }))
       const intro = allowed.length === 1 ? `${name} não está cadastrado. Achei esta pasta:` : `${name} não está cadastrado e há mais de uma pasta possível. Qual é?`
-      say(intro, { agent, proposal: proposal(options, request) })
+      say(withReply(d, intro), { agent, proposal: proposal(options, request) })
       return
     }
     if (folders.length) {
@@ -81,7 +102,7 @@ export function createGeneralChat(host: GeneralHost) {
       return
     }
     g.asked = request
-    say(`Não achei ${name} nos projetos cadastrados nem nas pastas de projetos. Informe o caminho da pasta ou o endereço do repositório git.`, { agent })
+    say(withReply(d, `Não achei ${name} nos projetos cadastrados nem nas pastas de projetos. Informe o caminho da pasta ou o endereço do repositório git.`), { agent })
   }
 
   function apply(d: Decision, msg: GeneralMessage, userTexts: string[], agent: AgentId, asked: string | undefined): GeneralMessage | undefined {
@@ -92,8 +113,10 @@ export function createGeneralChat(host: GeneralHost) {
       const options = route.suggest.map(forwardOption)
       // a plain answer in between keeps the earlier question open
       g.asked = asked
-      return say(d.reply, { agent, ...(options.length ? { proposal: proposal(options, request) } : {}) })
+      const text = route.taken ? withReply(d, `Já existe um projeto chamado ${route.taken}.`) : d.reply
+      return say(text, { agent, ...(options.length ? { proposal: proposal(options, request) } : {}) })
     }
+    if (route.kind === 'create') return proposeNew(route.name, d, msg.text, agent)
     if (route.kind === 'forward') {
       const to = deliver(route.project, request)
       return to && say(d.reply, { agent, route: to })
@@ -127,7 +150,8 @@ export function createGeneralChat(host: GeneralHost) {
       return
     }
     // agy runs in a new folder every time, so it is not resumed: it gets the recent lines instead
-    const session = agent === 'antigravity' ? undefined : g.sessions[agent]
+    const saved = agent === 'antigravity' ? undefined : g.sessions[agent]
+    const session = saved?.v === PROMPT_VERSION ? saved : undefined
     const past = g.messages.filter((m) => m !== msg && !unanswered.has(m.id))
     const seen = session ? past.findIndex((m) => m.id === session.seen) : -1
     const prompt = decisionPrompt(msg.text, past.slice(seen + 1), eligible(host.projects()).map((p) => p.name))
@@ -161,7 +185,7 @@ export function createGeneralChat(host: GeneralHost) {
     g.asked = undefined
     apply(parseDecision(r.done.structured, r.done.text), msg, userTexts, agent, asked)
     const last = g.messages.filter((m) => !unanswered.has(m.id)).at(-1)
-    if (r.sessionId && agent !== 'antigravity' && last) g.sessions[agent] = { id: r.sessionId, seen: last.id }
+    if (r.sessionId && agent !== 'antigravity' && last) g.sessions[agent] = { id: r.sessionId, seen: last.id, v: PROMPT_VERSION }
   }
 
   function send(text: string): Promise<void> {
@@ -193,7 +217,7 @@ export function createGeneralChat(host: GeneralHost) {
   const find = (proposalId: string) => host.state().messages.find((m) => m.proposal?.id === proposalId)
 
   /** the folder to register, after cloning when that is the option; undefined when it may not go on */
-  async function prepare(p: GeneralProposal, o: Exclude<GeneralOption, { kind: 'forward' }>): Promise<string | undefined> {
+  async function prepare(p: GeneralProposal, o: Extract<GeneralOption, { kind: 'open' | 'clone' }>): Promise<string | undefined> {
     const dir = o.kind === 'open' ? o.path : o.dest
     const why = host.blocked(host.state().agent, dir) ?? (o.kind === 'open' && !host.isDir(dir) ? `A pasta não existe mais: ${dir}` : undefined)
     if (why) {
@@ -217,6 +241,23 @@ export function createGeneralChat(host: GeneralHost) {
     return dir
   }
 
+  /** makes the folder and registers it; there is no request to forward */
+  function createNew(m: GeneralMessage, p: GeneralProposal, o: Extract<GeneralOption, { kind: 'create' }>): void {
+    const why = host.blocked(host.state().agent, o.path)
+    const made = why ? { error: why } : host.createFolder(o.path)
+    if ('error' in made) {
+      p.state = 'failed'
+      fail(made.error)
+      return
+    }
+    const id = host.addProject(made.path)
+    const project = host.projects().find((x) => x.id === id)
+    if (!project) throw new Error('o projeto não foi cadastrado')
+    project.archivedAt = undefined
+    m.route = { projectId: id, projectName: project.name, created: true }
+    p.state = 'done'
+  }
+
   async function confirm(proposalId: string, index: number): Promise<void> {
     const m = find(proposalId)
     const p = m?.proposal
@@ -225,6 +266,7 @@ export function createGeneralChat(host: GeneralHost) {
     // taken before anything runs, so a second click finds nothing to do
     p.state = 'running'
     try {
+      if (o.kind === 'create') return createNew(m, p, o)
       let id: string
       if (o.kind === 'forward') id = o.projectId
       else {

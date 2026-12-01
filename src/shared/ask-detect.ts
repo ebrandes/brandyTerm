@@ -2,9 +2,12 @@
 import { cap, parseOptions, question } from './ask-options.ts'
 import type { AskQuestion } from './ask-types.ts'
 import { freeTextQuestions } from './ask-free-text.ts'
+import { contextOf } from './ask-context.ts'
 
 const QUESTION_LINE = /^\s*PERGUNTA:\s*(.+)$/i
 const OPTIONS_LINE = /^\s*OPCOES:\s*(.+)$/i
+const WHY_LINE = /^\s*MOTIVO:\s*(.+)$/i
+const EFFECTS_LINE = /^\s*EFEITOS:\s*(.+)$/i
 const MAX_QUESTIONS = 8
 const FENCE = /^\s*(```|~~~)/
 const SUMMARY_LINE = /^\s*RESUMO:/im
@@ -23,19 +26,36 @@ function proseLines(text: string): string[] {
   })
 }
 
-/** one question per PERGUNTA: line, each with the OPCOES: that comes before the next one */
+interface Found {
+  text: string
+  options?: string
+  why?: string
+  effects?: string
+}
+
+/** one question per PERGUNTA: line, each with the MOTIVO:, OPCOES: and EFEITOS: before the next one */
 function structured(lines: string[]): AskQuestion[] {
-  const found: { text: string; options?: string }[] = []
+  const found: Found[] = []
   let early: string | undefined
   for (const line of lines) {
     const q = QUESTION_LINE.exec(line)
     const o = OPTIONS_LINE.exec(line)
+    const last = found.at(-1)
     if (q) found.push({ text: q[1] })
-    else if (o && found.length) found[found.length - 1].options ??= o[1]
+    else if (o && last) last.options ??= o[1]
     else if (o) early ??= o[1]
+    else if (last) {
+      last.why ??= WHY_LINE.exec(line)?.[1]
+      last.effects ??= EFFECTS_LINE.exec(line)?.[1]
+    }
   }
   if (found.length === 1) found[0].options ??= early
-  return found.map((f) => question(f.text, f.options ? parseOptions(f.options) : undefined))
+  const context = found.length ? contextOf(lines) : undefined
+  return found.map((f, i) => ({
+    ...question(f.text, f.options ? parseOptions(f.options, f.effects) : undefined),
+    ...(f.why ? { why: cap(f.why.trim()) } : {}),
+    ...(i === 0 && context ? { context } : {})
+  }))
 }
 
 function closingQuestion(text: string, lines: string[]): AskQuestion[] {

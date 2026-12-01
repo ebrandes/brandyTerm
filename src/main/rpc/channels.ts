@@ -7,6 +7,7 @@ export const RULES = {
   'commands:list': 'pass',
   'fs:list': 'pass',
   'thread:cancel': 'pass',
+  'thread:interrupt': 'pass',
   'thread:approve': 'pass',
   'thread:resolve': 'pass',
   'thread:report': 'pass',
@@ -57,6 +58,7 @@ export const RULES = {
   'skills:toggle': 'deny',
   'skills:installMissing': 'deny',
   'skills:setLibrary': 'deny',
+  'skills:refresh': 'deny',
   // only the owner decides which projects other machines may see
   'project:set-remote-hidden': 'deny',
   // only the owner unlocks a project on this machine

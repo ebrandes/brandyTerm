@@ -8,3 +8,9 @@ export const LOCAL_NET = [
   'features.network_proxy.enabled=true',
   'features.network_proxy.allow_local_binding=true'
 ]
+
+/**
+ * The same sandbox with the project's "permitir tudo": writes stay inside the project, and with no
+ * network proxy the commands reach the internet (railway, gh, npm).
+ */
+export const OPEN_NET = ['sandbox_workspace_write.network_access=true']

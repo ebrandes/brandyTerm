@@ -121,6 +121,7 @@ export function discoverPlugins(): PluginInfo[] {
     const best = own ?? cached(w)
     let note: string
     if (best && w.scanner) note = 'revisa cada plugin antes da instalação'
+    else if (best && w.kind === 'mcp') note = 'só as skills carregam nas threads do Claude; o MCP não inicia (cadastre em Conectores)'
     else if (best) note = own ? 'incluído no BrandyTerm, carregado em todas as threads do Claude' : 'carregado em todas as threads do Claude'
     else note = w.optional ? 'opcional; clique para instalar' : 'não encontrado; rode npm run plugins'
     const coverage = w.id === 'tokeneconomizer' ? economizerHealth(w, best?.dir) : undefined

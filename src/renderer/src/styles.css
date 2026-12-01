@@ -61,6 +61,8 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 .chip.why { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 /* only vertical: wide content (code, tables) scrolls inside its own box, never the whole chat */
 .chat-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 20px 6px 12px 0; display: flex; flex-direction: column; gap: 22px; }
+.show-earlier { align-self: center; flex: none; font-size: 12.5px; padding: 5px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text-soft); }
+.show-earlier:hover { color: var(--text); background: var(--card-hi); }
 .empty { color: var(--muted); font-size: 14px; margin: auto; text-align: center; max-width: 340px; }
 .empty.small { text-align: left; margin: 0; font-size: 13px; line-height: 1.5; }
 .msg { display: flex; gap: 12px; align-items: flex-start; }
@@ -98,6 +100,9 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 .summary + .summary { border-top: 1px solid var(--line); }
 .summary-title { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
 .summary-text { font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.summary-line { font-size: 12.5px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+.summary-line strong { font-weight: 600; color: var(--text-soft); }
+.summary-line.needs-you strong { color: var(--yellow); }
 .sep { color: var(--faint); margin: 0 2px; }
 .agent-badge { flex: none; display: grid; place-items: center; border-radius: 9px; background: var(--card-hi); }
 .agent-badge.md { width: 32px; height: 32px; }
@@ -122,6 +127,7 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 .steps { font-size: 12.5px; color: var(--muted); }
 .steps summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 5px; padding: 2px 0; user-select: none; }
 .steps summary::-webkit-details-marker { display: none; }
+.steps-used { min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .steps summary:hover { color: var(--text); }
 .steps .chev { transition: transform .15s; flex: none; }
 .steps[open] .chev { transform: rotate(90deg); }
@@ -130,9 +136,6 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 .steps li { flex: none; font-family: 'JetBrains Mono','Cascadia Code',Consolas,monospace; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .working { display: flex; align-items: center; gap: 9px; color: var(--yellow); font-size: 13px; }
 .working.pad { padding-left: 44px; }
-.run-head { display: flex; flex-direction: column; gap: 3px; }
-.run-now { padding-left: 23px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.run-head .plan-count { font-size: 12.5px; margin-left: 0; }
 
 .composer { margin-top: 6px; display: flex; align-items: flex-end; gap: 4px; border: 1px solid var(--line-hi); border-radius: 14px; background: var(--panel); padding: 8px 8px 8px 16px; transition: border-color .15s, box-shadow .15s; }
 .composer:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }

@@ -161,6 +161,7 @@ export function reopenArchived(dir: string, p: Project, threadId: string, now = 
   if (!t) return undefined
   t.restoredAt = now.toISOString()
   t.approval = undefined
+  t.using = undefined
   t.todos ??= []
   t.steps ??= []
   // keep creation order: the overview lists threads newest first

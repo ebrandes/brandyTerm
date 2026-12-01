@@ -27,7 +27,7 @@ function rig(results: (RunResult | Promise<RunResult>)[], over: Partial<Thread> 
     pluginsFor: () => [],
     msg: (author, text, extra) => ({ id: String(Math.random()), author, text, time: '', ...extra }) as Message,
     touch: () => {},
-    reporter: { cancel: () => log.push('reporter.cancel'), afterRun: () => log.push('reporter.afterRun') },
+    reporter: { cancel: () => log.push('reporter.cancel'), afterRun: () => log.push('reporter.afterRun'), complete: () => false },
     finished: (_p, _t, direct) => (log.push('finished'), finished.push(direct)),
     pump: () => log.push('pump')
   }
@@ -170,7 +170,7 @@ test('project allow-all is read at each request: turning it on or off reaches a 
   assert.equal(await r.outcome(), 'card')
 })
 
-test('project allow-all does not change how codex is launched', () => {
-  const launch = (allowAll?: boolean) => JSON.parse(JSON.stringify(live('codex', allowAll).runs[0]))
-  assert.deepEqual(launch(true), launch(undefined))
+test('the run is launched with the project allow-all: codex opens the network from it', () => {
+  const launch = (allowAll?: boolean) => live('codex', allowAll).runs[0]
+  assert.deepEqual([launch(true).allowAll, launch(false).allowAll, launch(undefined).allowAll], [true, false, false])
 })

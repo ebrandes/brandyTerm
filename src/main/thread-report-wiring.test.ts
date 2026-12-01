@@ -12,7 +12,7 @@ type Call = [Project, Thread, string, (() => void)?]
 
 function fake(result: boolean) {
   const calls: Call[] = []
-  const t = { id: 't1', title: 'T', agent: 'claude', state: 'done', resolved: true, summary: 'feito' } as Thread
+  const t = { id: 't1', title: 'T', agent: 'claude', state: 'done', resolved: true, summary: 'feito', messages: [] as Message[] } as unknown as Thread
   const p = { id: 'p1', messages: [] as Message[], threads: [t] } as unknown as Project
   const engine = {
     state: { projects: [p] },

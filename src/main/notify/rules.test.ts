@@ -12,6 +12,14 @@ const msg = (author: Message['author'], text: string, over: Partial<Message> = {
   ({ id: `m${++n}`, author, text, time: '', ...over })
 const kinds = (events: { kind: string }[]) => events.map((e) => e.kind)
 
+test('o card de pergunta sair do chat não engole o aviso da próxima resposta do coordenador', () => {
+  const tracker = createTracker()
+  const p = project([], [msg('coordinator', 'Abri.'), msg('agent', 'card')])
+  tracker.observe([p])
+  p.messages = [p.messages[0], msg('coordinator', 'Tudo pronto.')]
+  assert.deepEqual(kinds(tracker.observe([p])), ['done'])
+})
+
 test('o primeiro estado visto só vira base: nada no boot nem ao restaurar', () => {
   const tracker = createTracker()
   const p = project(

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { AGENT_NAMES, EFFORT_LABEL, type Project, type Thread } from '../types'
 import { AgentBadge } from './AgentBadge'
+import { UsageChips } from './UsageChips'
 import { api } from '../api'
 import { contextLabel, contextShare, runHealth, silenceText, useNow, type RunHealth } from '../health'
 import { retiredLabel } from '../../../shared/thread-retire.ts'
@@ -38,6 +39,8 @@ function status(t: Thread, health?: RunHealth): { label: string; tone: Tone } {
   if (t.retired) return { label: retiredLabel(t).replace(/^./, (c) => c.toUpperCase()), tone: 'idle' }
   if (t.approval) return { label: 'Aprovar ação', tone: 'wait' }
   if (health?.state === 'sem-sinal') return { label: health.toolSecs === undefined ? 'Parada?' : 'Sem sinal', tone: 'wait' }
+  if (health?.state === 'ativo-quieto')
+    return { label: `Rodando há ${Math.floor((health.toolSecs ?? health.silentSecs) / 60)} min · processo ativo`, tone: 'run' }
   if (health?.state === 'longo') return { label: `Comando longo · ${Math.floor(health.toolSecs! / 60)} min`, tone: 'run' }
   if (t.state === 'done' && t.pending) return { label: 'Pendente', tone: 'wait' }
   return STATE[t.state]
@@ -182,6 +185,7 @@ function Card({ t, project, selected, onSelect, onCancel }: Props) {
           </span>
         )}
       </div>
+      <UsageChips t={t} compact />
 
       {todos.length > 0 && open && (
         <div className="tcard-bar" aria-hidden="true">

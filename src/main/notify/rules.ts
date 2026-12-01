@@ -19,8 +19,8 @@ interface ThreadSeen {
 
 interface ProjectSeen {
   threads: Map<string, ThreadSeen>
-  /** last chat message already judged; it only advances while the coordinator is idle */
-  lastMessage: string | undefined
+  /** tail of the chat already judged; it only advances while the coordinator is idle */
+  judged: string[]
 }
 
 const ACTIVE = new Set<Thread['state']>(['queued', 'running', 'waiting'])
@@ -52,10 +52,13 @@ function coordinatorKind(fresh: Message[]): NotifyKind | null {
   return asks(answer.text) ? 'waiting' : 'done'
 }
 
-/** messages after `last`; null when `last` is gone (history replaced: nothing to compare with) */
-function since(messages: Message[], last: string | undefined): Message[] | null {
-  if (last === undefined) return messages
-  for (let i = messages.length - 1; i >= 0; i--) if (messages[i].id === last) return messages.slice(i + 1)
+/** answered question cards leave the chat: a few ids are kept so the point reached is not lost */
+const tail = (messages: Message[]): string[] => messages.slice(-5).map((m) => m.id)
+
+/** messages after the newest judged one; null when all are gone (history replaced: nothing to compare with) */
+function since(messages: Message[], judged: string[]): Message[] | null {
+  if (!judged.length) return messages
+  for (let i = messages.length - 1; i >= 0; i--) if (judged.includes(messages[i].id)) return messages.slice(i + 1)
   return null
 }
 
@@ -77,15 +80,14 @@ export function createTracker() {
           const kind = old && threadKind(old, now)
           if (kind) events.push({ kind, ...base, threadId: t.id, threadTitle: t.title })
         }
-        let lastMessage = before?.lastMessage
-        if (!before) lastMessage = p.messages.at(-1)?.id
-        else if (!p.busy) {
-          const fresh = since(p.messages, before.lastMessage)
+        let judged = before?.judged ?? tail(p.messages)
+        if (before && !p.busy) {
+          const fresh = since(p.messages, before.judged)
           const kind = fresh && coordinatorKind(fresh)
           if (kind) events.push({ kind, ...base })
-          lastMessage = p.messages.at(-1)?.id
+          judged = tail(p.messages)
         }
-        next.set(p.id, { threads, lastMessage })
+        next.set(p.id, { threads, judged })
       }
       seen = next
       return events

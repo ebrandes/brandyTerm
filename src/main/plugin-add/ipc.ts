@@ -8,9 +8,9 @@ import { diagLog } from '../diag-log.ts'
 import { discoverPlugins, OWN_PLUGIN_NAMES } from '../plugins.ts'
 import { registry } from '../rpc/registry.ts'
 import { ruleOf } from '../rpc/channels.ts'
-import { loadUserPlugins, setUserPlugin, userPluginsState } from '../user-plugins.ts'
+import { setUserPlugin, userPluginsState } from '../user-plugins.ts'
 import { toggle } from '../skills/view.ts'
-import { refreshSkills, toggleDeps } from '../skills/wiring.ts'
+import { reloadSkills, toggleDeps } from '../skills/wiring.ts'
 import { createAddSession, type InstallArgs } from './session.ts'
 import { asyncGit } from './git.ts'
 import { install, remove, type ActionDeps } from './actions.ts'
@@ -40,9 +40,7 @@ export function registerPluginAddIpc({ engine, getWin, pushState, userData }: Pl
     session,
     setOn: setUserPlugin,
     refresh: () => {
-      loadUserPlugins()
-      engine.state.userPlugins = userPluginsState()
-      refreshSkills(engine)
+      reloadSkills(engine)
       pushState()
     },
     projects: () => engine.state.projects,

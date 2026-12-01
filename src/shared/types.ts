@@ -6,9 +6,12 @@ import type { ConnectorsState, ThreadLogin } from './connectors.ts'
 import type { ProjectSkillsView } from './skills.ts'
 import type { AgentCoverage } from './plugin-health.ts'
 import type { QueuedMessage } from './queued-message.ts'
+import type { ThreadWatch } from './thread-watch.ts'
+import type { ThreadLife } from './thread-life.ts'
 import type { RunTool } from './run-activity.ts'
 import type { AccountsState } from './account-types.ts'
 import type { AppSettings } from './app-settings.ts'
+import type { UsageCount, UsageRef } from './usage.ts'
 
 export type { CatalogItem, ProjectSkillsView, SkillRow, SkillsList } from './skills.ts'
 export type { AccountsState, ClaudeAccount, LimitWindow } from './account-types.ts'
@@ -45,6 +48,9 @@ export interface Summary {
   title: string
   text: string
   threadId?: string
+  /** what is still open, and what the user has to do; absent in older messages */
+  pending?: string
+  needsYou?: string
 }
 
 /** A file the user pasted, dropped or picked; stored under the app's data folder. */
@@ -113,7 +119,7 @@ export interface ToolApproval {
   detail?: string
   /** label of the "always" button: what it will allow from now on */
   always?: string
-  /** a connector call: the card shows the connector's name; "permitir tudo" does not cover it */
+  /** a connector call: the card shows the connector's name; the thread's "permitir tudo" does not cover it, the project's does */
   connector?: { name: string; tool: string }
   createdAt: string
 }
@@ -139,6 +145,10 @@ export interface ThreadPlan {
 }
 
 export interface Thread {
+  /** MCP connectors, skills and plugins in use by the current run */
+  using?: UsageRef[]
+  /** what this thread has used so far, with how many times */
+  used?: UsageCount[]
   queued?: QueuedMessage[]
   tier?: Tier
   /** `pesado+`: a `pesado` thread that failed was replaced by this one */
@@ -163,8 +173,12 @@ export interface Thread {
   skillsTask?: 'init' | 'refresh' | 'install'
   /** execution plan of the current run (TodoWrite / plan tool) */
   todos: Todo[]
-  /** short log of actions of the current run */
+  /** short log of actions of the current run (only the last ones) */
   steps: string[]
+  /** how many actions the run has had, the dropped ones included */
+  stepCount?: number
+  /** the watcher's warning while the run looks stuck */
+  watch?: ThreadWatch
   /** start of the current run: media changed after it becomes artifact cards */
   runAt?: string
   /** files the thread created or edited, newest last (artifact cards) */
@@ -188,6 +202,8 @@ export interface Thread {
   tool?: RunTool
   /** last thing the run actually did (tool start or end, plan, text), unlike a bare heartbeat */
   activityAt?: string
+  /** signs of life of the run's processes, while the watcher has a reason to look */
+  life?: ThreadLife
   /** claude: the session's task list, so a resumed turn can update tasks created before it */
   tasks?: Todo[]
   /** context window of the last call: tokens in use and the model's limit */
@@ -244,7 +260,7 @@ export interface Project {
   archived?: { count: number; usage: Usage }
   /** never shown to remote devices */
   remoteHidden?: boolean
-  /** the user's "permitir tudo": its threads run commands and edits without asking (connectors still ask). Per machine, never in settings.json */
+  /** "permitir tudo", on unless the user turned it off (false): its threads ask nothing, connectors included, and codex reaches the internet. Per machine, never in settings.json */
   allowAll?: boolean
   /** the user archived the project: listed under "Arquivados" at the end of the sidebar (the folder is untouched) */
   archivedAt?: string

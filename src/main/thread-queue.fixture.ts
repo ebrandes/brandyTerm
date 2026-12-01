@@ -35,7 +35,7 @@ export function queueRig(results: (RunResult | Promise<RunResult>)[], over: Part
     pluginsFor: () => [],
     msg: (author, text, extra) => ({ id: String(++id), author, text, time: '', ...extra }) as Message,
     touch: () => {},
-    reporter: { cancel: () => log.push('reporter.cancel'), afterRun: () => log.push('reporter.afterRun') },
+    reporter: { cancel: () => log.push('reporter.cancel'), afterRun: () => log.push('reporter.afterRun'), complete: () => false },
     finished: (_p, _t, direct) => (log.push('finished'), finished.push(direct)),
     pump: () => log.push('pump')
   }

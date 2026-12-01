@@ -5,8 +5,11 @@ import { filesOf, formatSize, type PendingFile } from '../attach'
 import { ImageMarkup } from './ImageMarkup'
 import { SlashMenu, matchCommands } from './SlashMenu'
 import { MentionMenu } from './MentionMenu'
+import { CommandPanel, PanelAddDialog, type PanelContext } from './CommandPanel'
+import { panelOfSuggestion, parsePanelCommand, withPanelCommands, type PanelKind } from '../../../shared/panel-commands'
 import { useMention } from '../mention'
 import { api } from '../api'
+import { useEscCancel, type StopTarget } from '../use-esc-cancel'
 import './attach.css'
 
 interface Props {
@@ -23,10 +26,14 @@ interface Props {
   onSend: () => void
   /** the owning machine is unreachable: the box is locked and shows this instead of the placeholder */
   offline?: string
+  /** the running thread this box talks to: Esc twice cancels it */
+  stop?: StopTarget
+  /** enables "/plugins", "/skills" and "/mcps": a window listing what is at hand, nothing is sent */
+  panels?: PanelContext
 }
 
 /** Message box: Enter sends, Shift+Enter breaks the line, paste/drop files, "/" opens the command menu, "@" the file menu. */
-export function Composer({ projectId, target, draft, onDraft, files, onAddFiles, onRemoveFile, onMarked, sending, error, onSend, offline }: Props) {
+export function Composer({ projectId, target, draft, onDraft, files, onAddFiles, onRemoveFile, onMarked, sending, error, onSend, offline, stop, panels }: Props) {
   const box = useRef<HTMLTextAreaElement>(null)
   const anyFile = useRef<HTMLInputElement>(null)
   const imageFile = useRef<HTMLInputElement>(null)
@@ -35,20 +42,29 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
   const [menuOff, setMenuOff] = useState(false)
   const [marking, setMarking] = useState<string | null>(null)
   const mention = useMention(projectId, draft, onDraft, box)
+  // tied to the box it was opened in: switching thread or project closes it
+  const boxKey = `${projectId}|${panels?.threadId ?? ''}`
+  const [opened, setOpened] = useState<{ kind: PanelKind; at: string } | null>(null)
+  const panel = opened?.at === boxKey && !draft ? opened.kind : null
+  const [adding, setAdding] = useState<PanelKind | null>(null)
 
   // the menu is open while the first word is a "/command" being typed
   const query = /^\/([\w:.-]*)$/.exec(draft)?.[1]
   const typing = query !== undefined
-  // re-read on every menu open: plugins can be turned on/off for threads meanwhile
+  // re-read on every menu open and when skills or plugins change: /skills stays current with the panel open
+  const installed = panels?.source.userPlugins
+  const projectSkills = panels?.source.projectSkills?.[projectId]
   useEffect(() => {
     let alive = true
     void api.listCommands(projectId).then((c) => alive && setCommands(c))
     return () => {
       alive = false
     }
-  }, [projectId, typing])
+  }, [projectId, typing, installed, projectSkills])
 
-  const matches = useMemo(() => (query === undefined ? [] : matchCommands(commands, query)), [commands, query])
+  const withPanels = !!panels
+  const offered = useMemo(() => (withPanels ? withPanelCommands(commands) : commands), [commands, withPanels])
+  const matches = useMemo(() => (query === undefined ? [] : matchCommands(offered, query)), [offered, query])
   const menuOpen = query !== undefined && !menuOff && matches.length > 0
   const mentionOpen = mention.open && !menuOpen // one menu at a time
   useEffect(() => {
@@ -63,11 +79,30 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`
   }, [draft])
 
+  // the menus own Esc while open, and a draft being typed is never next to a cancel
+  const esc = useEscCancel(menuOpen || mentionOpen || draft.trim() ? undefined : stop)
+
   const complete = (c: SlashCommand) => {
     onDraft(`/${c.name} `)
     box.current?.focus()
   }
+  const openPanel = (kind: PanelKind) => {
+    onDraft('')
+    setOpened({ kind, at: boxKey })
+    box.current?.focus()
+  }
+  const choose = (c: SlashCommand) => {
+    const kind = panels && panelOfSuggestion(c)
+    if (kind) openPanel(kind)
+    else complete(c)
+  }
   const canSend = !offline && !sending && (!!draft.trim() || files.length > 0)
+  // every way of sending goes through here, so a window command never reaches the model
+  const submit = () => {
+    const kind = panels && parsePanelCommand(draft)
+    if (kind) openPanel(kind)
+    else if (canSend) onSend()
+  }
 
   const key = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (mentionOpen && mention.onKey(e)) return
@@ -80,16 +115,17 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
       }
       if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && matches[pick] && `/${matches[pick].name}` !== draft.trim())) {
         e.preventDefault()
-        return complete(matches[pick])
+        return e.key === 'Tab' ? complete(matches[pick]) : choose(matches[pick])
       }
       if (e.key === 'Escape') {
         e.preventDefault()
         return setMenuOff(true)
       }
     }
+    if (esc.onKey(e)) return
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
-      if (canSend) onSend()
+      submit()
     }
   }
 
@@ -101,7 +137,20 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
 
   return (
     <div className="composer-wrap">
-      {menuOpen && <SlashMenu items={matches} active={pick} onHover={setPick} onPick={complete} />}
+      {menuOpen && <SlashMenu items={matches} active={pick} onHover={setPick} onPick={choose} />}
+      {panel && panels && (
+        <CommandPanel
+          {...panels}
+          kind={panel}
+          commands={commands}
+          onClose={() => setOpened(null)}
+          onAdd={() => {
+            setOpened(null)
+            setAdding(panel)
+          }}
+        />
+      )}
+      {adding && <PanelAddDialog kind={adding} projectId={projectId} onClose={() => setAdding(null)} />}
       {mentionOpen && <MentionMenu items={mention.items} active={mention.pick} onHover={mention.setPick} onPick={mention.insert} />}
       {files.length > 0 && (
         <div className="tray" aria-label="Anexos">
@@ -135,7 +184,7 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
         className={`composer${offline ? ' offline' : ''}`}
         onSubmit={(e) => {
           e.preventDefault()
-          if (canSend) onSend()
+          submit()
         }}
       >
         <textarea
@@ -144,6 +193,7 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
           disabled={!!offline}
           value={draft}
           onChange={(e) => {
+            setOpened(null)
             onDraft(e.target.value)
             mention.sync(e)
           }}
@@ -171,6 +221,11 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
         </button>
       </form>
       {error && <div className="composer-error">{error}</div>}
+      {esc.armed && (
+        <div className="composer-hint" role="status">
+          Esc de novo para cancelar a thread
+        </div>
+      )}
       {marked && (
         <ImageMarkup
           item={marked}

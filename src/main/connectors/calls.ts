@@ -25,7 +25,8 @@ export interface CallsDeps {
   hub: Pick<ConnectorHub, 'tools' | 'call'>
   login: Pick<LoginBroker, 'needsLogin' | 'require'>
   approvals: {
-    ask(t: Thread, a: ApprovalAsk): Promise<ApprovalDecision>
+    /** `projectAll`: the project's "permitir tudo", which answers without a card */
+    ask(t: Thread, a: ApprovalAsk, projectAll?: boolean): Promise<ApprovalDecision>
     /** release the other pending cards for a connector tool the user allowed for good */
     releaseConnector(connectorId: string, tool: string): void
   }
@@ -34,6 +35,8 @@ export interface CallsDeps {
   /** name of an online machine that has a connector with this name */
   elsewhere(name: string): string | undefined
   notify(r: ThreadRef, text: string): void
+  /** a connector call is about to run in the thread; returns what to call when it ends */
+  using?(t: Thread, connector: string): () => void
   holdMs?: number
 }
 
@@ -67,12 +70,12 @@ export function createCalls(d: CallsDeps): GwHandler {
     return now
   }
 
-  async function approve(c: Connector, t: Thread, tool: string, args: unknown, dl: Deadline): Promise<void> {
+  async function approve(c: Connector, p: Project, t: Thread, tool: string, args: unknown, dl: Deadline): Promise<void> {
     if (c.alwaysAllow.includes(tool)) return
     const detail = detailOf(args)
     const input = args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>) : {}
     const answer = await hold(
-      s => d.approvals.ask(t, { tool: `mcp__${c.id}__${tool}`, input, summary: `${c.name} · ${tool}`, detail, connector: { id: c.id, name: c.name, tool }, signal: s }),
+      s => d.approvals.ask(t, { tool: `mcp__${c.id}__${tool}`, input, summary: `${c.name} · ${tool}`, detail, connector: { id: c.id, name: c.name, tool }, signal: s }, !!p.allowAll),
       dl,
     )
     if (answer === 'deny') throw new Error('Chamada negada pelo usuário')
@@ -115,10 +118,11 @@ export function createCalls(d: CallsDeps): GwHandler {
       const tools = await withLogin(c, ref, dl, retry, x => d.hub.tools(x, signal))
       if (req.op === 'tools') return toolsText(tools.map(x => ({ name: x.name, description: x.description, inputSchema: x.inputSchema })))
       if (signal.aborted) throw new Error(CANCELLED)
-      await approve(still(c), t, req.tool!, req.args, dl)
+      await approve(still(c), p, t, req.tool!, req.args, dl)
       // a cancel that lands with Permitir still wins: the call never starts
       if (signal.aborted) throw new Error(CANCELLED)
-      const res = await withLogin(c, ref, dl, retry, x => d.hub.call(x, req.tool!, req.args, signal))
+      const ended = d.using?.(t, c.name)
+      const res = await withLogin(c, ref, dl, retry, x => d.hub.call(x, req.tool!, req.args, signal)).finally(() => ended?.())
       const text = resultText(res.content)
       if (res.isError) throw new Error(text)
       return text

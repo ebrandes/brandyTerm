@@ -38,7 +38,6 @@ export function bindApplyPending(host: QueueHost, queue: Queue, conclude: Conclu
     if (!p || !t || !question || !asksForApply({ question: question.text, more: question.more })) return
     if (queue.list().some((i) => i.status === 'approval' && i.projectId === p.id && i.threadId === t.id)) return
     const label = LABEL[item.unsettled!]
-    p.messages.push(host.msg('system', `Pendência da thread “${t.title}” resolvida: ${label}.`))
     concludeThread(conclude, p, t, label)
   }
 

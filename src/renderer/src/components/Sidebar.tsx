@@ -161,7 +161,7 @@ export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugi
       <ConnectorsSection state={connectors} projects={projects} active={viewed} viewing={viewed?.machine?.remote ? viewed.machine : undefined} />
 
       {projectSkills && viewed?.path ? (
-        <ProjectSkillsPanel view={projectSkills} added={added.map((p) => p.id)} projectId={viewed.id} projectName={viewed.name} library={settings?.skillsLibrary ?? DEFAULT_LIBRARY} />
+        <ProjectSkillsPanel view={projectSkills} added={added.map((p) => p.id)} projectId={viewed.id} projectName={viewed.name} library={settings?.skillsLibrary ?? DEFAULT_LIBRARY} remote={!!viewed.machine?.remote} />
       ) : (
         userPlugins && <UserPluginsPanel state={userPlugins} />
       )}

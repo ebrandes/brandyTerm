@@ -2,7 +2,11 @@ import { markSent } from '../shared/thread-report-state.ts'
 import type { Message, Project, Summary, Thread } from '../shared/types.ts'
 import { buildSynthesisPrompt } from './coordinator.ts'
 import type { Engine } from './engine.ts'
-import { remember, rotateSession } from './coordinator-memory.ts'
+import { promisesAction } from './plan-check.ts'
+import { withNotes } from './plan-dispatch.ts'
+import { stableBlock } from './memory.ts'
+import { holdStable, remember, rotateSession, stableChanged } from './coordinator-memory.ts'
+import { threadSummary } from './summary-parts.ts'
 
 const TERMINAL = new Set(['done', 'failed', 'cancelled', 'interrupted'])
 
@@ -10,7 +14,7 @@ const TERMINAL = new Set(['done', 'failed', 'cancelled', 'interrupted'])
 export function reportDirect(engine: Engine, p: Project, t: Thread): void {
   const text = t.state === 'done' ? `A thread “${t.title}” respondeu.` : `A thread “${t.title}” falhou: ${t.note}`
   const summaries: Summary[] | undefined =
-    t.state === 'done' && t.summary ? [{ agent: t.agent, title: t.title, text: t.summary, threadId: t.id }] : undefined
+    t.state === 'done' && t.summary ? [threadSummary(t, t.summary)] : undefined
   const post = (): void => {
     const message = engine.msg('agent', text, { summaries, isError: t.state === 'failed' })
     p.messages.push(message)
@@ -21,6 +25,11 @@ export function reportDirect(engine: Engine, p: Project, t: Thread): void {
   post()
 }
 
+const NOTHING_OPENED = 'Nenhuma thread foi aberta por esta síntese; peça para eu abrir.'
+
+/** a synthesis runs no actions, so one that promises them gets a notice */
+export const synthesisText = (reply: string): string => (promisesAction(reply) ? withNotes(reply, [NOTHING_OPENED]) : reply)
+
 /** When every thread of a request has finished, the coordinator writes one closing answer. */
 export function maybeSynthesize(engine: Engine, p: Project, requestId: string): void {
   const group = p.threads.filter((t) => t.requestId === requestId)
@@ -30,19 +39,21 @@ export function maybeSynthesize(engine: Engine, p: Project, requestId: string): 
   if (group.every((t) => t.state === 'cancelled')) return
   const summaries: Summary[] = group
     .filter((t) => t.state === 'done' || t.state === 'failed')
-    .map((t) => ({ agent: t.agent, title: t.title, text: t.summary ?? t.note ?? '', threadId: t.id }))
+    .map((t) => threadSummary(t, t.summary ?? t.note ?? ''))
   const sending = trackSending(engine, group.filter((t) => t.state === 'done'))
   engine.enqueue(p, async () => {
     try {
-      rotateSession(p)
-      const res = await engine.askCoordinator(p, buildSynthesisPrompt(group, p.path))
+      rotateSession(p, engine.coordAgent(p))
+      const memory = p.path ? stableBlock(p.path) : ''
+      const res = await engine.askCoordinator(p, buildSynthesisPrompt(group, p.path, !p.path || stableChanged(p, p.path)))
+      if (!('error' in res)) holdStable(p, memory)
       if ('error' in res) {
         const message = engine.msg('coordinator', 'As threads terminaram, mas não consegui montar a síntese. Resultado parcial abaixo.', { summaries })
         p.messages.push(message)
         sending.sent(message)
         return engine.fail(p, `O coordenador falhou na síntese. ${res.error}`)
       }
-      const message = engine.msg('coordinator', res.plan.reply, { summaries })
+      const message = engine.msg('coordinator', synthesisText(res.plan.reply), { summaries })
       p.messages.push(message)
       sending.sent(message)
       remember(engine, p, res.plan.memory)

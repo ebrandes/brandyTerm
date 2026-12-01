@@ -4,6 +4,8 @@ interface Props {
   options: string[]
   /** options[0] is the one the agent recommends */
   recommended?: boolean
+  /** what happens with each option, in the same order */
+  effects?: string[]
   /** the chosen option, where choosing does not send right away */
   selected?: string
   disabled?: boolean
@@ -11,7 +13,7 @@ interface Props {
 }
 
 /** The options of a question as a vertical list; the recommended one comes first, with a badge. */
-export function AskOptions({ options, recommended, selected, disabled, onPick }: Props) {
+export function AskOptions({ options, recommended, effects, selected, disabled, onPick }: Props) {
   if (!options.length) return null
   return (
     <div className="ask-opts" role="list" aria-label="Opções">
@@ -28,12 +30,16 @@ export function AskOptions({ options, recommended, selected, disabled, onPick }:
               aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
             >
               <span className="ask-num" aria-hidden>{i + 1}</span>
-              <span className="ask-label">{o}</span>
+              <span className="ask-label">
+                {o}
+                {effects?.[i] && <span className="ask-effect">{effects[i]}</span>}
+              </span>
               {rec && <span className="ask-badge">Recomendado</span>}
             </button>
           </div>
         )
       })}
+      {!effects?.length && <p className="ask-noeffect">A thread não disse o que muda em cada opção.</p>}
     </div>
   )
 }

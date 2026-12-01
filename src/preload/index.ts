@@ -41,6 +41,7 @@ const api: BrandyApi = {
   listCommands: (id) => ipcRenderer.invoke('commands:list', id),
   listFiles: (a) => ipcRenderer.invoke('fs:list', a),
   cancelThread: (a) => ipcRenderer.invoke('thread:cancel', a),
+  interruptThread: (a) => ipcRenderer.invoke('thread:interrupt', a),
   approveTool: (a) => ipcRenderer.invoke('thread:approve', a),
   reportThread: (a) => ipcRenderer.invoke('thread:report', a),
   resolveThread: (a) => ipcRenderer.invoke('thread:resolve', a),
@@ -71,6 +72,7 @@ const api: BrandyApi = {
   setUserPlugin: (a) => ipcRenderer.invoke('userPlugins:set', a),
   toggleSkill: (a) => ipcRenderer.invoke('skills:toggle', a),
   installMissingSkills: (a) => ipcRenderer.invoke('skills:installMissing', a),
+  refreshSkills: () => ipcRenderer.invoke('skills:refresh'),
   setSkillsLibrary: (a) => ipcRenderer.invoke('skills:setLibrary', a),
   accounts: {
     activate: (id) => ipcRenderer.invoke('accounts:activate', id),

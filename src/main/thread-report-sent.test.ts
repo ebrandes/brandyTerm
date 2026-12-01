@@ -22,6 +22,7 @@ function setup(t: Thread = thread({ summary: 'feito' })) {
     touch() {},
     fail() {},
     enqueue: (_p: Project, job: () => Promise<void>) => void jobs.push(job),
+    coordAgent: () => 'claude',
     askCoordinator: async () => state.coordinator
   } as unknown as Engine
   const cards = () => p.messages.flatMap((m) => m.summaries ?? []).length

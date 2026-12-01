@@ -2,7 +2,8 @@ import type { Project, Thread } from '../shared/types.ts'
 import type { AgentEvent } from './adapters/types.ts'
 import { addThreadFile } from './artifact-files.ts'
 import { findNewMedia } from './artifact-media.ts'
-import { clearTools, closeTool, liveRun, openTool } from './run-tools.ts'
+import { clearTools, closeTool, countAction, countResult, liveRun, markProgress, openTool, pushStep } from './run-tools.ts'
+import { clearUses, endUse, startUse } from './thread-usage.ts'
 
 /** a context limit is not known before the first result; Claude's default window */
 const DEFAULT_WINDOW = 200_000
@@ -37,12 +38,19 @@ function apply(p: Project, t: Thread, e: AgentEvent, now: Date): boolean {
   if (e.kind === 'alive') return false
   if (e.kind === 'text') {
     did()
+    markProgress(t, now.getTime())
     return false
   }
   if (e.kind === 'tool-end') {
     did()
     closeTool(t, e.id)
+    countResult(t, e.id, e.result, now.getTime())
+    endUse(t, e.id)
     return true
+  }
+  if (e.kind === 'use') {
+    did()
+    return startUse(t, e.use, e.id, e.liveOnly)
   }
   if (e.kind === 'progress') {
     if (e.done) {
@@ -66,6 +74,7 @@ function apply(p: Project, t: Thread, e: AgentEvent, now: Date): boolean {
   }
   if (e.kind === 'todos') {
     did()
+    if (JSON.stringify(t.todos) !== JSON.stringify(e.items)) markProgress(t, now.getTime())
     t.todos = e.items
     if (t.agent === 'claude') t.tasks = e.items
     const cur = e.items.find((i) => i.status === 'in_progress')
@@ -74,6 +83,7 @@ function apply(p: Project, t: Thread, e: AgentEvent, now: Date): boolean {
   }
   if (e.kind === 'done') {
     clearTools(t)
+    clearUses(t)
     // media made by commands (ffmpeg, renders) never goes through Write/Edit
     if (!p.path || !t.runAt) return false
     const before = t.files?.length ?? 0
@@ -90,8 +100,8 @@ function apply(p: Project, t: Thread, e: AgentEvent, now: Date): boolean {
     did()
     const short = shorten(p, e.text)
     if (e.id) openTool(t, e.id, short, now.getTime())
-    t.steps.push(short)
-    if (t.steps.length > 60) t.steps.shift()
+    pushStep(t, short)
+    countAction(t, short, e.signature, e.id)
     if (!t.todos.some((i) => i.status === 'in_progress')) t.note = short
     t.updatedAt = now.toISOString()
     return true

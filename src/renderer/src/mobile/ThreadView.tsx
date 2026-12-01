@@ -9,6 +9,7 @@ import type { HostLink } from './link.ts'
 import type { Go } from './nav.ts'
 import { Scroller } from './Scroller.tsx'
 import { ThreadMark } from './Status.tsx'
+import { UsageChips } from '../components/UsageChips.tsx'
 import { stateLabel, threadQuestions } from './thread-view.ts'
 import { Header, Offline, useAction } from './ui.tsx'
 
@@ -51,6 +52,7 @@ export function ThreadView({ link, project, thread, go, onBack }: {
       <Scroller follow waiting={!!thread.approval || questions.length > 0}>
         <Messages messages={thread.messages} />
         <Activity thread={thread} />
+        <UsageChips t={thread} />
         {!!thread.logins?.length && (
           <p className="m-banner">Esta thread espera um login. Use o botão “Navegador” se a página estiver aberta lá.</p>
         )}

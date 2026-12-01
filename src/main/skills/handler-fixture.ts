@@ -33,6 +33,10 @@ export interface FixtureOpts {
   repoMeta?: SkillsDeps['repoMeta']
   /** stores this machine already knows: name → source repo */
   knownMarkets?: Record<string, string>
+  /** the project's "permitir tudo" */
+  allowAll?: boolean
+  /** replaces the fake answers (the real queue) */
+  approvals?: SkillsDeps['approvals']
 }
 
 export function write(root: string, files: Record<string, string>): void {
@@ -51,7 +55,7 @@ export function fixture(t: { after(fn: () => void): void }, o: FixtureOpts = {})
   if (!o.noLib) mkdirSync(join(paths.lib, '.git'), { recursive: true })
   for (const i of o.itens ?? []) upsertCatalog(paths.lib, i)
   const thread = { id: 't1', skillsTask: o.skillsTask === null ? undefined : (o.skillsTask ?? 'init') } as Thread
-  const p = { id: 'p1', path: project, threads: [thread] } as unknown as Project
+  const p = { id: 'p1', path: project, threads: [thread], allowAll: o.allowAll } as unknown as Project
   const asks: ApprovalAsk[] = []
   const installs: { id: string; item?: CatalogItem }[] = []
   const scans: string[] = []
@@ -72,9 +76,11 @@ export function fixture(t: { after(fn: () => void): void }, o: FixtureOpts = {})
   const deps: SkillsDeps = {
     paths,
     findThread: (r) => (r.threadId === 't1' ? { p, t: thread } : undefined),
-    ask: async (_t, a) => {
-      asks.push(a)
-      return answers.shift() ?? 'allow'
+    approvals: o.approvals ?? {
+      ask: async (_t, a) => {
+        asks.push(a)
+        return answers.shift() ?? 'allow'
+      },
     },
     install: async (id, it) => {
       installs.push({ id, item: it })

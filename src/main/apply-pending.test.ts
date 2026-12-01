@@ -51,7 +51,7 @@ test('approving in the queue resolves the thread that waited on it', async () =>
   assert.match(w.t.summary!, /tema pronto.*Aplicação aprovada por você/)
   assert.deepEqual(w.t.askClosed, { question: QUESTION, label: 'Aplicação aprovada por você' })
   assert.deepEqual(w.calls, ['synthesize r1', 'pump'])
-  assert.match(w.s.project.messages.at(-1)!.text, /Aplicação aprovada por você/)
+  assert.ok(!w.s.project.messages.some((m) => m.text.includes('Aplicação aprovada por você')), 'no echo in the coordinator chat')
   assert.equal(w.q.decisions().length, 0)
   w.end()
 })

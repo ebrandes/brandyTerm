@@ -1,3 +1,4 @@
+import { extractQuestion } from '../shared/ask-question.ts'
 import type { QueuedMessage } from '../shared/queued-message.ts'
 import type { Attachment, Message, Project, Thread } from '../shared/types.ts'
 import type { RunHandle } from './adapters/types.ts'
@@ -25,12 +26,21 @@ export function followUp(p: Project, t: Thread, text: string, atts: Attachment[]
   return { prompt, attachments: fresh && !raw ? [...(t.attachments ?? []), ...atts] : atts }
 }
 
+/** A question no reply carries (found only in the summary) is written down before its answer: the card goes away with it. */
+function recordQuestion(msg: NewMessage, t: Thread): void {
+  const question = t.question?.text
+  const reply = t.messages.findLast((m) => m.author === 'agent' && !m.plan)
+  if (!question || (reply && extractQuestion(reply.text)?.text === question)) return
+  t.messages.push(msg('system', `Pergunta: ${question}`))
+}
+
 /** A message for a thread: it waits in line while the thread is busy (true), else starts a turn with it. */
 export function deliverToThread(msg: NewMessage, p: Project, t: Thread, text: string, atts: Attachment[], raw: boolean, start: (prompt: string, attachments: Attachment[]) => void): boolean {
   if (t.state === 'running' || t.state === 'queued') {
     enqueueMessage(t, { text, attachments: atts, raw })
     return true
   }
+  recordQuestion(msg, t)
   t.messages.push(msg('user', text, { attachments: atts.length ? atts : undefined }))
   t.question = undefined
   const turn = followUp(p, t, text, atts, raw)

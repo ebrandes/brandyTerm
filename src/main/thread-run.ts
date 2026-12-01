@@ -8,10 +8,12 @@ import { zeroUsage } from './new-thread.ts'
 import { afterPlan, execPrompt, inPlan, runSpec } from './phases.ts'
 import { addUsage, runOnce, type RunResult } from './run.ts'
 import { tierOf } from '../shared/thread-quality.ts'
-import { askMessage, settleThread } from './settle.ts'
+import { settleThread } from './settle.ts'
+import { postQuestion, type AskHost } from './ask-complete.ts'
 import { ASK_SYSTEM } from './ask-rule.ts'
 import { applyThreadEvent } from './thread-events.ts'
-import { clearTools } from './run-tools.ts'
+import { clearTools, resetProgress } from './run-tools.ts'
+import { clearUses } from './thread-usage.ts'
 import { createRunLog } from './run-log.ts'
 import { holdAll } from './message-queue.ts'
 import { afterTurn, midTurn, returnUnread, type Sent } from './thread-queue.ts'
@@ -24,7 +26,7 @@ export interface RunHost {
   msg(author: Message['author'], text: string, extra?: Partial<Message>): Message
   touch(): void
   /** silent runs on the thread's session (short report, coordinator question) */
-  reporter: { cancel(threadId: string): void; afterRun(p: Project, t: Thread): void }
+  reporter: { cancel(threadId: string): void; afterRun(p: Project, t: Thread): void } & AskHost['reporter']
   /** the thread stopped (done, waiting, failed or cancelled): report it or synthesize its request */
   finished(p: Project, t: Thread, direct: boolean): void
   /** start what is queued */
@@ -55,8 +57,13 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
   t.note = planning ? 'Planejando…' : 'Iniciando…'
   t.aliveAt = t.activityAt = t.runAt = new Date().toISOString()
   clearTools(t)
+  resetProgress(t, Date.parse(t.runAt))
+  t.watch = undefined
+  t.life = undefined
+  clearUses(t)
   t.todos = []
   t.steps = []
+  t.stepCount = 0
   // the task list belongs to the session: without one to resume, there is nothing to carry over
   if (!t.sessionId) t.tasks = undefined
   const log = createRunLog({ project: p.id, thread: t.id, agent: t.agent, phase: planning ? 'plan' : 'work' })
@@ -75,6 +82,7 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
       tasks: t.tasks,
       ...runSpec(t),
       thread: { projectId: p.id, threadId: t.id },
+      allowAll: !!p.allowAll,
       tag: { kind: planning ? 'plan' : 'work', projectId: p.id, threadId: t.id, tier: tierOf(t) },
       // the wait for the user is not silence from the agent
       approve: (a) =>
@@ -104,17 +112,22 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
       holdAll(t)
       inner.cancel()
     },
-    push: inner.push?.bind(inner)
+    push: inner.push?.bind(inner),
+    pid: () => inner.pid?.()
   }
   host.handles.set(t.id, handle)
   host.touch()
   void result.then((r) => {
     log.end(!!r.done?.ok)
     // cancelled and started again before this run closed: the thread belongs to the new run
-    if (host.handles.get(t.id) !== handle) return
+    // (what it spent is still the thread's)
+    if (host.handles.get(t.id) !== handle) return addUsage(t.usage, r.usage)
     host.handles.delete(t.id)
+    t.watch = undefined
+    t.life = undefined
     host.approvals.drop(t)
     clearTools(t)
+    clearUses(t)
     if (r.sessionId) t.sessionId = r.sessionId
     addUsage(t.usage, r.usage)
     t.updatedAt = new Date().toISOString()
@@ -132,7 +145,7 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
     }
     returnUnread(t, sent)
     const q = settleThread(t, r.done, msg)
-    if (q) p.messages.push(askMessage(t, q, msg))
+    if (q) postQuestion({ msg, touch: () => host.touch(), reporter: host.reporter }, p, t, q, r.done!.text)
     // a good turn with messages waiting goes straight on; only the end of that is the thread stopping
     const more = (prompt: string, files: Attachment[]) => runThread(host, p, t, prompt, direct, files, run)
     if (t.state === 'done' && afterTurn(msg, p, t, more)) return

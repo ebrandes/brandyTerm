@@ -4,6 +4,7 @@ import type { Message, Project } from '../types'
 import { api } from '../api'
 import { canAnswer } from '../../../shared/ask-question.ts'
 import { AskApply } from './AskApply'
+import { AskBlock, AskWho } from './AskContext'
 import { AskOptions, onOptionKeys } from './AskOptions'
 import { AskStepper } from './AskStepper'
 import './ask-card.css'
@@ -31,7 +32,8 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
   const t = project.threads.find((x) => x.id === ask.threadId)
   const open = !stale && canAnswer(t, ask.question)
   const options = ask.options ?? []
-  const questions = ask.more && [{ text: ask.question, options: ask.options, recommended: ask.recommended }, ...ask.more]
+  const first = { text: ask.question, options: ask.options, recommended: ask.recommended, why: ask.why, effects: ask.effects }
+  const questions = ask.more && [first, ...ask.more]
 
   // one send at a time; main drops a second answer to the same card (answerTo: its first question)
   const answer = async (value: string) => {
@@ -77,12 +79,19 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
       )}
     </div>
   )
+  const intro = (
+    <>
+      {head}
+      <AskWho title={ask.title} objective={ask.objective} />
+      <AskBlock label="O que ela estava fazendo" text={ask.context} />
+    </>
+  )
   const failed = error && <p className="ask-error" role="alert">Não consegui enviar a resposta. Tente de novo.</p>
 
   if (questions)
     return (
       <section className="ask" aria-labelledby={qid}>
-        {head}
+        {intro}
         <AskStepper key={ask.question} questions={questions} labelId={qid} sending={sent} onSend={(v) => void answer(v)} />
         {failed}
       </section>
@@ -90,13 +99,14 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
 
   return (
     <section className="ask" aria-labelledby={qid} onKeyDown={(e) => onOptionKeys(e, options, (o) => void answer(o))}>
-      {head}
+      {intro}
       <div className="ask-q" id={qid}>
         <MessageCircleQuestion size={16} aria-hidden />
         <span>{ask.question}</span>
       </div>
+      <AskBlock label="Por que precisa de você" text={ask.why} />
       <AskApply projectId={project.id} threadId={ask.threadId} ask={ask} />
-      <AskOptions options={options} recommended={ask.recommended} disabled={sent} onPick={(o) => void answer(o)} />
+      <AskOptions options={options} recommended={ask.recommended} effects={ask.effects} disabled={sent} onPick={(o) => void answer(o)} />
       <form
         className="ask-form"
         onSubmit={(e) => {

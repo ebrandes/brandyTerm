@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { RECENT_KEEP, memoryForThread, stableMemory, trimRecent, volatileMemory } from './memory-parts.ts'
 
 /**
  * Project memory: one short markdown file per project, `.brandyterm/memoria.md` in the
@@ -79,6 +80,8 @@ export function addNotes(root: string, notes: MemoryNote[]): number {
     if (body.includes(n.text)) continue
     text = `${text.slice(0, at)}${body}\n- ${n.text}\n${next < 0 ? '' : '\n'}${text.slice(end).replace(/^\n+/, '')}`
   }
+  // only here: reading never rewrites the file
+  text = trimRecent(text)
   writeMemory(root, text)
   return text.length
 }
@@ -91,16 +94,32 @@ export function parseNotes(raw: unknown): MemoryNote[] {
   )
 }
 
-export function memoryBlock(root: string): string {
+/** The coordinator's memory, first half: what rarely changes (see memory-parts.ts). */
+export function stableBlock(root: string): string {
   const m = readMemory(root).trim()
-  return m ? `Memória do projeto (${MEMORY_REL}, mantida por você):\n${m}` : `Memória do projeto: (vazia; ${MEMORY_REL} ainda não existe)`
+  return m ? `Memória do projeto (${MEMORY_REL}, mantida por você):\n${stableMemory(m)}` : `Memória do projeto: (vazia; ${MEMORY_REL} ainda não existe)`
+}
+
+/** Second half: Pendências and Recente, which change at every request. */
+export function volatileBlock(root: string): string {
+  const m = volatileMemory(readMemory(root))
+  return m ? `Memória do projeto, parte que muda a cada pedido:\n${m}` : ''
+}
+
+/** sent instead of the stable half when the coordinator's session already holds it */
+export const STABLE_UNCHANGED = 'Memória do projeto: memória estável inalterada nesta sessão (Projeto, Decisões e Mapa valem como já enviados).'
+
+/** What a thread gets of the memory: the parts tied to its objective; '' without memory. */
+export function threadBlock(root: string, objective: string): string {
+  const m = memoryForThread(readMemory(root), objective)
+  return m ? `Memória do projeto (trechos ligados ao objetivo; o restante está em ${MEMORY_REL}):\n${m}` : ''
 }
 
 export const MEMORY_RULES = `- "memory" (opcional): até 6 notas curtas para a memória do projeto, cada uma {section, text} com section em ${SECTIONS.join(' | ')}. Anote só o que vale para conversas futuras: fatos estáveis do projeto, decisões do usuário e o motivo, onde ficam as coisas, o que ficou pendente, e em Recente uma linha do que foi pedido e o resultado. Nada que já esteja na memória; nada temporário. Sem nada novo: memory=[].`
 
 export function consolidatePrompt(text: string): string {
   return `Reescreva a memória de projeto abaixo para caber em ${MEMORY_TARGET} caracteres, mantendo o formato markdown e as seções ${SECTIONS.map((s) => `"## ${s}"`).join(', ')}.
-Junte itens repetidos, corte o que já foi resolvido ou ficou obsoleto, resuma o histórico antigo de "Recente" (mantenha só os 8 mais novos) e preserve decisões e fatos estáveis, com o motivo. Responda SOMENTE com JSON {"memory": "<markdown completo>"}.
+Junte itens repetidos, corte o que já foi resolvido ou ficou obsoleto, resuma o histórico antigo de "Recente" (mantenha só os ${RECENT_KEEP} mais novos) e preserve decisões e fatos estáveis, com o motivo. Responda SOMENTE com JSON {"memory": "<markdown completo>"}.
 
 ${text}`
 }

@@ -56,6 +56,8 @@ export function awaitUser(t: Thread, q: NonNullable<Thread['question']>): void {
 
 /** The card the coordinator chat shows for a thread that waits. */
 export function askMessage(t: Thread, q: NonNullable<Thread['question']>, msg: MakeMsg): Message {
-  const { text: question, ...rest } = q
-  return msg('agent', `A thread “${t.title}” precisa de uma decisão sua.`, { ask: { threadId: t.id, question, ...rest } })
+  const { text: question, preparing, ...rest } = q
+  const objective = t.objective.replace(/\s+/g, ' ').trim()
+  const who = { title: t.title, objective: objective.length > 200 ? objective.slice(0, 199) + '…' : objective }
+  return msg('agent', `A thread “${t.title}” precisa de uma decisão sua.`, { ask: { threadId: t.id, question, ...rest, ...who } })
 }

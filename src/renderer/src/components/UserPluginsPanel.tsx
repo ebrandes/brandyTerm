@@ -3,6 +3,7 @@ import type { UserPlugin, UserPluginsState } from '../types'
 import { api } from '../api'
 import { countLine as summary, viewPlugins } from '../plugin-list'
 import { SideSection } from './SideSection'
+import { RefreshSkillsButton } from './RefreshSkillsButton'
 import { Toggle } from './Toggle'
 import { RemoveAddedButton } from '../plugins/RemoveAddedButton'
 import './userplugins.css'
@@ -24,6 +25,7 @@ function Row({ p }: { p: UserPlugin }) {
         <span className="up-name">
           {p.name}
           {p.hooks && <span className="up-tag warn" title={HOOKS_TIP}>hooks</span>}
+          {p.mcp && <span className="up-tag warn" title="O MCP deste plugin não inicia nas threads. Para usá-lo, cadastre o servidor em Conectores.">MCP não inicia</span>}
         </span>
         <span className="up-sub">{summary(p)}</span>
       </span>
@@ -42,7 +44,7 @@ export function UserPluginsPanel({ state }: { state: UserPluginsState }) {
   const total = state.list.length + (state.personal ? 1 : 0)
   if (!total) return null
   return (
-    <SideSection id="skills" title="Skills" summary={`${on}/${total} nas threads`}>
+    <SideSection id="skills" title="Skills" summary={`${on}/${total} nas threads`} actions={<RefreshSkillsButton />}>
       {state.personal && (
         <div className="up-row" title="Suas skills e comandos de ~/.claude, como o plugin 'pessoal'">
           <span className="up-text">

@@ -1,5 +1,6 @@
 import type { Message, Project, Summary, Thread } from '../shared/types.ts'
 import { markSent } from '../shared/thread-report-state.ts'
+import { enrichQuestion } from '../shared/ask-context.ts'
 import type { Plan } from './coordinator.ts'
 import type { MemoryNote } from './memory.ts'
 import { askMessage, awaitUser, openDecision } from './settle.ts'
@@ -44,7 +45,12 @@ interface Running {
   question?: string
   /** set for a short report: a cancelled one falls back to the caller's plain notice */
   onCancel?: () => void
+  /** a poor question being rewritten: it only matters while the thread waits */
+  completing?: boolean
 }
+
+/** how long the user waits for a rewritten question before the app completes it alone */
+export const COMPLETE_TIMEOUT_MS = 90_000
 
 type Done = (res: SilentResult) => void
 
@@ -67,7 +73,23 @@ export class ThreadReporter {
   /** a report (not a question) is being written in the thread's session */
   writing(threadId: string): boolean {
     const cur = this.running.get(threadId)
-    return !!cur && cur.question === undefined
+    return !!cur && cur.question === undefined && !cur.completing
+  }
+
+  /** a silent turn that rewrites a poor question; `done` gets nothing when the turn is dropped */
+  complete(p: Project, t: Thread, prompt: string, done: (res?: SilentResult) => void): boolean {
+    if (!t.sessionId || this.occupied(t)) return false
+    const timer = setTimeout(() => this.cancel(t.id), COMPLETE_TIMEOUT_MS)
+    timer.unref?.()
+    const onCancel = () => {
+      clearTimeout(timer)
+      done()
+    }
+    this.start(p, t, prompt, { onCancel, completing: true }, (res) => {
+      clearTimeout(timer)
+      done(res)
+    })
+    return true
   }
 
   /**
@@ -75,6 +97,8 @@ export class ThreadReporter {
    * `closed`: the user concluded the thread, so the report never puts it back to waiting
    */
   report(p: Project, t: Thread, kind: ReportKind, onFail?: () => void, closed = false): boolean {
+    // a thread that no longer waits has no question to rewrite: its summary goes first
+    if (this.running.get(t.id)?.completing && t.state !== 'waiting') this.cancel(t.id)
     if (!t.sessionId || this.occupied(t)) return false
     const onCancel = kind === 'curto' ? onFail : undefined
     this.start(p, t, reportPrompt(kind), { onCancel }, (res) => this.reported(p, t, kind, res, onFail, closed))
@@ -139,7 +163,7 @@ export class ThreadReporter {
     this.startAsk(p, t, question)
   }
 
-  private start(p: Project, t: Thread, prompt: string, extra: Pick<Running, 'question' | 'onCancel'>, done: Done): void {
+  private start(p: Project, t: Thread, prompt: string, extra: Pick<Running, 'question' | 'onCancel' | 'completing'>, done: Done): void {
     const entry: Running = { run: this.host.run(p, t, prompt), thread: t, ...extra }
     const startedWith = t.sessionId
     this.running.set(t.id, entry)
@@ -181,8 +205,11 @@ export class ThreadReporter {
   }
 
   private stillWaiting(p: Project, t: Thread, q: NonNullable<Thread['question']>): void {
-    awaitUser(t, q)
-    p.messages.push(askMessage(t, q, (author, text, extra) => this.host.msg(author, text, extra)))
+    // this comes from a summary, with no turn left to rewrite it: the app completes it
+    const reply = t.messages.findLast((m) => m.author === 'agent' && !m.plan)?.text ?? ''
+    const full = enrichQuestion(t, q, reply)
+    awaitUser(t, full)
+    p.messages.push(askMessage(t, full, (author, text, extra) => this.host.msg(author, text, extra)))
     this.host.touch()
   }
 

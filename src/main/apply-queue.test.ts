@@ -102,7 +102,7 @@ test('the gateway tools report what runs and queue a request, saying whether it 
   const q = s.open(); await q.start(); t.after(() => q.stop())
   s.project.threads = [{ id: 't1', title: 'eu', state: 'running' }] as unknown as Project['threads']
   const call = (tool: string, args: unknown = {}) =>
-    appGateway(q)({ projectId: 'p', threadId: 't1' }, { id: 1, token: '', op: 'app', tool, args }, new AbortController().signal)
+    appGateway(q, {} as never)({ projectId: 'p', threadId: 't1' }, { id: 1, token: '', op: 'app', tool, args }, new AbortController().signal)
   assert.deepEqual(await call('app_status'), { count: 1, running: [{ projectName: 'P', kind: 'thread', title: 'eu', voce: true }], queue: [] })
   const core = String(await call('queue_apply', { worktree: s.worktree('um'), title: 'um' }))
   assert.match(core, /^Na fila \(posição 1\).*reinicia o app.*aprova/)

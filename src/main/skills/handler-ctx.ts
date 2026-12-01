@@ -14,7 +14,8 @@ import { readList, writeList } from './project-list.ts'
 export interface SkillsDeps {
   paths: SkillsPaths
   findThread(ref: ThreadRef): { p: Project; t: Thread } | undefined
-  ask(t: Thread, a: ApprovalAsk): Promise<ApprovalDecision>
+  /** the thread's approval queue; `projectAll`, the project's "permitir tudo", answers without a card */
+  approvals: { ask(t: Thread, a: ApprovalAsk, projectAll?: boolean): Promise<ApprovalDecision> }
   /** `--scope user`; `item` absent means the plugin is outside the catalog and gets scanned */
   install(id: string, item?: CatalogItem): Promise<{ ok: boolean; erro?: string }>
   /** claude-security over a local folder */
@@ -54,14 +55,15 @@ const clip = (s: string) => (s.length <= CLIP ? s : `${s.slice(0, CLIP)}…`)
 export async function confirm(c: Ctx, tool: string, summary: string, detail: string, cardTool = tool): Promise<boolean> {
   // an aborted signal never fires 'abort' again: asking now would leave a card nobody waits on
   if (c.signal.aborted) throw new Error(CALL_CANCELLED)
-  const answer = await c.d.ask(c.t, {
+  const ask: ApprovalAsk = {
     tool: `mcp__skills__${tool}`,
     input: c.args,
     summary,
     detail: `${summary}\n\n${clip(detail)}`,
     connector: { id: 'skills', name: 'Skills', tool: cardTool },
     signal: c.signal,
-  })
+  }
+  const answer = await c.d.approvals.ask(c.t, ask, !!c.p.allowAll)
   if (c.signal.aborted) throw new Error(CALL_CANCELLED)
   return PROCEED.has(answer)
 }

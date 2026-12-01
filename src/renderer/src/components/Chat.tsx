@@ -6,6 +6,7 @@ import { TerminalPanel } from './TerminalPanel'
 import { Composer } from './Composer'
 import { ArtifactCards } from './ArtifactCards'
 import { filesOf, type PendingFile } from '../attach'
+import { isFileDrag, leftDropZone } from '../dropped-files.ts'
 import { ThreadAttention } from './ThreadAttention'
 import { ThreadReportButton } from './ThreadReportButton'
 import { ThreadMetaChips } from './ThreadMetaChips'
@@ -14,6 +15,8 @@ import { terminalAccess } from '../machine-groups'
 import { QueuedMessages } from './QueuedMessages'
 import { RunPanel } from './RunPanel'
 import { panelAnchor } from '../run-progress'
+import { useMessageWindow } from '../useMessageWindow'
+import type { LoadoutSource } from '../../../shared/thread-loadout'
 
 interface Props {
   project: Project
@@ -35,6 +38,10 @@ interface Props {
   showMachine?: boolean
   /** connector id -> name, so saved permissions read `Railway · get_logs` */
   connectorNames?: Record<string, string>
+  /** the same cancel as the overview card */
+  onCancelThread: (threadId: string) => void
+  /** what the app has loaded, to say what this thread has at hand */
+  loadout?: LoadoutSource
 }
 
 export function Chat(props: Props) {
@@ -42,8 +49,11 @@ export function Chat(props: Props) {
   const term = terminalAccess(project)
   const canTerminal = term === 'local'
   const [dropping, setDropping] = useState(false)
+  const [openSteps, setOpenSteps] = useState<Record<string, boolean>>({})
   const endRef = useRef<HTMLDivElement>(null)
   const messages = thread ? thread.messages : project.messages
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const { hidden, more } = useMessageWindow(`${project.id}:${thread?.id ?? 'main'}`, messages.length, scrollRef)
 
   // the thread object changes only when something in it changes (reuse-state)
   useEffect(() => {
@@ -51,19 +61,30 @@ export function Chat(props: Props) {
   }, [project.id, thread, messages.length, project.busy])
 
   const panelAt = thread ? panelAnchor(messages, thread.state === 'running') : -1
+  const runPanel = thread && (
+    <RunPanel
+      t={thread}
+      projectId={project.id}
+      stepsOpen={!!openSteps[thread.id]}
+      onToggleSteps={() => setOpenSteps((s) => ({ ...s, [thread.id]: !s[thread.id] }))}
+      onCancel={project.demo ? undefined : props.onCancelThread}
+    />
+  )
 
   const offline = project.machine?.online === false ? `${project.machine.name} está offline` : undefined
+  // Esc in the message box only stops a thread that is running; the button also covers queued and waiting ones
+  const stop = thread?.state === 'running' && !project.demo ? { id: thread.id, run: () => props.onCancelThread(thread.id) } : undefined
   const target = thread ? `a thread “${thread.title}”` : `o coordenador do ${project.name}`
 
   return (
     <main
       className={`chat${dropping ? ' dropping' : ''}`}
       onDragOver={(e) => {
-        if (offline || ![...e.dataTransfer.types].includes('Files')) return
+        if (offline || !isFileDrag(e.dataTransfer)) return
         e.preventDefault()
         setDropping(true)
       }}
-      onDragLeave={(e) => e.currentTarget === e.target && setDropping(false)}
+      onDragLeave={(e) => leftDropZone(e.currentTarget, e.relatedTarget as Node | null) && setDropping(false)}
       onDrop={(e) => {
         setDropping(false)
         const f = filesOf(e.dataTransfer)
@@ -106,7 +127,7 @@ export function Chat(props: Props) {
               <ArrowLeft size={13} /> Coordenador
             </button>
             <h1>{thread.title}<MachineChip machine={props.showMachine ? project.machine : undefined} /></h1>
-            <ThreadMetaChips thread={thread} project={project} connectorNames={props.connectorNames} />
+            <ThreadMetaChips thread={thread} project={project} connectorNames={props.connectorNames} loadout={props.loadout} />
           </>
         ) : (
           <>
@@ -116,14 +137,21 @@ export function Chat(props: Props) {
         )}
       </header>
 
-      <div className="chat-scroll">
+      <div className="chat-scroll" ref={scrollRef}>
         {messages.length === 0 && (
           <p className="empty">Nenhum pedido ainda. Descreva o que o coordenador deve fazer em {project.name}.</p>
         )}
-        {messages.map((m, i) => (
+        {hidden > 0 && (
+          <button className="show-earlier" onClick={more}>
+            Mostrar anteriores ({hidden})
+          </button>
+        )}
+        {/* the panel of a request older than the window stays on screen, above it */}
+        {panelAt >= 0 && panelAt < hidden && runPanel}
+        {messages.slice(hidden).map((m, i) => (
           <div key={m.id} className="row">
             <MessageView m={m} agent={thread?.agent} thread={thread} project={project} onOpenThread={onOpenThread} />
-            {thread && i === panelAt && <RunPanel t={thread} />}
+            {hidden + i === panelAt && runPanel}
           </div>
         ))}
         {thread && !project.demo && project.path && thread.files?.length ? (
@@ -141,7 +169,7 @@ export function Chat(props: Props) {
         <div ref={endRef} />
       </div>
 
-      <QueuedMessages projectId={project.id} threadId={thread?.id} items={thread ? thread.queued : project.queued} />
+      <QueuedMessages projectId={project.id} threadId={thread?.id} items={thread ? thread.queued : project.queued} running={thread?.state === 'running'} />
       <Composer
         projectId={project.id}
         target={target}
@@ -155,6 +183,8 @@ export function Chat(props: Props) {
         error={props.sendError}
         onSend={props.onSend}
         offline={offline}
+        stop={offline ? undefined : stop}
+        panels={props.loadout && { source: props.loadout, project, agent: thread?.agent ?? project.coordinator.agent, threadId: thread?.id }}
       />
       {canTerminal && terminalOpen && <TerminalPanel projectId={project.id} path={project.path} onClose={onToggleTerminal} />}
     </main>

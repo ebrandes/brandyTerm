@@ -250,6 +250,8 @@ export function App() {
           onOpenThread={actions.open}
           showMachine={showGroups(groups)}
           connectorNames={connectorNames}
+          onCancelThread={actions.cancel}
+          loadout={state}
         /></Perf>
         <ResizeHandle handle={panel.handleProps} dragging={panel.dragging} label="Redimensionar a visão do projeto" controls="overview" />
         <Perf id="Overview"><Overview

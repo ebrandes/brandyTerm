@@ -1,4 +1,4 @@
-// The skills panel's channels: the per-project switch, "Instalar" and the library repo.
+// The skills panel's channels: the per-project switch, "Instalar", refresh and the library repo.
 import type { Engine } from './engine.ts'
 import { diagLog } from './diag-log.ts'
 import { ruleOf } from './rpc/channels.ts'
@@ -6,7 +6,7 @@ import { registry } from './rpc/registry.ts'
 import { setSkillsLibrary } from './settings.ts'
 import { libraryUrl, switchLibrary } from './skills/library.ts'
 import { installMissing, toggle } from './skills/view.ts'
-import { paths, refreshSkills, syncNow, toggleDeps } from './skills/wiring.ts'
+import { paths, refreshSkills, rereadSkills, syncNow, toggleDeps } from './skills/wiring.ts'
 
 type Result = { ok: boolean; erro?: string }
 
@@ -30,6 +30,8 @@ export function registerSkillsIpc(engine: Engine, pushState: () => void): void {
     if (!p?.path || !view) return NO_FOLDER
     return done(await installMissing(view, { ...toggleDeps(engine, p.path), syncLibrary: syncNow }))
   }, ruleOf('skills:installMissing'))
+  // the panel's refresh button
+  registry.add('skills:refresh', () => rereadSkills(), ruleOf('skills:refresh'))
   registry.add('skills:setLibrary', (a: { repo: string }) => {
     const repo = String(a?.repo ?? '').trim()
     let url: string

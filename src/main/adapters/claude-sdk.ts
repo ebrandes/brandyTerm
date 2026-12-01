@@ -27,7 +27,7 @@ const TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'Edit', 'Write', 'NotebookEdit', 
 const FREE = ['Read', 'Grep', 'Glob', 'Skill', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TodoWrite']
 
 /** the gateway's tools: approval happens in the hub, so they are never asked here */
-const BRANDY_TOOLS = ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', ...BROWSER_TOOL_NAMES]
+const BRANDY_TOOLS = ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', ...BROWSER_TOOL_NAMES]
   .map((n) => `mcp__brandy__${n}`)
 /** a connector call may wait for the user (approval, login): longer than the 60 s default */
 const MCP_TOOL_TIMEOUT_MS = '960000'
@@ -175,6 +175,7 @@ export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): R
 
   return {
     done,
+    pid: () => session.pid,
     push: (text, atts) => {
       if (finished || atts.some((a) => !folders.has(dirname(a.path)))) return false
       const uuid = randomUUID()

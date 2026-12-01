@@ -58,6 +58,7 @@ export function createAntigravityAdapter(over: Partial<typeof defaults> = {}): A
       const fail = (error: string) => emit({ kind: 'done', ok: false, text: '', error })
       let cancelled = false
       let stop = () => {}
+      let pid = (): number | undefined => undefined
 
       const start = async () => {
         // the caller gets its handle before any event
@@ -87,6 +88,7 @@ export function createAntigravityAdapter(over: Partial<typeof defaults> = {}): A
             onLine: parser.line
           })
           stop = run.cancel
+          pid = () => run.pid?.()
           parser.end(await run.done)
         } finally {
           try {
@@ -98,6 +100,7 @@ export function createAntigravityAdapter(over: Partial<typeof defaults> = {}): A
       }
 
       return {
+        pid: () => pid(),
         cancel() {
           cancelled = true
           stop()

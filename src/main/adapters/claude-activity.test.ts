@@ -18,7 +18,8 @@ function collect(messages: object[], seed?: Todo[]): AgentEvent[] {
   const events: AgentEvent[] = []
   const s = claudeStream((e) => events.push(e), 'acc', seed)
   for (const m of messages) s.handle(m)
-  return events.filter((e) => e.kind !== 'alive')
+  // the call signature has its own tests (call-signature.test.ts)
+  return events.filter((e) => e.kind !== 'alive').map(({ signature: _, ...e }: AgentEvent & { signature?: string }) => e as AgentEvent)
 }
 
 test('a tool call and its result carry the same id', () => {

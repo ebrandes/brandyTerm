@@ -103,6 +103,7 @@ export const claudeAdapter: AgentAdapter = {
 
     return {
       cancel: run.cancel,
+      pid: run.pid,
       done: run.done.then(({ code, stderr, cancelled }) => {
         if (cancelled) finish({ kind: 'done', ok: false, text: stream.lastText, error: 'cancelado' })
         else finish({ kind: 'done', ok: false, text: stream.lastText, error: stderr.trim() || `claude saiu com código ${code}` })

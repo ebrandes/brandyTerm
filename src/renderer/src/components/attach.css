@@ -1,6 +1,7 @@
 /* composer: attachments tray, slash menu, drop target; message attachments */
 .composer-wrap { position: relative; }
 .composer-error { color: var(--red); font-size: 12.5px; padding: 6px 4px 0; }
+.composer-hint { color: var(--yellow); font-size: 12.5px; padding: 6px 4px 0; }
 
 .tray { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 2px 2px; }
 .tray-img { position: relative; }

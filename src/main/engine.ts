@@ -1,6 +1,5 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { basename } from 'node:path'
 import { existsSync, statSync } from 'node:fs'
 import type { AgentId, AppState, ApprovalDecision, Attachment, Message, Project, SlashCommand, Thread } from '../shared/types.ts'
 import { MAX_ACTIVE_THREADS } from '../shared/types.ts'
@@ -14,10 +13,16 @@ import { chainJob } from './coordinator-queue.ts'
 import { batchText } from './coordinator-batch.ts'
 import { maybeSynthesize, reportDirect } from './synthesis.ts'
 import { ThreadApprovals } from './approvals.ts'
-import { coordinatorAutocompact, coordinatorContext, remember, rotateSession } from './coordinator-memory.ts'
-import { parseOverride, routeDeps, routeTasks } from './router.ts'
+import { COORDINATOR_RULES } from './coordinator-rules.ts'
+import { stableBlock } from './memory.ts'
+import { coordinatorAutocompact, coordinatorContext, holdStable, knowSession, rotateSession, stableChanged } from './coordinator-memory.ts'
+import { parseOverride } from './router.ts'
+import { applyPlan, lastProposal } from './coordinator-turn.ts'
+import { pruneAnsweredAsks } from './coordinator-asks.ts'
+import { turnHost } from './coordinator-turn-host.ts'
 import { ADAPTERS } from './adapters/index.ts'
 import { withLatest, type LatestVersions } from './agent-latest.ts'
+import { agentsCacheFile, saveAgentsCache, startWithCache } from './agents-cache.ts'
 import { restoreProjects } from './restore.ts'
 import { archiveDirFor, archiveProjects } from './archive.ts'
 import { loadGeneral } from './general-archive.ts'
@@ -34,8 +39,8 @@ import {
 import { createReporter } from './thread-report-host.ts'
 import { concludeThread } from './thread-conclude.ts'
 import { demoProjects } from './demo.ts'
-import { newThread, zeroUsage } from './new-thread.ts'
-import { dispatchReplies, retireReplaced, withNotes } from './plan-dispatch.ts'
+import { newThread } from './new-thread.ts'
+import { newProject } from './project-actions.ts'
 import { canRetire, retire } from '../shared/thread-retire.ts'
 import { isStaleAnswer } from '../shared/ask-question.ts'
 import { discoverPlugins } from './plugins.ts'
@@ -77,13 +82,14 @@ export class Engine extends EventEmitter {
     this.state.userPlugins = userPluginsState()
     // restored before anything saves, so no write drops it
     this.state.general = loadGeneral(saved?.general, archiveDirFor(this.store.file))
-    await this.refreshAgents()
+    await startWithCache(agentsCacheFile(this.store.file), (cached) => (this.state.agents = cached), () => this.refreshAgents())
     if (!saved?.general) this.state.general.agent = this.installed().keys().next().value ?? 'claude'
     this.touch()
   }
 
   async refreshAgents(): Promise<void> {
     this.state.agents = withLatest(await Promise.all(Object.values(ADAPTERS).map((a) => a.detect())), this.latest)
+    saveAgentsCache(agentsCacheFile(this.store.file), this.state.agents)
     this.touch()
   }
 
@@ -95,6 +101,7 @@ export class Engine extends EventEmitter {
   }
 
   touch(): void {
+    for (const p of this.state.projects) pruneAnsweredAsks(p)
     this.emit('change')
     this.store.schedule(() => ({ version: 1, projects: this.state.projects, general: this.state.general }))
   }
@@ -123,18 +130,7 @@ export class Engine extends EventEmitter {
   addProject(path: string): string {
     const existing = this.state.projects.find((p) => p.path === path)
     if (existing) return existing.id
-    const p: Project = {
-      id: randomUUID(),
-      name: basename(path) || path,
-      path,
-      demo: false,
-      messages: [],
-      threads: [],
-      coordinator: { usage: zeroUsage() },
-      busy: false,
-      synthesized: [],
-      processes: []
-    }
+    const p = newProject(path)
     this.state.projects.push(p)
     this.touch()
     return p.id
@@ -218,7 +214,7 @@ export class Engine extends EventEmitter {
     }, p, job)
   }
 
-  private coordAgent(p: Project): AgentId | undefined {
+  coordAgent(p: Project): AgentId | undefined {
     const inst = this.installed()
     if (p.coordinator.agent && inst.has(p.coordinator.agent)) return p.coordinator.agent
     return (['claude', 'codex'] as AgentId[]).find((a) => inst.has(a))
@@ -234,6 +230,7 @@ export class Engine extends EventEmitter {
       sessionId: p.coordinator.sessionId,
       tools: 'none',
       keepAlive: p.id,
+      appendSystem: agent === 'claude' ? COORDINATOR_RULES : undefined,
       autocompact: coordinatorAutocompact(),
       effort: agent === 'claude' ? 'medium' : 'low',
       schema: PLAN_SCHEMA,
@@ -242,6 +239,7 @@ export class Engine extends EventEmitter {
     })
     const r = await result
     if (r.sessionId) p.coordinator.sessionId = r.sessionId
+    knowSession(p)
     // the CLI reports the model's 1M window; the coordinator is held to coordinatorContextLimit
     if (r.context) p.coordinator.context = coordinatorContext(r.context, p.coordinator.context)
     addUsage(p.coordinator.usage, r.usage)
@@ -258,34 +256,27 @@ export class Engine extends EventEmitter {
 
   /** one coordinator turn for what the user sent; each message stays its own chat entry */
   private deliverToCoordinator(p: Project, items: { text: string; attachments?: Attachment[] }[]): void {
-    for (const m of items) p.messages.push(this.msg('user', m.text, { attachments: m.attachments?.length ? m.attachments : undefined }))
+    const proposal = lastProposal(p)
+    const said = items.map((m) => this.msg('user', m.text, { attachments: m.attachments?.length ? m.attachments : undefined }))
+    p.messages.push(...said)
     const atts = items.flatMap((m) => m.attachments ?? [])
     const route = parseOverride(items[0].text)
     const asked = batchText([{ text: route.text }, ...items.slice(1)]) || '(veja os anexos)'
     const extra = atts.length ? '\n\n(As threads criadas para este pedido, ou que receberem um complemento por "forward", recebem os mesmos anexos.)' : ''
     this.enqueue(p, async () => {
       const skills = this.commands(p.id).flatMap((c) => (c.skill ? [c.name] : []))
-      const fresh = rotateSession(p)
-      const prompt = buildPlanPrompt(p, [...this.installed().keys()], asked + extra, skills, fresh)
+      const agent = this.coordAgent(p)
+      const fresh = rotateSession(p, agent)
+      const memory = stableBlock(p.path!)
+      const options = { rules: agent !== 'claude', stable: stableChanged(p, p.path!) }
+      const prompt = buildPlanPrompt(p, [...this.installed().keys()], asked + extra, skills, fresh, Date.now(), options)
       const res = await this.askCoordinator(p, prompt, atts)
       if ('error' in res) {
         holdAll(p)
         return this.fail(p, `O coordenador falhou. ${res.error}`)
       }
-      const { plan } = res
-      const requestId = randomUUID()
-      const reply = this.msg('coordinator', plan.reply)
-      p.messages.push(reply)
-      remember(this, p, plan.memory)
-      const sent = dispatchReplies({ sendToThread: (q, id, t, files = []) => this.sendToThread(q, id, t, files), askThread: (q, t, text) => this.reporter.ask(q, t, text) }, p, plan, atts)
-      const tasks = await routeTasks(plan.tasks, route, routeDeps(p.path!, p.threads, this.installed().has('claude')))
-      const opened = tasks.map((task) => this.createThread(p, task, requestId, atts))
-      const notes = [...sent.notes, ...retireReplaced(p, tasks, opened)]
-      if (notes.length) console.warn('[coordinator] títulos não resolvidos:', notes)
-      reply.text = withNotes(reply.text, notes)
-      const shown = [...new Set([...opened.map((t) => t.id), ...sent.resumed, ...sent.forwarded])]
-      if (shown.length) reply.threads = shown
-      this.pump(p)
+      holdStable(p, memory)
+      await applyPlan(turnHost(this), p, res.plan, route, atts, proposal, said)
     })
   }
 
@@ -334,6 +325,7 @@ export class Engine extends EventEmitter {
     if (!p || !t || TERMINAL.has(t.state)) return
     t.state = 'cancelled'
     t.note = 'Cancelado'
+    t.watch = undefined
     this.approvals.drop(t)
     this.handles.get(t.id)?.cancel()
     // a thread still waiting its turn has no run to hold its messages

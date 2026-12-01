@@ -1,0 +1,9 @@
+.loadout { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; max-height: 30vh; overflow-y: auto; }
+.loadout-head { color: var(--text-soft); font-weight: 600; }
+.loadout-note { margin: 0; color: var(--muted); }
+.loadout-group { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.loadout-label { color: var(--muted); margin-right: 2px; }
+.loadout-item { display: inline-flex; gap: 5px; align-items: baseline; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-soft); line-height: 18px; }
+.loadout-item small { color: var(--faint); font-size: 11px; }
+.loadout-missing { margin: 0; padding-left: 16px; color: var(--yellow); }
+.loadout-missing b { font-weight: 600; }

@@ -83,6 +83,8 @@ export interface SpawnOpts {
 export interface Running {
   done: Promise<{ code: number | null; stderr: string; cancelled: boolean }>
   cancel: () => void
+  /** while the process lives */
+  pid?: () => number | undefined
 }
 
 export function spawnCli(cli: ResolvedCli, args: string[], opts: SpawnOpts): Running {
@@ -125,6 +127,7 @@ export function spawnCli(cli: ResolvedCli, args: string[], opts: SpawnOpts): Run
   })
   return {
     done,
+    pid: () => (child.exitCode === null && child.signalCode === null ? child.pid : undefined),
     cancel: () => {
       cancelled = true
       killTree(child)

@@ -8,6 +8,7 @@ import type { Connector, ConnectorView, ThreadRef } from '../../shared/connector
 import { gatewaySpec, setGatewayProvider } from '../adapters/gateway-launch.ts'
 import { realFactory } from './client.ts'
 import { createCalls } from './calls.ts'
+import { hubUse } from '../thread-usage.ts'
 import { elsewhere } from './elsewhere.ts'
 import { startGatewayServer, socketPath, type GwHandler } from './gateway-server.ts'
 import { sweepStaleSockets } from './socket-sweep.ts'
@@ -112,6 +113,14 @@ async function boot(d: BootOpts, detach: (() => void)[]): Promise<Connectors> {
   const calls = createCalls({
     store, hub, login,
     approvals: engine.approvals,
+    using: (t, name) => {
+      const end = hubUse(t, name)
+      engine.touch()
+      return () => {
+        end()
+        engine.touch()
+      }
+    },
     findThread: r => {
       const p = engine.state.projects.find(x => x.id === r.projectId)
       const t = p?.threads.find(x => x.id === r.threadId)

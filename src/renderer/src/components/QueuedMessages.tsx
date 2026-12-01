@@ -11,9 +11,11 @@ interface Props {
   /** absent: the coordinator's queue */
   threadId?: string
   items?: QueuedMessage[]
+  /** the thread is busy with something else: a message in line can interrupt it */
+  running?: boolean
 }
 
-function Item({ item, projectId, threadId }: { item: QueuedMessage; projectId: string; threadId?: string }) {
+function Item({ item, projectId, threadId, running }: { item: QueuedMessage; projectId: string; threadId?: string; running?: boolean }) {
   const [editing, setEditing] = useState<string | null>(null)
   const ref = { projectId, threadId, id: item.id }
   const held = item.state === 'held'
@@ -35,6 +37,14 @@ function Item({ item, projectId, threadId }: { item: QueuedMessage; projectId: s
           {held && (
             <button className="qm-main" onClick={() => void api.resendQueued(ref).catch(report)}>
               <Send size={11} /> Enviar agora
+            </button>
+          )}
+          {!held && running && threadId && editing === null && (
+            <button
+              onClick={() => void api.interruptThread({ projectId, threadId }).catch(report)}
+              title="Para o que a thread está fazendo e entrega agora as mensagens da fila"
+            >
+              <Send size={11} /> Interromper e enviar
             </button>
           )}
           {editing === null && (
@@ -79,12 +89,12 @@ function Item({ item, projectId, threadId }: { item: QueuedMessage; projectId: s
 }
 
 /** Messages sent while the thread or the coordinator was busy, above the message box until delivered. */
-export function QueuedMessages({ projectId, threadId, items }: Props) {
+export function QueuedMessages({ projectId, threadId, items, running }: Props) {
   if (!items?.length) return null
   return (
     <ul className="qm" aria-label="Mensagens na fila">
       {items.map((item) => (
-        <Item key={item.id} item={item} projectId={projectId} threadId={threadId} />
+        <Item key={item.id} item={item} projectId={projectId} threadId={threadId} running={running} />
       ))}
     </ul>
   )

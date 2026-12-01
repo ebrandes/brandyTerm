@@ -1,6 +1,7 @@
 import type { ThreadRef } from '../../shared/connectors.ts'
 import type { AgentId, AgentInfo, ApprovalDecision, Attachment, Effort, Todo } from '../../shared/types.ts'
 import type { RunTag } from '../../shared/usage-report.ts'
+import type { UsageRef } from '../../shared/usage.ts'
 
 export interface ApprovalAsk {
   tool: string
@@ -32,6 +33,8 @@ export interface RunOpts {
   keepAlive?: string
   /** 'work' runs: asks the user before a tool that is not pre-allowed; resolves with the decision */
   approve?: (r: ApprovalAsk) => Promise<ApprovalDecision>
+  /** codex 'work' runs: the project's "permitir tudo" opens the network and clears the gateway tools */
+  allowAll?: boolean
   /** JSON schema for the final answer (honoured by claude; codex relies on the prompt) */
   schema?: object
   /** plugin directories loaded in every run (claude --plugin-dir) */
@@ -53,10 +56,12 @@ export interface RunOpts {
 export type AgentEvent =
   | { kind: 'session'; sessionId: string }
   /** a step of the run; with `id` it is a tool call that stays open until its tool-end */
-  | { kind: 'activity'; text: string; id?: string }
+  | { kind: 'activity'; text: string; id?: string; signature?: string }
   /** a file the run created or edited (absolute path) */
   | { kind: 'file'; path: string; op: 'write' | 'edit' }
   | { kind: 'text'; text: string }
+  /** the run is using a connector, skill or plugin; `liveOnly`: counted elsewhere (the connector hub) */
+  | { kind: 'use'; use: UsageRef; id?: string; liveOnly?: boolean }
   | { kind: 'todos'; items: Todo[] }
   | { kind: 'usage'; input: number; output: number; cached: number; costUsd?: number; model?: string }
   /** context in use after the last model call, and the model's window */
@@ -66,12 +71,15 @@ export type AgentEvent =
   /** a tool call is still running (heartbeat), or one that never becomes a step opened or ended (`done`) */
   | { kind: 'progress'; id: string; label?: string; elapsed?: number; done?: boolean }
   /** a tool call just ended; for claude also the point where it can read a message sent mid-turn */
-  | { kind: 'tool-end'; id?: string }
+  /** `result`: digest of what the call returned (never the content), when the adapter sees it */
+  | { kind: 'tool-end'; id?: string; result?: string }
   | { kind: 'done'; ok: boolean; text: string; structured?: unknown; error?: string; limited?: boolean; account?: string }
 
 export interface RunHandle {
   done: Promise<void>
   cancel(): void
+  /** the agent's process while it lives: the watcher looks at what its tree is doing */
+  pid?(): number | undefined
   /** sends one more user message into the running turn; false when it cannot (missing: never can).
    * The returned function tells whether the agent read it. */
   push?(text: string, attachments: Attachment[]): false | (() => boolean)

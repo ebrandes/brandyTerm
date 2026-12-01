@@ -1,13 +1,13 @@
 import { codexEconomy } from '../codex-economy.ts'
 import { codexOutdated } from '../codex-version.ts'
-import { filesFromCodex } from '../artifact-files.ts'
 import { execFile } from 'node:child_process'
 import type { AgentAdapter, AgentEvent, RunHandle, RunOpts } from './types.ts'
 import { resolveCli, spawnCli } from './proc.ts'
 import { attachmentText } from '../attach-content.ts'
-import { BROWSER_TOOL_NAMES, isBrowserTool } from '../connectors/browser-tools.ts'
+import { codexCleared } from './codex-approval.ts'
+import { codexItem } from './codex-events.ts'
 import { gatewayFor } from './gateway-launch.ts'
-import { LOCAL_NET } from './codex-net.ts'
+import { LOCAL_NET, OPEN_NET } from './codex-net.ts'
 import { CODEX_LOCK_ARGS } from './codex-lock.ts'
 
 function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
@@ -18,8 +18,6 @@ function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
   })
 }
 
-const CODEX_TOOLS = ['command_execution', 'file_change', 'mcp_tool_call', 'web_search']
-
 export function codexArgs(opts: RunOpts, hookArgs: string[] = []): string[] {
   if (opts.locked && opts.tools !== 'none') throw new Error('locked run must not have tools')
   const args = ['exec']
@@ -29,11 +27,12 @@ export function codexArgs(opts: RunOpts, hookArgs: string[] = []): string[] {
   for (const a of atts) if (a.kind === 'image') args.push('-i', a.path)
   args.push('--json', '--skip-git-repo-check')
   // headless runs cannot ask for approval: a working thread gets codex's sandbox (writes only
-  // inside the project, local network only), everything else stays read-only
+  // inside the project; local network only, or the internet with the project's "permitir tudo"),
+  // everything else stays read-only
   const mode = opts.tools === 'work' ? 'workspace-write' : 'read-only'
   if (opts.sessionId) args.push('-c', `sandbox_mode="${mode}"`)
   else args.push('-s', mode, '-C', opts.cwd)
-  if (opts.tools === 'work') for (const v of LOCAL_NET) args.push('-c', v)
+  if (opts.tools === 'work') for (const v of opts.allowAll ? OPEN_NET : LOCAL_NET) args.push('-c', v)
   if (opts.model) args.push('-m', opts.model)
   if (opts.effort) args.push('-c', `model_reasoning_effort="${opts.effort}"`)
   if (opts.autocompact) args.push('-c', `model_auto_compact_token_limit=${opts.autocompact}`)
@@ -45,8 +44,7 @@ export function codexArgs(opts: RunOpts, hookArgs: string[] = []): string[] {
     args.push('-c', `mcp_servers.brandy.args=${JSON.stringify(gw.args)}`)
     args.push('-c', `mcp_servers.brandy.env={ ${env} }`)
     args.push('-c', 'mcp_servers.brandy.tool_timeout_sec=960')
-    // headless codex refuses a call that would need its approval; only the browser tools are cleared
-    for (const name of BROWSER_TOOL_NAMES) args.push('-c', `mcp_servers.brandy.tools.${name}.approval_mode="approve"`)
+    for (const name of codexCleared(!!opts.allowAll)) args.push('-c', `mcp_servers.brandy.tools.${name}.approval_mode="approve"`)
   }
   args.push(...(opts.locked ? CODEX_LOCK_ARGS : hookArgs), '-')
   return args
@@ -99,29 +97,9 @@ export const codexAdapter: AgentAdapter = {
             break
           case 'item.started':
           case 'item.updated':
-          case 'item.completed': {
-            const it = ev.item ?? {}
-            if (it.type === 'todo_list' && Array.isArray(it.items)) {
-              onEvent({
-                kind: 'todos',
-                items: it.items.map((x: any, i: number, all: any[]) => ({
-                  text: String(x.text ?? ''),
-                  status: x.completed ? 'completed' : all.findIndex((y: any) => !y.completed) === i ? 'in_progress' : 'pending'
-                }))
-              })
-            } else if (it.type === 'agent_message' && it.text && ev.type === 'item.completed') lastText = it.text
-            else if (it.type === 'command_execution' && ev.type === 'item.started') {
-              onEvent({ kind: 'activity', text: `$ ${String(it.command ?? '').slice(0, 140)}`, id: it.id })
-            } else if (it.type === 'file_change' || it.type === 'mcp_tool_call' || it.type === 'web_search') {
-              // the browser's own steps come from main, which says what each one does
-              if (ev.type === 'item.started' && !isBrowserTool(it.tool)) {
-                onEvent({ kind: 'activity', text: it.type, id: it.id })
-              }
-              if (it.type === 'file_change' && ev.type === 'item.completed') for (const f of filesFromCodex(it)) onEvent({ kind: 'file', ...f })
-            }
-            if (ev.type === 'item.completed' && CODEX_TOOLS.includes(it.type)) onEvent({ kind: 'tool-end', id: it.id })
+          case 'item.completed':
+            lastText = codexItem(ev.type, ev.item ?? {}, onEvent) ?? lastText
             break
-          }
           case 'turn.completed': {
             const u = ev.usage ?? {}
             onEvent({
@@ -146,6 +124,7 @@ export const codexAdapter: AgentAdapter = {
 
     return {
       cancel: run.cancel,
+      pid: run.pid,
       done: run.done.then(({ code, stderr, cancelled }) => {
         if (cancelled) finish({ kind: 'done', ok: false, text: lastText, error: 'cancelado' })
         else finish({ kind: 'done', ok: false, text: lastText, error: lastError || stderr.trim().slice(-600) || `codex saiu com código ${code}` })

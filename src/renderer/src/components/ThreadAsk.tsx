@@ -6,10 +6,11 @@ import { AskCard } from './AskCard'
 export function ThreadAsk({ project, thread, message }: { project: Project; thread: Thread; message: Message }) {
   const q = cardQuestion(thread, message)
   if (!q) return null
+  const { text, preparing, ...rest } = q
   return (
     <AskCard
       project={project}
-      ask={{ threadId: thread.id, question: q.text, options: q.options, recommended: q.recommended, more: q.more }}
+      ask={{ ...rest, threadId: thread.id, question: text, title: thread.title, objective: thread.objective }}
       stale={!isCurrentAsk(thread.messages, message)}
     />
   )

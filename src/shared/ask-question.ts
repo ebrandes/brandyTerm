@@ -3,6 +3,8 @@ import type { Message, Thread } from './types.ts'
 
 const QUESTION = /^\s*PERGUNTA:\s*(.+)$/im
 const OPTIONS = /^\s*OPCOES:\s*(.+)$/im
+/** the lines that only explain the question, in the order they are removed */
+const EXPLAINS = [/^\s*CONTEXTO:\s*(.+)$/im, /^\s*MOTIVO:\s*(.+)$/im, /^\s*EFEITOS:\s*(.+)$/im]
 
 /**
  * A thread signals that it needs the user with a PERGUNTA: line per decision (each with an optional
@@ -17,7 +19,7 @@ export function extractQuestion(text: string): NonNullable<Thread['question']> |
 /** The reply without the lines the question card replaces. Questions in free text stay. */
 export function stripQuestion(text: string): string {
   if (!QUESTION.test(text)) return text
-  return dropLines(dropLines(text, OPTIONS), QUESTION).trim()
+  return [...EXPLAINS, OPTIONS, QUESTION].reduce(dropLines, text).trim()
 }
 
 /** removes the matched lines with their line breaks, keeping the blank lines before them */
@@ -26,14 +28,15 @@ function dropLines(text: string, line: RegExp): string {
 }
 
 /**
- * The question of a reply's card inside its thread. A decision found only in the summary is not in
- * the reply's text: the latest reply of a waiting thread then shows the thread's own question.
+ * The question of a reply's card inside its thread. The latest reply of a waiting thread shows the
+ * thread's own question, which may come from the summary or have been completed after the reply;
+ * nothing shows while it is still being completed.
  */
 export function cardQuestion(thread: Thread, message: Message): Thread['question'] {
   const found = extractQuestion(message.text)
-  if (found || !isCurrentAsk(thread.messages, message)) return found
-  if (thread.state === 'waiting') return thread.question
-  return thread.askClosed && { text: thread.askClosed.question }
+  if (!isCurrentAsk(thread.messages, message)) return found
+  if (thread.state === 'waiting' && thread.question) return thread.question.preparing ? undefined : thread.question
+  return found ?? (thread.askClosed && { text: thread.askClosed.question })
 }
 
 /** true while the thread still waits on exactly this question */

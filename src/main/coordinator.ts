@@ -1,7 +1,9 @@
 import { ASK_RULE } from './ask-rule.ts'
 import type { AgentId, Effort, Project, Thread, Tier } from '../shared/types.ts'
 import { AGENT_NAMES } from '../shared/types.ts'
-import { MEMORY_REL, MEMORY_RULES, MEMORY_SCHEMA, memoryBlock, parseNotes, type MemoryNote } from './memory.ts'
+import { MEMORY_REL, MEMORY_RULES, MEMORY_SCHEMA, STABLE_UNCHANGED, parseNotes, stableBlock, threadBlock, volatileBlock, type MemoryNote } from './memory.ts'
+import { COORDINATOR_RULES, REPLY_FORMAT } from './coordinator-rules.ts'
+import { threadLine } from './thread-status.ts'
 
 export interface PlannedTask {
   title: string
@@ -21,14 +23,6 @@ export interface PlannedTask {
   replaces?: string
 }
 
-/** How text shown in the chat should look; the chat renders it as markdown. */
-const REPLY_FORMAT = `Formato do "reply" (o chat renderiza markdown; use quebras de linha reais, nunca o texto "\\n" escrito por extenso):
-  - Parágrafos curtos (1-3 frases), separados por linha em branco. Nunca um parágrafo único e longo.
-  - Passos em ordem viram lista numerada; itens soltos, lista com "-".
-  - Rótulos em negrito no início do item ou da linha (ex.: "**Resultado:** ...", "**Pendente:** ...").
-  - Caminhos, comandos e nomes de código entre crases; comandos de várias linhas em bloco \`\`\` com a linguagem.
-  - Títulos "###" só quando a resposta tiver seções distintas; respostas curtas dispensam títulos.`
-
 export interface Answer {
   threadTitle: string
   text: string
@@ -46,6 +40,8 @@ export interface Plan {
   forward: Answer[]
   /** notes for the project memory */
   memory: MemoryNote[]
+  /** the answer was not the JSON asked for: nothing in it can run */
+  invalid?: boolean
 }
 
 const REPLY_LIST = {
@@ -89,39 +85,6 @@ export const PLAN_SCHEMA = {
   required: ['reply', 'tasks']
 }
 
-/** how long after being asked a request still counts as recent */
-const RECENT_MIN = 30
-const GOAL_CHARS = 200
-
-/** What was asked of a thread that may still take a complement: while it works, or when it finished soon after. */
-function recentRequest(t: Thread, now: number): string {
-  const minutes = Math.floor((now - Date.parse(t.createdAt)) / 60_000)
-  const recent = minutes < RECENT_MIN
-  const working = t.state === 'running' || t.state === 'queued'
-  if (!working && !(t.state === 'done' && recent)) return ''
-  const goal = (t.objective ?? '').replace(/\s+/g, ' ').trim()
-  const cut = goal.length > GOAL_CHARS ? `${goal.slice(0, GOAL_CHARS - 1)}…` : goal
-  return `${cut ? ` · objetivo: ${cut}` : ''}${recent ? ` · criada há ${Math.max(minutes, 0)} min` : ''}`
-}
-
-function threadLine(t: Thread, now: number): string {
-  if (t.state === 'waiting' && t.question) {
-    const { more = [], ...first } = t.question
-    const asked = [first, ...more].map((q) => {
-      const opts = q.options?.map((o, i) => (i === 0 && q.recommended ? `${o} (recomendada)` : o))
-      return `pergunta: ${q.text}${opts ? ` [opções: ${opts.join(' | ')}]` : ''}`
-    })
-    return `- "${t.title}" (${AGENT_NAMES[t.agent]}, AGUARDANDO O USUÁRIO) ${asked.join(' · ')}`
-  }
-  if (t.retired) {
-    const why = t.retired.reason === 'superseded' ? `substituída${t.retired.byTitle ? ` por "${t.retired.byTitle}"` : ''}` : 'descartada'
-    return `- "${t.title}" (${AGENT_NAMES[t.agent]}, ${why})`
-  }
-  const tail = t.summary ? ` — ${t.summary}` : t.note ? ` — ${t.note}` : ''
-  const state = t.state === 'interrupted' ? 'INTERROMPIDA, pode ser retomada' : t.state
-  return `- "${t.title}" (${AGENT_NAMES[t.agent]}, ${state})${tail}${recentRequest(t, now)}`
-}
-
 /** the last 12 threads, plus older ones still open (waiting or interrupted) so they can be resumed */
 function listedThreads(threads: Thread[]): Thread[] {
   const recent = threads.slice(-12)
@@ -138,70 +101,59 @@ function recentChat(project: Project): string {
   return lines.length ? `\nConversa recente (sua sessão foi reiniciada; a memória acima guarda o resto):\n${lines.join('\n')}\n` : ''
 }
 
-export function buildPlanPrompt(project: Project, available: AgentId[], userText: string, skills: string[] = [], fresh = false, now = Date.now()): string {
+export interface PlanPromptOptions {
+  /** false when the rules already went as system prompt (Claude) */
+  rules?: boolean
+  /** false when this session already holds the memory's stable part as it is now */
+  stable?: boolean
+}
+
+/**
+ * One coordinator message, from what changes least to what changes most, so that two calls
+ * share the longest possible prefix: rules, project, memory, chat, threads, processes, message.
+ */
+export function buildPlanPrompt(project: Project, available: AgentId[], userText: string, skills: string[] = [], fresh = false, now = Date.now(), options: PlanPromptOptions = {}): string {
+  const { rules = true, stable = true } = options
   const procs = project.processes.length
     ? project.processes.map((x) => `- ${x.name}: \`${x.command}\` (${x.state}${x.ports.length ? `, portas ${x.ports.join(', ')}` : ''})`).join('\n')
     : '(nenhum)'
   const threads = project.threads.length ? listedThreads(project.threads).map((t) => threadLine(t, now)).join('\n') : '(nenhuma)'
-  return `Você é o coordenador do projeto "${project.name}" no BrandyTerm. Pasta: ${project.path}.
-Responda SOMENTE com um objeto JSON: {"reply": string, "tasks": [{"title","objective","agent","tier","model"?,"effort","why","replaces"?}], "answers": [{"threadTitle","text"}], "ask": [{"threadTitle","text"}], "resume": [{"threadTitle","text"}], "forward": [{"threadTitle","text"}], "memory": [{"section","text"}]}. Sem texto fora do JSON.
-
-Regras:
-- Pergunta simples, conversa ou "como está?": responda em "reply" com tasks=[]. Não crie threads para isso; use o estado das threads abaixo.
-- Trabalho que precisa olhar o código, separável ou paralelizável: crie de 1 a 3 tasks. "reply" diz ao usuário, em 1-2 frases, o que foi delegado.
-- Cada objective é autocontido, com critério de conclusão, porque a thread não vê esta conversa.
-- Escolha o agente pelo assunto. Agentes disponíveis: ${available.map((a) => AGENT_NAMES[a]).join(', ')} (use o id em minúsculas: ${available.join(', ')}).
-  claude: investigação de código, raciocínio sobre regras, revisão. codex: rodar/descobrir testes, comandos, verificação prática.${
-    available.includes('antigravity') ? ' antigravity: só lê arquivos do projeto (não roda comandos nem edita); use apenas quando o usuário pedir.' : ''
-  }
-  tier: o nível da tarefa, que decide o modelo e se ela é planejada antes.
-    leve: consulta, busca, mudança mecânica de uma linha, renomear, formatar.
-    padrao: mudança delimitada com caminho claro, em poucos arquivos.
-    pesado: precisa entender antes de mexer (vários módulos, decisão de desenho, bug sem causa conhecida, risco de quebrar o que funciona). Outro modelo lê o código e planeja antes da execução.
-    Na dúvida, o nível de baixo: se falhar, a próxima tentativa sobe sozinha. Se o pedido é refazer algo que uma thread entregou errado, use um nível acima do dela.
-    Em task pesado, o objective descreve o problema, a evidência e o critério de conclusão, sem ditar passos nem arquivos "prováveis": você não lê o código, quem decide o como é o plano.
-  model (só claude: haiku, sonnet, opus; omita para codex) e effort: low | medium | high valem quando a rota automática está desligada.
-  why: uma frase curta dizendo por que esse agente e esse nível (ex.: "codex: precisa executar comandos de teste").${
-    skills.length
-      ? `\n  skill (opcional, só claude): o nome exato de UMA skill que a thread deve carregar antes de começar, quando ela claramente se encaixa (ex.: depurar um bug: superpowers:systematic-debugging; planejar: superpowers:writing-plans; revisar: superpowers:requesting-code-review). Omita na dúvida. Skills: ${skills.join(', ')}.`
-      : ''
-  }
-- Se uma thread está AGUARDANDO O USUÁRIO e a mensagem do usuário responde essa pergunta, devolva em "answers" {threadTitle (exato), text (a resposta)} e diga em "reply" que repassou. Se não ficar claro a qual thread a resposta pertence, pergunte em "reply" citando os nomes. Sem resposta a repassar: answers=[].
-- Para saber detalhes do que uma thread fez ou decidiu (o resumo acima não basta), devolva em "ask" {threadTitle (exato), text (a pergunta)}; a thread responde e você recebe a resposta para responder ao usuário. Diga em "reply" que foi perguntar. Sem pergunta: ask=[].
-- Antes de criar task, veja se a mensagem é de um pedido que já tem thread abaixo (running, queued ou done há pouco; compare com o objetivo). Se ela completa, corrige ou detalha esse pedido, NÃO crie task para isso: devolva em "forward" {threadTitle (exato), text (o complemento)} e diga em "reply" para qual thread repassou. O text precisa se explicar sozinho, porque a thread não vê esta conversa; ele chega como mensagem do usuário e espera na fila se a thread estiver ocupada. Mensagem que não se sustenta sozinha ("ah, e também…", "esqueci de dizer…") é complemento do pedido anterior. Thread nova só para assunto realmente diferente. Thread AGUARDANDO O USUÁRIO usa "answers"; INTERROMPIDA usa "resume". Sem complemento: forward=[].
-- Threads INTERROMPIDAS (o app fechou ou reiniciou no meio) podem ser retomadas. Quando o usuário pedir para continuar ou retomar ("continue", "continue as threads", "retome"), devolva em "resume" {threadTitle (o título exato, entre aspas abaixo), text (instrução curta, ex.: "Continue de onde parou.")} para cada thread interrompida que ele quer de volta e não crie tasks novas para o mesmo trabalho. Se não ficar claro quais threads, pergunte em "reply" citando os nomes. Sem retomada: resume=[].
-- Só se for melhor recomeçar do zero uma thread interrompida ou com falha, crie a task com "replaces" (título exato da antiga): ela fica marcada como substituída pela nova.
-- Processos em execução (servidores de dev, portas) são do usuário; você só os cita, não os controla.
-- O padrão é a thread editar direto na pasta do projeto. Peça worktree e fila do app só quando o objetivo pedir isolamento, ou quando o projeto for o próprio BrandyTerm e a mudança tocar src/main, src/preload, src/shared, package.json ou as dependências (aplicar isso reinicia o app e derruba as threads). Aí a thread faz commit na worktree e chama queue_apply, e o app decide: o que não reinicia o app ele aplica sozinho quando nada estiver rodando; o que reinicia espera uma aprovação do usuário. Nunca peça ao usuário para confirmar que não há threads rodando, nem escreva em objective que a thread espere por isso ou aplique à mão.
-- Prefira poucas threads bem delimitadas a muitas; não duplique trabalho entre threads.
-- As threads podem ler, rodar comandos e editar arquivos do projeto. Comandos que alteram algo e edições passam por aprovação do usuário dentro da própria thread, então delegue também o trabalho de executar e corrigir, não só investigar.
-- Responda no idioma do usuário.
-${REPLY_FORMAT}
-- Use a memória do projeto para responder sem mandar investigar de novo o que já se sabe.
-${MEMORY_RULES}
-
-${project.path ? memoryBlock(project.path) : ''}
-${fresh ? recentChat(project) : ''}
-Threads atuais:
-${threads}
-
-Processos do projeto:
-${procs}
-
-Mensagem do usuário:
-${userText}`
+  const root = project.path
+  const context = [
+    `Projeto: "${project.name}". Pasta: ${root}.`,
+    `Agentes disponíveis: ${available.map((a) => AGENT_NAMES[a]).join(', ')} (ids: ${available.join(', ')}).`,
+    ...(skills.length ? [`Skills: ${skills.join(', ')}.`] : [])
+  ].join('\n')
+  const blocks = [
+    rules ? COORDINATOR_RULES : '',
+    context,
+    root ? (stable ? stableBlock(root) : STABLE_UNCHANGED) : '',
+    root ? volatileBlock(root) : '',
+    fresh ? recentChat(project).trim() : '',
+    `Threads atuais:\n${threads}`,
+    `Processos do projeto:\n${procs}`,
+    `Mensagem do usuário:\n${userText}`
+  ]
+  return blocks.filter(Boolean).join('\n\n')
 }
 
-export function buildSynthesisPrompt(done: Thread[], root?: string | null): string {
+/** past this, an answer keeps its start (what changed) and its end (what is missing, the closing lines) */
+const HEAD_CHARS = 900
+const TAIL_CHARS = 1500
+const excerpt = (text: string): string =>
+  text.length > HEAD_CHARS + TAIL_CHARS ? `${text.slice(0, HEAD_CHARS)}\n[…]\n${text.slice(-TAIL_CHARS)}` : text
+
+export function buildSynthesisPrompt(done: Thread[], root?: string | null, stable = true): string {
   const body = done
-    .map((t) => `### ${t.title} (${AGENT_NAMES[t.agent]}, ${t.state}${t.pending ? `, PENDENTE: ${t.pending}` : t.resolved ? ', resolvida' : ''})\n${t.messages.at(-1)?.text ?? t.summary ?? '(sem resultado)'}`)
+    .map((t) => `### ${t.title} (${AGENT_NAMES[t.agent]}, ${t.state}${t.pending ? `, PENDENTE: ${t.pending}` : t.resolved ? ', resolvida' : ''})\n${excerpt(t.messages.at(-1)?.text ?? t.summary ?? '(sem resultado)')}`)
     .join('\n\n')
-  return `As threads do pedido terminaram. Escreva a síntese final para o usuário em "reply", curta: o que foi encontrado, o que foi verificado e o que segue pendente, de preferência como itens com rótulo em negrito ("**Resultado:**", "**Verificado:**", "**Pendente:**"). Marque resultado parcial se alguma thread falhou. tasks=[]. Somente JSON.
+  return `As threads do pedido terminaram. Em "reply", escreva para quem só vai ler o coordenador: o desfecho numa frase e itens, só os que tiverem conteúdo: **O que mudou:**, **Onde:**, **Verificado:** (ou "não verificado"), **Falta:**, **Precisa de você:** (aprovar, testar), **Próximo passo:** (o que pedir). Linguagem clara, sem jargão interno, IDs ou processo; não repita as threads. Se uma falhou, o resultado é parcial. tasks=[]. Somente JSON.
+Esta síntese não executa nada: não diga que abriu ou delegou algo, nem prometa abrir.
 ${REPLY_FORMAT}
 Atualize a memória do projeto em "memory" com o que estas threads descobriram ou decidiram.
 ${MEMORY_RULES}
 
-${root ? memoryBlock(root) + '\n\n' : ''}${body}`
+${[root ? (stable ? stableBlock(root) : STABLE_UNCHANGED) : '', body, root ? volatileBlock(root) : ''].filter(Boolean).join('\n\n')}`
 }
 
 function extractJson(text: string): unknown {
@@ -234,7 +186,7 @@ export function parsePlan(
 ): Plan {
   const raw = (structured ?? extractJson(text)) as { reply?: unknown; tasks?: unknown } | undefined
   if (!raw || typeof raw.reply !== 'string') {
-    return { reply: text.trim() || 'Não consegui interpretar a resposta do coordenador.', tasks: [], answers: [], ask: [], resume: [], forward: [], memory: [] }
+    return { reply: text.trim() || 'Não consegui interpretar a resposta do coordenador.', tasks: [], answers: [], ask: [], resume: [], forward: [], memory: [], invalid: true }
   }
   const tasks: PlannedTask[] = []
   const fallback = [...installed.keys()][0]
@@ -275,40 +227,56 @@ export function buildThreadPrompt(project: Project, objective: string, agent: Ag
     agent === 'claude'
       ? 'Crie o plano com TaskCreate (3-6 tarefas curtas) e marque cada uma com TaskUpdate (in_progress ao começar, completed ao terminar).'
       : 'Mantenha um plano curto (3-6 itens) com a ferramenta de plano (update_plan) e atualize conforme avança.'
-  return `Você é uma thread do BrandyTerm trabalhando no projeto "${project.name}" (pasta atual). Você pode ler, rodar comandos e editar arquivos do projeto. Leitura e comandos de consulta rodam direto; comandos que alteram algo, edições e acesso à web pedem aprovação do usuário automaticamente: chame a ferramenta normalmente e espere. Se o usuário negar, siga sem aquilo ou pergunte. Serviços externos (Railway, GitHub e outros) ficam disponíveis pelas ferramentas list_connectors, connector_tools e call_connector; use só quando a tarefa precisar. Por padrão, edite direto na pasta do projeto. Use uma git worktree só quando o objetivo pedir isolamento, ou quando o projeto for o próprio BrandyTerm e a mudança tocar src/main, src/preload, src/shared, package.json ou as dependências (aplicar isso reinicia o app e derruba as threads). Para levar o que você fez numa worktree à pasta principal do projeto, faça commit na worktree e chame queue_apply (o app decide: o que não reinicia o app ele aplica sozinho quando nada estiver rodando; o que reinicia espera uma aprovação do usuário): não aplique à mão, não peça confirmação para isso e nunca pergunte ao usuário se há threads rodando (app_status responde isso). Faça o trabalho até o fim (inclusive rodar testes e verificar) em vez de deixar como pendente.
+  return `Você é uma thread do BrandyTerm trabalhando no projeto indicado no fim (pasta atual). Você pode ler, rodar comandos e editar arquivos do projeto. Leitura e comandos de consulta rodam direto; comandos que alteram algo, edições e acesso à web pedem aprovação do usuário automaticamente: chame a ferramenta normalmente e espere. Se o usuário negar, siga sem aquilo ou pergunte. Serviços externos (Railway, GitHub e outros) ficam disponíveis pelas ferramentas list_connectors, connector_tools e call_connector; use só quando a tarefa precisar. Por padrão, edite direto na pasta do projeto. Use uma git worktree só quando o objetivo pedir isolamento, ou quando o projeto for o próprio BrandyTerm e a mudança tocar src/main, src/preload, src/shared, package.json ou as dependências (aplicar isso reinicia o app e derruba as threads). Para levar o que você fez numa worktree à pasta principal do projeto, faça commit na worktree e chame queue_apply (o app decide: o que não reinicia o app ele aplica sozinho quando nada estiver rodando; o que reinicia espera uma aprovação do usuário): não aplique à mão, não peça confirmação para isso e nunca pergunte ao usuário se há threads rodando (app_status responde isso). Quando o usuário pedir ou aceitar uma thread nova, ou parte do trabalho couber melhor em outra, chame open_thread com um objetivo autocontido: nunca peça ao usuário para abrir uma thread ou colar um texto, nem ofereça "uma nova thread" como opção sem abri-la quando for escolhida. Faça o trabalho até o fim (inclusive rodar testes e verificar) em vez de deixar como pendente.
 
-Objetivo:
-${objective}
-${agent === 'claude' && skill ? `\nComece carregando a skill "${skill}" com a ferramenta Skill e siga o processo dela.\n` : ''}
-Se existir ${MEMORY_REL}, leia antes de começar: é a memória do projeto (contexto, decisões, onde ficam as coisas).
+${MEMORY_HINT}
 
 ANTES de agir, planeje. ${plan} Trabalhe direto e em silêncio: sem narrar cada passo.
 
-Ao terminar, dê uma resposta FINAL curta (no máximo 12 linhas): resultado, evidências (arquivos e comandos) e pendências. Não cole logs, stack traces nem saída de comandos; cite só a linha decisiva. Escreva em markdown: itens com "-" e rótulo em negrito ("**Resultado:**", "**Evidências:**", "**Pendências:**"), caminhos e comandos entre crases, nada de um parágrafo único longo.
+${finalAnswer('', 'aprovar na fila, testar no app')}
 
-${threadEnding()}`
+${threadEnding()}
+
+${threadContext(project, objective, agent === 'claude' ? skill : undefined)}`
 }
+
+/** The part of a thread prompt that changes: always after the fixed instructions, the objective last. */
+export function threadContext(project: Project, objective: string, skill?: string): string {
+  return [
+    `Projeto: "${project.name}".`,
+    skill ? `Comece carregando a skill "${skill}" com a ferramenta Skill e siga o processo dela.` : '',
+    project.path ? threadBlock(project.path, objective) : '',
+    `Objetivo:\n${objective}`
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+export const MEMORY_HINT = `A memória do projeto (contexto, decisões, onde ficam as coisas) está em ${MEMORY_REL}, se existir. No fim vêm os trechos dela ligados ao objetivo; leia o arquivo só se faltar contexto.`
+
+/** What a thread answers at the end: read in the coordinator by who will not open the thread. */
+const finalAnswer = (where: string, actions: string) =>
+  `Ao terminar, dê uma resposta FINAL de até 12 linhas para quem só vai ler o coordenador: linguagem clara, sem jargão interno, IDs ou etapas do seu processo. Itens "-", só os que tiverem conteúdo: **O que mudou:** (efeito para quem usa, ou a conclusão), **Onde:**${where}, **Verificado:** (ou "não verificado"), **Falta:**, **Precisa de você:** (${actions}), **Próximo passo:**. Código entre crases; de logs, só a linha decisiva.`
 
 /** How every thread ends: a question, what stayed open, the summary line. */
 const threadEnding = () => `Se faltar uma decisão do usuário que bloqueia o trabalho, NÃO adivinhe e NÃO faça a pergunta no meio do texto: encerre a resposta assim: ${ASK_RULE} Para dúvidas pequenas, escolha o padrão mais razoável e registre a suposição.
 
 Se ficar algo que você realmente não conseguiu concluir (o usuário negou uma ação, falta acesso ou uma decisão para depois), escreva uma linha "PENDENTE: <o que falta, curto>". Se o objetivo foi cumprido por inteiro, NÃO escreva essa linha.
 
-Se NÃO houver pergunta, termine com uma última linha: "RESUMO: <uma frase>". Responda no idioma do objetivo.`
+Se NÃO houver pergunta, termine com uma última linha: "RESUMO: <o que mudou e se foi verificado, numa frase>". Responda no idioma do objetivo.`
 
 /** Antigravity threads only read: nothing about commands, edits, approvals, connectors or the queue. */
-const readerPrompt = (project: Project, objective: string) => `Você é uma thread do BrandyTerm trabalhando no projeto "${project.name}" (pasta atual), em modo SÓ LEITURA: você abre e lê arquivos do projeto e responde. Não edite, não rode comandos, não acesse a web; essas ações são negadas. Se o objetivo exigir alguma delas, entregue o que a leitura permite (inclusive a mudança proposta, com arquivo e linha) e registre o resto em PENDENTE.
+const readerPrompt = (project: Project, objective: string) => `Você é uma thread do BrandyTerm trabalhando no projeto indicado no fim (pasta atual), em modo SÓ LEITURA: você abre e lê arquivos do projeto e responde. Não edite, não rode comandos, não acesse a web; essas ações são negadas. Se o objetivo exigir alguma delas, entregue o que a leitura permite (inclusive a mudança proposta, com arquivo e linha) e registre o resto em PENDENTE.
 
-Objetivo:
-${objective}
-
-Se existir ${MEMORY_REL}, leia antes de começar: é a memória do projeto (contexto, decisões, onde ficam as coisas).
+${MEMORY_HINT}
 
 Trabalhe direto e em silêncio: sem narrar cada passo.
 
-Ao terminar, dê uma resposta FINAL curta (no máximo 12 linhas): resultado, evidências (arquivos e linhas) e pendências. Não cole conteúdo longo de arquivos; cite só a linha decisiva. Escreva em markdown: itens com "-" e rótulo em negrito ("**Resultado:**", "**Evidências:**", "**Pendências:**"), caminhos entre crases, nada de um parágrafo único longo.
+${finalAnswer(' (arquivos e linhas)', 'decidir, aplicar a mudança proposta')}
 
-${threadEnding()}`
+${threadEnding()}
+
+${threadContext(project, objective)}`
 
 export function extractSummary(text: string): string {
   const m = text.match(/RESUMO:\s*(.+)\s*$/im)

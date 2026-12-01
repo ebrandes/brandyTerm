@@ -109,7 +109,7 @@ export function SettingsOptions({ project, settings, showRemote }: Props) {
         <Section title={`Projeto atual: ${project.name}`}>
           <SettingsCheck
             label="Permitir tudo neste projeto"
-            hint="As threads deste projeto rodam comandos e edições sem pedir aprovação, a partir do próximo pedido. Conectores continuam pedindo, e o sandbox do Codex não muda. Vale só neste computador."
+            hint="As threads deste projeto não pedem aprovação: comandos, edições e conectores; o Codex ganha acesso à internet. Mudanças no núcleo do app continuam passando pela fila. Vale só neste computador."
             checked={!!project.allowAll}
             onChange={(on) => void api.setProjectAllowAll({ projectId: project.id, on }).then(failed, report)}
           />

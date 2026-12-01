@@ -13,17 +13,32 @@ export function RunActivity({ t }: { t: Thread }) {
   const past = !tool && !!activityAt && !!steps.length
   const times = [
     health?.toolSecs !== undefined && `em curso há ${formatElapsed(health.toolSecs)}`,
+    health?.state === 'ativo-quieto' && 'processo ativo',
     activityAt && `última atividade há ${formatElapsed(Math.max(0, Math.floor((clock - Date.parse(activityAt)) / 1000)))}`
   ].filter(Boolean)
+  // the title already says it is planning
+  const shown = now === 'Planejando…' ? undefined : now
   return (
     <>
-      {now && now !== 'Planejando…' && (
-        <div className="run-now" title={now}>
-          {past ? `Última ação: ${now}` : now}
+      {(shown || times.length > 0) && (
+        <div className="run-line">
+          {shown && (
+            <div className="run-now" title={shown}>
+              {past ? `Última ação: ${shown}` : shown}
+            </div>
+          )}
+          {times.length > 0 && (
+            <div className="run-clock">
+              {times.map((x, i) => (
+                // each time stays whole: a narrow chat breaks between them
+                <span key={i}>{i < times.length - 1 ? `${x} ·` : x}</span>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      {times.length > 0 && <div className="run-clock">{times.join(' · ')}</div>}
-      {health?.state === 'sem-sinal' && (
+      {/* the watcher's banner says it with actions; this covers the time until its next check */}
+      {!t.watch && health?.state === 'sem-sinal' && (
         <div className="run-silent" role="status">
           <TriangleAlert size={13} />
           {silenceText(health)}

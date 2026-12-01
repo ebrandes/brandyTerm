@@ -8,7 +8,7 @@ import { copyablePath, folderOs, revealLabel } from '../../../shared/project-men
 import { errorText, report, showNotice } from '../notice'
 import { api } from '../api'
 
-const PROJECT_ALLOW_TIP = 'Permitindo tudo: as threads deste projeto não pedem aprovação de comandos e edições'
+const PROJECT_ALLOW_TIP = 'Permitindo tudo: as threads deste projeto não pedem aprovação de comandos, edições e conectores'
 
 export type ProjectAsk = 'remove' | 'clear'
 

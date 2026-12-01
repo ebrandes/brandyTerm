@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Project } from '../shared/types.ts'
-import { decideRoute, mentioned, onlyLocator, parseDecision, pathsIn, repoName, validRepoUrl } from './general-route.ts'
+import { cites, decideRoute, onlyLocator, parseDecision, pathsIn, repoName, validRepoUrl } from './general-route.ts'
 
 const project = (name: string, over: Partial<Project> = {}) => ({ id: name, name, path: `/code/${name}`, demo: false, ...over }) as Project
 const mood = project('Moodverse')
@@ -27,18 +27,46 @@ test('two matches are ambiguous', () => {
 
 test('demo, archived and remote projects are never a destination', () => {
   const hidden = [project('Moodverse', { demo: true }), project('Moodverse', { archivedAt: 'x' }), project('Moodverse', { machine: { remote: true } as Project['machine'] })]
-  assert.equal(decideRoute({ reply: '', project: 'Moodverse' }, ['x'], hidden).kind, 'unknown')
-  assert.deepEqual(mentioned('moodverse', hidden), [])
+  assert.equal(decideRoute({ reply: '', project: 'Moodverse' }, ['logs do moodverse'], hidden).kind, 'unknown')
 })
 
-test('a name cited without intent only suggests forwarding', () => {
-  const r = decideRoute({ reply: 'é um nome' }, ['o nome Moodverse é bom?'], [mood])
-  assert.equal(r.kind === 'answer' && r.suggest.length, 1)
+test('a general question gets no button, even when a word matches a project name', () => {
+  assert.deepEqual(decideRoute({ reply: 'é um nome' }, ['Moodverse é um bom nome?'], [mood]), { kind: 'answer', suggest: [] })
+  assert.deepEqual(decideRoute({ reply: 'uma API é…' }, ['o que é uma api?'], [project('api')]), { kind: 'answer', suggest: [] })
+})
+
+test('a name the model made up, not asked for as a project, is just answered', () => {
+  assert.deepEqual(decideRoute({ reply: 'React é…', project: 'React' }, ['como funciona um hook?'], [mood]), { kind: 'answer', suggest: [] })
+})
+
+test('a project the last message does not cite is only suggested', () => {
+  const r = decideRoute({ reply: 'depende', project: 'moodverse' }, ['logs do moodverse', 'e os testes dele?'], [mood])
+  assert.deepEqual(r, { kind: 'answer', suggest: [mood] })
+})
+
+test('a message that only gives the folder or address counts as citing', () => {
+  assert.equal(decideRoute({ reply: '', project: 'moodverse' }, ['está em ~/code/mv'], [mood]).kind, 'forward')
+})
+
+test('create: a new name is a create route; a registered name is only suggested; an address wins', () => {
+  assert.deepEqual(decideRoute({ reply: '', create: 'teste-x' }, ['cria o projeto teste-x'], [mood]), { kind: 'create', name: 'teste-x' })
+  assert.deepEqual(decideRoute({ reply: '', create: 'moodverse' }, ['cria o moodverse'], [mood]), { kind: 'answer', suggest: [mood], taken: 'moodverse' })
+  const url = 'https://github.com/a/vendas'
+  assert.equal(decideRoute({ reply: '', create: 'vendas', repo: url }, [`clona ${url}`], [mood]).kind, 'unknown')
+  assert.equal(parseDecision({ reply: 'a', create: ' x ' }, '').create, 'x')
+})
+
+test('Windows folders are read from the message', () => {
+  assert.deepEqual(pathsIn('cria em C:\\Users\\eu\\Projects\\x.', '/h'), ['C:\\Users\\eu\\Projects\\x'])
+  assert.deepEqual(pathsIn('em "D:/meus projetos/x"', '/h'), ['D:/meus projetos/x'])
+  assert.equal(pathsIn('em ~\\code', '/h').length, 1)
+  assert.ok(onlyLocator('está em C:\\code\\x'))
 })
 
 test('names match whole words only', () => {
-  assert.deepEqual(mentioned('moodversexyz', [mood]), [])
-  assert.equal(mentioned('logs do brandy term', [project('brandy-term')]).length, 1)
+  assert.equal(cites('moodversexyz', 'Moodverse'), false)
+  assert.ok(cites('logs do brandy term', 'brandy-term'))
+  assert.ok(cites('logs do v', 'v'))
 })
 
 test('only an address the user wrote is accepted', () => {
@@ -58,7 +86,7 @@ test('address formats', () => {
 })
 
 test('decision parsing: structured, text with JSON around, and plain text', () => {
-  assert.deepEqual(parseDecision({ reply: 'a', project: ' ' }, ''), { reply: 'a', project: undefined, repo: undefined })
+  assert.deepEqual(parseDecision({ reply: 'a', project: ' ' }, ''), { reply: 'a', project: undefined, repo: undefined, create: undefined })
   assert.equal(parseDecision(undefined, 'ok {"reply":"b","project":"X"}').project, 'X')
   assert.deepEqual(parseDecision(undefined, 'só texto'), { reply: 'só texto' })
 })

@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { codexArgs } from './codex.ts'
 import { BROWSER_TOOL_NAMES } from '../connectors/browser-tools.ts'
+import { SKILL_TOOLS } from '../connectors/gateway-protocol.ts'
+import { codexCleared } from './codex-approval.ts'
 import { setGatewayProvider } from './gateway-launch.ts'
 
 const env = { ELECTRON_RUN_AS_NODE: '1', BRANDY_GATEWAY_SOCKET: '/s', BRANDY_GATEWAY_TOKEN: 'tok' }
@@ -25,11 +27,13 @@ test('codex work thread gets the gateway before the final -', () => {
   }
 })
 
-test('codex clears the browser tools, and only those, from its own approval', () => {
+test("codex clears connector, app and browser tools from its own approval, not the skills ones", () => {
   setGatewayProvider(() => ({ command: '/e', args: ['/g.js'], env }))
   for (const o of [{ ...base, tools: 'work' as const, thread }, { ...base, tools: 'work' as const, thread, sessionId: 's' }]) {
     const cleared = codexArgs(o).filter((x) => x.includes('approval_mode'))
-    assert.deepEqual(cleared, BROWSER_TOOL_NAMES.map((n) => `mcp_servers.brandy.tools.${n}.approval_mode="approve"`))
+    assert.deepEqual(cleared, codexCleared(false).map((n) => `mcp_servers.brandy.tools.${n}.approval_mode="approve"`))
+    for (const n of ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', ...BROWSER_TOOL_NAMES]) assert.ok(codexCleared(false).includes(n), n)
+    for (const n of SKILL_TOOLS) assert.equal(codexCleared(false).includes(n.name), false, n.name)
   }
   assert.equal(codexArgs({ ...base, tools: 'readonly', thread }).some((x) => x.includes('approval_mode')), false)
 })
@@ -86,10 +90,9 @@ test('codex read-only and text runs get no network at all', () => {
       assert.equal(codexArgs({ ...base, tools, sessionId }).some((x) => x.includes('network')), false)
 })
 
-// project "allow all" never reaches codex's command line: the sandbox is the same with it on or off
-test('codex work runs never bypass the sandbox or set an approval policy', () => {
-  for (const sessionId of [undefined, 's']) {
-    const a = codexArgs({ ...base, tools: 'work', sessionId })
+test('codex work runs never bypass the sandbox or set an approval policy, with allow-all or without', () => {
+  for (const [sessionId, allowAll] of [[undefined, false], ['s', false], [undefined, true], ['s', true]] as const) {
+    const a = codexArgs({ ...base, tools: 'work', thread, sessionId, allowAll })
     for (const bad of ['danger-full-access', '--dangerously-bypass-approvals-and-sandbox', '--full-auto', 'approval_policy'])
       assert.equal(a.some((x) => x.includes(bad)), false, bad)
   }

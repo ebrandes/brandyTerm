@@ -77,6 +77,8 @@ export interface BrandyApi {
   /** files/folders for an "@" mention: project paths matching `query`, or one level of a "~/" or "/" folder (max 50; [] for demo projects) */
   listFiles(args: { projectId: string; query: string }): Promise<FsEntry[]>
   cancelThread(args: { projectId: string; threadId: string }): Promise<void>
+  /** stops the turn in progress and starts another in the same session with the queued messages (with none: resume) */
+  interruptThread(args: { projectId: string; threadId: string }): Promise<void>
   /** answer the tool approval card of a running thread */
   approveTool(args: { projectId: string; threadId: string; id: string; decision: ApprovalDecision }): Promise<void>
   /** full report of a done thread, posted in the main chat */
@@ -130,6 +132,8 @@ export interface BrandyApi {
   /** the skills panel: one item on or off in this project's list (a missing plugin gets installed) */
   toggleSkill(args: { projectId: string; id: string; on: boolean }): Promise<{ ok: boolean; erro?: string }>
   installMissingSkills(args: { projectId: string }): Promise<{ ok: boolean; erro?: string }>
+  /** reads the installed skills and plugins from disk again */
+  refreshSkills(): Promise<void>
   /** `dono/repo` or an https URL; empty: the default library */
   setSkillsLibrary(args: { repo: string }): Promise<{ ok: boolean; erro?: string }>
   /** Claude accounts: which subscription pays, limits, automatic switch */

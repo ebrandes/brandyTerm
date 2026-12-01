@@ -3,6 +3,7 @@ import type { ProjectSkillsView } from '../types'
 import { api } from '../api'
 import { skillsSummary, viewPlugins } from '../plugin-list'
 import { SideSection } from './SideSection'
+import { RefreshSkillsButton } from './RefreshSkillsButton'
 import { SkillRowView } from './SkillRowView'
 import { SkillsLibraryFooter } from './SkillsLibraryFooter'
 import { RemoveAddedButton } from '../plugins/RemoveAddedButton'
@@ -16,10 +17,12 @@ interface Props {
   projectName: string
   /** the library repo, `dono/repo` or a URL */
   library: string
+  /** a project on another computer: refresh reads only this one's disk, so the button is hidden */
+  remote?: boolean
 }
 
 /** Sidebar "Skills" of the selected project: each switch changes only this project's list. */
-export function ProjectSkillsPanel({ view, added, projectId, projectName, library }: Props) {
+export function ProjectSkillsPanel({ view, added, projectId, projectName, library, remote }: Props) {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -38,7 +41,7 @@ export function ProjectSkillsPanel({ view, added, projectId, projectName, librar
     }
   }
   return (
-    <SideSection id="skills" title={`Skills · ${projectName}`} summary={skillsSummary(view)}>
+    <SideSection id="skills" title={`Skills · ${projectName}`} summary={skillsSummary(view)} actions={!remote && <RefreshSkillsButton />}>
       {view.erro && <p className="up-hint warn">Lista inválida ({view.erro}): as threads usam o conjunto de antes até o arquivo ser corrigido.</p>}
       {!view.hasList && !view.erro && <p className="up-hint">Projeto sem lista: a primeira mudança cria .brandyterm/skills.json. Ou rode /skill-init.</p>}
       {view.aviso && <p className="up-hint warn">⚠ {view.aviso}</p>}

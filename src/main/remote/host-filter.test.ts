@@ -75,7 +75,7 @@ test('authorize: hidden or malformed project ids are refused on every scoped cha
   const bad: [string, unknown][] = []
   for (const v of [['b'], 'b', 'zzz', 7, undefined, null, {}, { id: 'b' }]) {
     bad.push(['commands:list', v], ['project:remove', v], ['term:kill', v])
-    for (const ch of ['chat:send', 'fs:list', 'artifact:read', 'process:start', 'attach:save', 'thread:cancel']) bad.push([ch, { projectId: v }])
+    for (const ch of ['chat:send', 'fs:list', 'artifact:read', 'process:start', 'attach:save', 'thread:cancel', 'thread:interrupt']) bad.push([ch, { projectId: v }])
     for (const ch of ['term:open', 'term:write', 'term:resize']) bad.push([ch, { id: v }])
   }
   bad.push(['chat:send', undefined], ['term:open', 'a'], ['chat:send', 'a'])

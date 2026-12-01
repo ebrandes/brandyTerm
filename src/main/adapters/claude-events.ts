@@ -2,8 +2,10 @@ import { fileFromTool } from '../artifact-files.ts'
 import type { AgentEvent } from './types.ts'
 import { claudeAuth } from './auth.ts'
 import { skillLoads } from './skill-log.ts'
+import { callSignature } from './call-signature.ts'
 import { subagents, toolLabel } from './claude-subagents.ts'
 import { hiddenScript } from './claude-script.ts'
+import { useEvents } from './use-events.ts'
 import type { Todo } from '../../shared/types.ts'
 
 /** Short one-line description of a tool call, for the thread's activity log and approval cards. */
@@ -41,6 +43,7 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
 
   const toolUse = (b: any) => {
     skills.use(b)
+    for (const e of useEvents(b.name, b.input, b.id)) onEvent(e)
     agents.use(b)
     // a subagent keeps its own task list: it must not replace the thread's steps
     if (parent && /^(TaskCreate|TaskUpdate|TaskList|TodoWrite)$/.test(b.name)) return
@@ -70,7 +73,8 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
       const id = b.id ? String(b.id) : undefined
       // the browser's own steps come from main (also the ones a script calls, which this stream never sees)
       if (!String(b.name).startsWith('mcp__brandy__browser_')) {
-        onEvent({ kind: 'activity', text: agents.prefix(parent) + toolLabel(b.name, b.input, describeTool), id })
+        const text = agents.prefix(parent) + toolLabel(b.name, b.input, describeTool)
+        onEvent({ kind: 'activity', text, id, signature: callSignature(parent, b.name, b.input) })
       }
     }
   }
@@ -110,7 +114,9 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
           if (!b.is_error) onEvent({ kind: 'file', ...file })
         }
         for (const b of blocks) {
-          if (b?.type === 'tool_result') onEvent({ kind: 'tool-end', id: b.tool_use_id ? String(b.tool_use_id) : undefined })
+          if (b?.type !== 'tool_result') continue
+          const result = b.content === undefined ? {} : { result: callSignature(b.content, !!b.is_error) }
+          onEvent({ kind: 'tool-end', id: b.tool_use_id ? String(b.tool_use_id) : undefined, ...result })
         }
       } else if (ev.type === 'result') {
         const windows = Object.values(ev.modelUsage ?? {}).map((m: any) => Number(m?.contextWindow) || 0)

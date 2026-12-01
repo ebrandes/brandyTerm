@@ -44,13 +44,17 @@ export interface SetupOpts {
   callImpl?: () => Promise<CallResult>
   /** replaces the approval wait (after it is logged) */
   askImpl?: (a: ApprovalAsk) => Promise<ApprovalDecision>
+  /** the project's "permitir tudo" */
+  allowAll?: boolean
+  /** replaces the whole approvals object (the real queue) */
+  approvals?: CallsDeps['approvals']
 }
 
 export function setup(o: SetupOpts = {}) {
   const connectors = o.connectors ?? [mk()]
   const log = {
     order: [] as string[], asks: [] as ApprovalAsk[], allowed: [] as string[][], released: [] as string[][],
-    notified: [] as string[], calls: [] as unknown[][], loginSignals: [] as AbortSignal[],
+    notified: [] as string[], calls: [] as unknown[][], loginSignals: [] as AbortSignal[], using: [] as string[],
   }
   let answer: ApprovalDecision = 'allow'
   let release: (d: ApprovalDecision) => void = () => {}
@@ -80,7 +84,7 @@ export function setup(o: SetupOpts = {}) {
         if (o.loginError) throw o.loginError
       },
     },
-    approvals: {
+    approvals: o.approvals ?? {
       ask: (_t, a) => {
         log.order.push('ask'); log.asks.push(a)
         if (o.askImpl) return o.askImpl(a)
@@ -90,10 +94,11 @@ export function setup(o: SetupOpts = {}) {
       },
       releaseConnector: (id, tool) => { log.released.push([id, tool]) },
     },
-    findThread: r => (o.noThread ? undefined : { p: { id: r.projectId, path: '/proj' }, t: { id: r.threadId } } as never),
+    findThread: r => (o.noThread ? undefined : { p: { id: r.projectId, path: '/proj', allowAll: o.allowAll }, t: { id: r.threadId, steps: [] } } as never),
     machineName: () => 'PC',
     elsewhere: () => o.elsewhere,
     notify: (_r, text) => { log.notified.push(text) },
+    using: (_t, name) => { log.using.push(`start ${name}`); return () => { log.using.push(`end ${name}`) } },
     holdMs: o.holdMs,
   }
   const handle = createCalls(deps)

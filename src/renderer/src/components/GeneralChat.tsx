@@ -34,6 +34,19 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
     return () => { alive = false }
   }, [showOld, archivedCount])
 
+  // a project created here opens by itself, once; reading the history again never moves the user
+  const confirmed = useRef(new Set<string>())
+  useEffect(() => {
+    for (const m of messages) {
+      const id = m.proposal?.id
+      if (!id || !confirmed.current.has(id) || !m.route?.created || m.proposal?.state !== 'done') continue
+      const projectId = m.route.projectId
+      if (!projects.some((p) => p.id === projectId)) continue
+      confirmed.current.delete(id)
+      onOpenProject(projectId)
+    }
+  }, [messages, projects, onOpenProject])
+
   const last = messages.at(-1)
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
@@ -50,7 +63,10 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
           message={m}
           readOnly={readOnly}
           canOpen={projects.some((p) => p.id === m.route?.projectId)}
-          onConfirm={(id, option) => void api.general.confirm(id, option).catch(report)}
+          onConfirm={(id, option) => {
+            confirmed.current.add(id)
+            void api.general.confirm(id, option).catch(report)
+          }}
           onCancel={(id) => void api.general.cancel(id).catch(report)}
           onOpenProject={onOpenProject}
         />
@@ -62,7 +78,7 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
     <main className="chat general-chat">
       <header className="chat-header">
         <h1>Chat geral</h1>
-        <p>Perguntas sem projeto. Pedidos sobre um projeto vão para o coordenador dele.</p>
+        <p>Pergunte sobre qualquer assunto, ou peça para abrir, clonar ou criar um projeto.</p>
         <div className="gen-agents" role="radiogroup" aria-label="Agente do chat geral">
           {installed.map((a) => (
             <button
@@ -86,7 +102,7 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
         )}
         {showOld && old.length > 0 && <div className="gen-archive">{old.map((m) => view(m, true))}</div>}
         {!messages.length && !archivedCount && (
-          <p className="empty">Pergunte qualquer coisa, ou algo como “quero ver os logs do meu projeto”.</p>
+          <p className="empty">Pergunte qualquer coisa, ou algo como “cria um projeto teste em ~/Projects/teste”.</p>
         )}
         {messages.map((m) => view(m))}
         {chat?.busy && (

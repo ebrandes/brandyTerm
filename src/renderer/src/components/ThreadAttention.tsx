@@ -142,7 +142,7 @@ export function AllowAllChip({ t, projectId }: { t: Thread; projectId: string })
 /** The project's "permitir tudo", a state apart from the thread's: its X turns off only the project's. Keep it visible. */
 export function ProjectAllowAllChip({ project }: { project: Project }) {
   return (
-    <span className="chip warn" title="Comandos e edições das threads deste projeto rodam sem perguntar">
+    <span className="chip warn" title="As threads deste projeto não pedem aprovação de comandos, edições e conectores; o Codex tem acesso à internet">
       <ShieldCheck size={12} /> Projeto: permitindo tudo
       {!project.machine?.remote && (
         <button

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ContextUse, Thread } from './types.ts'
+import { STALL_MS } from '../../shared/thread-watch.ts'
 
-/** a running thread silent for this long shows as "parada" on its card */
-export const STALL_MS = 4 * 60_000
+export { STALL_MS }
 
 /** Current time, refreshed every `ms` (for "há X min" labels). */
 export function useNow(ms = 30_000): number {
@@ -18,8 +18,11 @@ export function useNow(ms = 30_000): number {
 export const LONG_TOOL_MS = 60_000
 
 export interface RunHealth {
-  /** `longo`: a call has been running for a while and the agent still signals; `sem-sinal`: nothing arrives */
-  state: 'ativo' | 'longo' | 'sem-sinal'
+  /**
+   * `longo`: a call has been running for a while and the agent still signals; `ativo-quieto`: nothing
+   * arrives but its processes work; `sem-sinal`: nothing arrives and nothing shows it is alive
+   */
+  state: 'ativo' | 'longo' | 'ativo-quieto' | 'sem-sinal'
   /** age of the call running now, when there is one */
   toolSecs?: number
   /** time since the last sign of life */
@@ -33,7 +36,7 @@ export function runHealth(t: Thread, now: number): RunHealth | undefined {
   const age = (iso: string) => Math.max(0, now - (Date.parse(iso) || now))
   const silent = age(t.aliveAt ?? t.updatedAt)
   const tool = t.tool ? age(t.tool.since) : undefined
-  const state = silent >= STALL_MS ? 'sem-sinal' : tool !== undefined && tool >= LONG_TOOL_MS ? 'longo' : 'ativo'
+  const state = silent >= STALL_MS ? (t.life?.active ? 'ativo-quieto' : 'sem-sinal') : tool !== undefined && tool >= LONG_TOOL_MS ? 'longo' : 'ativo'
   return { state, toolSecs: tool === undefined ? undefined : Math.floor(tool / 1000), silentSecs: Math.floor(silent / 1000) }
 }
 

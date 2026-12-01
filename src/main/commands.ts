@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 import type { SlashCommand } from '../shared/types.ts'
 import { diagLogOnChange } from './diag-log.ts'
 
@@ -60,17 +60,33 @@ const short = (d: string | undefined) => {
   return v.length > 160 ? v.slice(0, 157) + '…' : v
 }
 
-/** skills/<name>/SKILL.md and <commands dir>/*.md, prefixed with `prefix:` for plugins */
-function scan(root: string, commandsDirs: string[], prefix: string, source: SlashCommand['source']): SlashCommand[] {
+const hasSkill = (dir: string) => existsSync(join(dir, 'SKILL.md'))
+
+/**
+ * skills/<name>/SKILL.md, the folders a plugin manifest declares in `declared` (at any depth)
+ * and <commands dir>/*.md, prefixed with `prefix:` for plugins
+ */
+function scan(root: string, commandsDirs: string[], prefix: string, source: SlashCommand['source'], declared: string[] = []): SlashCommand[] {
   const out: SlashCommand[] = []
   const name = (n: string) => (prefix ? `${prefix}:${n}` : n)
+  const listed = declared.map((rel) => resolve(root, rel))
+  const dirs = new Set<string>()
   for (const s of entries(join(root, 'skills'), true)) {
-    const fm = frontmatter(join(root, 'skills', s, 'SKILL.md'))
-    if (fm.name || existsSync(join(root, 'skills', s, 'SKILL.md'))) out.push({ name: name(fm.name || s), description: short(fm.description), source, skill: true })
-    else {
-      const dir = join(root, 'skills', s)
+    const dir = join(root, 'skills', s)
+    if (hasSkill(dir)) dirs.add(dir)
+    // a folder that only groups declared skills is not a broken skill
+    else if (!listed.some((d) => d.startsWith(dir + sep) && hasSkill(d))) {
       diagLogOnChange(`skill:${dir}`, 'skills', 'warn', 'pasta de skill sem SKILL.md legível', { dir })
     }
+  }
+  for (const dir of listed) {
+    if (hasSkill(dir)) dirs.add(dir)
+    else diagLogOnChange(`skill:${dir}`, 'skills', 'warn', 'skill declarada no plugin.json sem SKILL.md', { dir })
+  }
+  for (const dir of dirs) {
+    const fm = frontmatter(join(dir, 'SKILL.md'))
+    // `disable-model-invocation`: only the user runs it; the agent's Skill tool cannot load it
+    out.push({ name: name(fm.name || basename(dir)), description: short(fm.description), source, skill: fm['disable-model-invocation'] !== 'true' })
   }
   for (const dir of commandsDirs) {
     for (const f of entries(join(root, dir), false)) {
@@ -81,7 +97,7 @@ function scan(root: string, commandsDirs: string[], prefix: string, source: Slas
 }
 
 function pluginCommands(dir: string): SlashCommand[] {
-  let manifest: { name?: string; commands?: string | string[] } = {}
+  let manifest: { name?: string; commands?: string | string[]; skills?: unknown } = {}
   try {
     manifest = JSON.parse(readFileSync(join(dir, '.claude-plugin', 'plugin.json'), 'utf8'))
   } catch (error) {
@@ -91,7 +107,8 @@ function pluginCommands(dir: string): SlashCommand[] {
     }
   }
   const cmds = manifest.commands ? [manifest.commands].flat() : ['commands']
-  return scan(dir, cmds.map((c) => c.replace(/^\.\//, '').replace(/\/$/, '')), manifest.name || basename(dir), 'plugin')
+  const skills = [manifest.skills ?? []].flat().filter((s): s is string => typeof s === 'string')
+  return scan(dir, cmds.map((c) => c.replace(/^\.\//, '').replace(/\/$/, '')), manifest.name || basename(dir), 'plugin', skills)
 }
 
 /** Every command the composer can offer for a project. */

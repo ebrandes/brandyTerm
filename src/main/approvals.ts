@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { ApprovalDecision, Thread } from '../shared/types.ts'
 import type { ApprovalAsk } from './adapters/types.ts'
 import { alwaysLabel, covered, rulesFor } from './allow-rules.ts'
+import { pushStep } from './run-tools.ts'
 
 interface Pending {
   id: string
@@ -23,9 +24,12 @@ export class ThreadApprovals {
     this.touch = touch
   }
 
-  /** `projectAll` is the project's "permitir tudo", read by the caller at each request; it writes nothing on the thread */
+  /**
+   * `projectAll` is the project's "permitir tudo", read by the caller at each request; it covers connectors too
+   * (the thread's own "allow all" never does) and writes nothing on the thread
+   */
   ask(t: Thread, a: ApprovalAsk, projectAll = false): Promise<ApprovalDecision> {
-    if (((t.allowAll || projectAll) && !a.connector) || covered(t.allow, a)) return Promise.resolve('allow')
+    if (projectAll || (t.allowAll && !a.connector) || covered(t.allow, a)) return Promise.resolve('allow')
     return new Promise((resolve) => {
       const id = randomUUID()
       const done = (d: ApprovalDecision) => {
@@ -41,7 +45,7 @@ export class ThreadApprovals {
       }
       const list = this.queue.get(t.id) ?? []
       list.push({ id, ask: a, done })
-      t.steps.push(`Aguardando aprovação: ${a.summary}`)
+      pushStep(t, `Aguardando aprovação: ${a.summary}`)
       this.queue.set(t.id, list)
       a.signal.addEventListener('abort', () => done('deny'), { once: true })
       this.show(t)

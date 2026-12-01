@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildThreadPrompt, extractQuestion } from './coordinator.ts'
 import { ASK_RULE } from './ask-rule.ts'
+import { REPLY_FORMAT } from './coordinator-rules.ts'
 import type { Project } from '../shared/types.ts'
 
 test('thread prompt mentions connectors', () => {
@@ -13,7 +14,7 @@ test('thread prompt mentions connectors', () => {
   }
 })
 
-import { buildPlanPrompt, parsePlan, PLAN_SCHEMA } from './coordinator.ts'
+import { buildPlanPrompt, buildSynthesisPrompt, parsePlan, PLAN_SCHEMA } from './coordinator.ts'
 import type { Thread } from '../shared/types.ts'
 
 const installed = new Map([['claude', ['sonnet']]]) as Parameters<typeof parsePlan>[2]
@@ -127,10 +128,52 @@ test('prompts send applying a worktree to the queue instead of asking whether th
   }
 })
 
+test('the prompts keep a promise from standing in for an action', () => {
+  const project = { name: 'Demo', path: '', threads: [], processes: [], messages: [] } as unknown as Project
+  assert.match(buildThreadPrompt(project, 'obj', 'codex'), /chame open_thread[\s\S]*nunca peça ao usuário para abrir uma thread/)
+  assert.match(buildPlanPrompt(project, ['claude'], 'oi'), /Nunca prometa abrir algo depois[\s\S]*viram tasks neste turno/)
+  assert.match(buildSynthesisPrompt([], null), /Esta síntese não executa nada/)
+  assert.equal(parsePlan(undefined, 'texto', installed).invalid, true)
+  assert.equal(parsePlan({ reply: 'ok', tasks: [] }, '', installed).invalid, undefined)
+})
+
+const LABELS = ['**O que mudou:**', '**Onde:**', '**Verificado:**', '**Falta:**', '**Precisa de você:**', '**Próximo passo:**']
+const inOrder = (text: string, parts: string[]) => {
+  const at = parts.map((p) => text.indexOf(p))
+  for (const [i, part] of parts.entries()) assert.ok(at[i] >= 0 && (!i || at[i - 1] < at[i]), part)
+}
+
+test('every thread and the synthesis report with the same labels, for who only reads the coordinator', () => {
+  const prompts = (['claude', 'codex', 'antigravity'] as const).map((agent) => buildThreadPrompt({ name: 'Demo' } as Project, 'obj', agent))
+  for (const p of [...prompts, buildSynthesisPrompt([], null)]) {
+    inOrder(p, LABELS)
+    assert.match(p, /só (vai )?(lê|ler) o coordenador/)
+    assert.match(p, /sem jargão interno, IDs/)
+    // REPLY_FORMAT (shared with the coordinator's rules, unchanged) only illustrates what a bold label looks like
+    assert.doesNotMatch(p.replace(REPLY_FORMAT, ''), /\*\*(Resultado|Evidências|Pendências|Pendente):/)
+  }
+  for (const p of prompts) {
+    for (const part of [ASK_RULE, 'PENDENTE:', '"RESUMO: <o que mudou e se foi verificado, numa frase>"', 'não verificado']) assert.ok(p.includes(part), part)
+  }
+})
+
+const finished = (title: string, text: string) => ({ title, agent: 'claude', state: 'done', resolved: true, messages: [{ author: 'agent', text }] }) as unknown as Thread
+
+test('the synthesis cuts a long answer in the middle, keeping what changed and the closing lines', () => {
+  const long = `- **O que mudou:** início\n${'x'.repeat(5000)}\nMEIO${'y'.repeat(200)}\n${'z'.repeat(3000)}\n- **Precisa de você:** testar\nRESUMO: fim`
+  const p = buildSynthesisPrompt([finished('Longa', long)], null)
+  assert.match(p, /### Longa[^\n]*\n- \*\*O que mudou:\*\* início/)
+  assert.match(p, /\[…\][\s\S]*Precisa de você:\*\* testar\nRESUMO: fim/)
+  assert.doesNotMatch(p, /MEIO/)
+  assert.ok(p.length - buildSynthesisPrompt([finished('Longa', '')], null).length <= 2420)
+  const short = `${'a'.repeat(2300)}\nRESUMO: fim`
+  assert.ok(buildSynthesisPrompt([finished('Curta', short)], null).includes(short))
+})
+
 test('an antigravity thread is told it only reads, and ends like the others', () => {
   const p = buildThreadPrompt({ name: 'Demo' } as Project, 'obj', 'antigravity', 'x:skill')
   assert.match(p, /SÓ LEITURA/)
-  assert.doesNotMatch(p, /queue_apply|list_connectors|update_plan|TaskCreate|aprovação|x:skill/)
+  assert.doesNotMatch(p, /queue_apply|open_thread|list_connectors|update_plan|TaskCreate|aprovação|x:skill/)
   for (const part of [ASK_RULE, 'PENDENTE:', 'RESUMO:', 'obj']) assert.ok(p.includes(part), part)
   assert.ok(buildThreadPrompt({ name: 'Demo' } as Project, 'obj', 'codex').includes('PENDENTE:'))
 })
@@ -138,7 +181,9 @@ test('an antigravity thread is told it only reads, and ends like the others', ()
 test('the coordinator hears about antigravity only when it is available', () => {
   const project = { name: 'P', path: null, processes: [], threads: [], messages: [] } as unknown as Project
   assert.match(buildPlanPrompt(project, ['claude', 'antigravity'], 'oi'), /use apenas quando o usuário pedir/)
-  assert.doesNotMatch(buildPlanPrompt(project, ['claude'], 'oi'), /antigravity: só lê/)
+  // the rules are the same for everyone; what changes is the list of available agents
+  assert.doesNotMatch(buildPlanPrompt(project, ['claude'], 'oi'), /ids: [^)]*antigravity/)
+  assert.match(buildPlanPrompt(project, ['claude', 'antigravity'], 'oi'), /ids: claude, antigravity/)
 })
 
 test('parsePlan reads forward and drops empty text', () => {

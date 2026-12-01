@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, MessageCircleQuestion, Send } from 'lucide-react'
 import type { AskQuestion } from '../../../shared/ask-types.ts'
 import { back, complete, composeAnswers, next, pick, start, write } from '../../../shared/ask-answer.ts'
+import { AskBlock } from './AskContext'
 import { AskOptions, onOptionKeys } from './AskOptions'
 import './ask-stepper.css'
 
@@ -48,11 +49,13 @@ export function AskStepper({ questions, labelId, sending, onSend }: Props) {
           <MessageCircleQuestion size={16} aria-hidden />
           <span>{q.text}</span>
         </div>
+        <AskBlock label="Por que precisa de você" text={q.why} />
       </div>
       <AskOptions
         key={s.at}
         options={options}
         recommended={q.recommended}
+        effects={q.effects}
         selected={s.typed[s.at] ? '' : s.answers[s.at]}
         disabled={sending}
         onPick={choose}

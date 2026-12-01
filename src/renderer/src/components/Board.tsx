@@ -35,7 +35,8 @@ function Card({ item, showProject, selected, now, onSelect }: { item: BoardItem;
   const todos = t.todos ?? []
   const done = todos.filter((x) => x.status === 'completed').length
   const current = todos.find((x) => x.status === 'in_progress')?.text
-  const text = t.state === 'waiting' ? t.question?.text : t.state === 'done' ? t.summary : t.state === 'running' ? (t.steps.at(-1) ?? t.note) : t.note
+  // while the question is being completed, the note says so instead
+  const text = t.state === 'waiting' && !t.question?.preparing ? t.question?.text : t.state === 'done' ? t.summary : t.state === 'running' ? (t.steps.at(-1) ?? t.note) : t.note
   return (
     <button className={`board-card${selected ? ' selected' : ''}`} onClick={onSelect} title={t.objective}>
       {showProject && <span className="board-project">{item.project.name}</span>}

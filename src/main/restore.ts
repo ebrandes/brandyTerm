@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { backfillSent } from '../shared/thread-report-state.ts'
 import type { Project } from '../shared/types.ts'
 import { unescapeReply } from './coordinator.ts'
+import { cleanSavedAsks } from './coordinator-asks.ts'
+import { publishUnfinished } from './ask-complete.ts'
 import { holdAll } from './message-queue.ts'
 
 /** Normalizes projects loaded from disk: nothing that was in flight when the app closed is still running. */
@@ -21,14 +24,23 @@ export function restoreProjects(projects: Project[]): void {
       // a pending approval or a report in progress belonged to a run that died with the app
       t.approval = undefined
       t.tool = undefined
+      t.using = undefined
       t.activityAt = undefined
       t.reporting = undefined
+      t.watch = undefined
+      t.life = undefined
       if (p.demo) continue
       if (t.state === 'running' || t.state === 'queued') {
         t.state = 'interrupted'
         t.note = 'Interrompida ao fechar o app. Envie uma mensagem para retomar.'
       }
     }
-    if (!p.demo) backfillSent(p)
+    if (!p.demo) {
+      publishUnfinished(p, (author, text, extra) => ({ id: randomUUID(), author, time: new Date().toISOString(), text, ...extra }))
+      cleanSavedAsks(p)
+      backfillSent(p)
+      // "Permitir tudo" is on unless the owner turned it off (an explicit false)
+      p.allowAll ??= true
+    }
   }
 }

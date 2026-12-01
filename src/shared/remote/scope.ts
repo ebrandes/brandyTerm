@@ -8,7 +8,7 @@ export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 
 export const SCOPED: Record<string, Where> = {
   'commands:list': 'arg', 'project:remove': 'arg', 'process:detected': 'arg', 'process:stop-detected': 'projectId',
   'term:open': 'id', 'term:write': 'id', 'term:resize': 'id', 'term:kill': 'arg-or-id',
-  'chat:send': 'projectId', 'fs:list': 'projectId', 'thread:cancel': 'projectId', 'thread:approve': 'projectId',
+  'chat:send': 'projectId', 'fs:list': 'projectId', 'thread:cancel': 'projectId', 'thread:interrupt': 'projectId', 'thread:approve': 'projectId',
   'thread:resolve': 'projectId', 'thread:report': 'projectId', 'thread:allowAll': 'projectId', 'archive:reopen': 'projectId',
   'thread:retire': 'projectId',
   'queue:cancel': 'projectId', 'queue:edit': 'projectId', 'queue:resend': 'projectId',
@@ -35,7 +35,7 @@ export const UNSCOPED = new Set([
   'remote:status', 'remote:open-phone-pairing', 'remote:set-browser', 'remote:peers',
   'browser:mirror-tabs', 'browser:mirror-start', 'browser:mirror-stop', 'browser:mirror-input', 'browser:mirror-activate', 'browser:mirror-nav', 'browser:mirror-navigate',
   'fs:browse', 'project:add-path',
-  'skills:setLibrary',
+  'skills:setLibrary', 'skills:refresh',
   'update:get', 'update:open-release',
   'agents:action-run', 'agents:action-cancel', 'agents:recheck',
   'notify:view', 'notify:take-target',

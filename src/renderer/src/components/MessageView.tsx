@@ -12,6 +12,7 @@ import { ThreadAsk } from './ThreadAsk'
 import { stripQuestion } from '../../../shared/ask-question.ts'
 import { sameMessage, type MessageProps } from '../message-deps'
 import { countRender } from '../perf'
+import { summaryLines } from '../summary-view'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
@@ -93,6 +94,11 @@ function View({ m, agent, thread, project, onOpenThread }: MessageProps) {
                     {AGENT_NAMES[s.agent]} <span className="sep">·</span> {s.title}
                   </div>
                   <div className="summary-text">{s.text}</div>
+                  {summaryLines(s).map((l) => (
+                    <div className={`summary-line ${l.kind}`} key={l.kind}>
+                      <strong>{l.label}:</strong> {l.text}
+                    </div>
+                  ))}
                   {artifacts && s.threadId && <ArtifactCards projectId={project.id} files={runFiles(s.threadId)} />}
                 </div>
               </div>

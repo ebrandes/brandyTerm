@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Message } from '../../../shared/types.ts'
 import { MobileRich } from './MobileRich.tsx'
 import { messageText } from './thread-view.ts'
+import { summaryLines } from '../summary-view.ts'
 
 const PAGE = 30
 
@@ -22,16 +23,17 @@ export function Messages({ messages, openThread }: { messages: Message[]; openTh
           <div className="m-author">{AUTHOR[m.author]}</div>
           <MobileRich text={messageText(m)} />
           {m.summaries?.map((s, i) => (
-            <details key={i}><summary>{s.title}</summary><MobileRich text={s.text} /></details>
+            <details key={i}><summary>{s.title}</summary><MobileRich text={[s.text, ...summaryLines(s).map(l => `**${l.label}:** ${l.text}`)].join('\n\n')} /></details>
           ))}
           {openThread && m.threads?.map(id => (
             <button key={id} className="m-btn small" onClick={() => openThread(id)}>Abrir thread</button>
           ))}
           {openThread && m.ask && (
             <button className="m-btn small" onClick={() => openThread(m.ask!.threadId)}>
-              {m.ask.question} — responder na thread
+              {m.ask.title && `Thread “${m.ask.title}” pergunta: `}{m.ask.question} — responder na thread
             </button>
           )}
+          {m.ask?.why && <p className="m-why"><strong>Por que precisa de você:</strong> {m.ask.why}</p>}
         </article>
       ))}
     </div>

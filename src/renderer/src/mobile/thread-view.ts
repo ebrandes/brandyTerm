@@ -46,7 +46,8 @@ export const activeProjects = (projects: Project[]): Project[] =>
   projects.filter(p => !p.archivedAt).sort((a, b) => waitingCount(b) - waitingCount(a))
 
 export function threadQuestions(t: Thread): AskQuestion[] {
-  if (t.state !== 'waiting' || !t.question) return []
+  // a question still being completed is not the user's to answer yet
+  if (t.state !== 'waiting' || !t.question || t.question.preparing) return []
   const { more, ...first } = t.question
   return [first, ...(more ?? [])]
 }

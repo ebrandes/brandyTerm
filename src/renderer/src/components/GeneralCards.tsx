@@ -1,12 +1,30 @@
 import { ArrowRight, Loader2 } from 'lucide-react'
 import type { GeneralMessage, GeneralOption, GeneralProposal } from '../../../shared/general-chat.ts'
 
-const label = (o: GeneralOption): string => (o.kind === 'forward' ? o.name : o.kind === 'open' ? o.path : o.repo)
+const label = (o: GeneralOption): string => (o.kind === 'forward' ? o.name : o.kind === 'clone' ? o.repo : o.path)
+
+const confirmLabel = (o: GeneralOption): string => (o.kind === 'forward' ? `Encaminhar a ${o.name}` : o.kind === 'create' ? 'Criar projeto' : 'Confirmar')
+
+/** what the running proposal is doing */
+const busyLabel = (options: GeneralOption[]): string =>
+  options.some((o) => o.kind === 'clone') ? 'Clonando…' : options.some((o) => o.kind === 'create') ? 'Criando…' : 'Encaminhando…'
 
 const STATUS = { cancelled: 'Cancelado.', failed: 'Não foi concluído.', done: 'Concluído.' } as const
 
 function Detail({ option: o }: { option: GeneralOption }) {
   if (o.kind === 'open') return <p className="gen-path">{o.path}</p>
+  if (o.kind === 'create') {
+    return (
+      <dl className="gen-clone">
+        <dt>Nome</dt>
+        <dd>{o.name}</dd>
+        <dt>Pasta</dt>
+        <dd>{o.path}</dd>
+        <dt>Situação</dt>
+        <dd>{o.exists ? 'pasta vazia que já existe' : 'a pasta será criada'}</dd>
+      </dl>
+    )
+  }
   if (o.kind !== 'clone') return null
   return (
     <dl className="gen-clone">
@@ -27,7 +45,6 @@ interface ProposalProps {
 /** What waits for the user's click before anything is sent, opened, cloned or registered. */
 function Proposal({ proposal: p, onConfirm, onCancel }: ProposalProps) {
   const only = p.options.length === 1 ? p.options[0] : undefined
-  const cloning = p.options.some((o) => o.kind === 'clone')
   return (
     <div className="gen-card" role="group" aria-label="Confirmação">
       {only && <Detail option={only} />}
@@ -35,7 +52,7 @@ function Proposal({ proposal: p, onConfirm, onCancel }: ProposalProps) {
         <div className="gen-actions">
           {only ? (
             <button className="primary gen-primary" onClick={() => onConfirm(0)}>
-              {only.kind === 'forward' ? `Encaminhar a ${only.name}` : 'Confirmar'}
+              {confirmLabel(only)}
             </button>
           ) : (
             <div className="gen-options">
@@ -51,7 +68,7 @@ function Proposal({ proposal: p, onConfirm, onCancel }: ProposalProps) {
       )}
       {p.state === 'running' && (
         <div className="gen-actions">
-          <span className="working"><Loader2 size={14} className="spin" /> {cloning ? 'Clonando…' : 'Encaminhando…'}</span>
+          <span className="working"><Loader2 size={14} className="spin" /> {busyLabel(p.options)}</span>
           <button className="gen-secondary" onClick={onCancel}>Cancelar</button>
         </div>
       )}
@@ -83,7 +100,11 @@ export function GeneralCards({ message: m, canOpen, readOnly, onConfirm, onCance
       {route && (
         <div className="gen-card gen-route">
           <ArrowRight size={14} />
-          <span>Encaminhado a <strong>{route.projectName}</strong></span>
+          {route.created ? (
+            <span>Projeto <strong>{route.projectName}</strong> criado</span>
+          ) : (
+            <span>Encaminhado a <strong>{route.projectName}</strong></span>
+          )}
           {canOpen && <button className="gen-secondary" onClick={() => onOpenProject(route.projectId)}>Abrir projeto</button>}
         </div>
       )}

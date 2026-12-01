@@ -1,11 +1,15 @@
-// The `app_status` and `queue_apply` tools of the thread gateway (op 'app').
+// The `app_status`, `queue_apply` and `open_thread` tools of the thread gateway (op 'app').
 import type { ApplyQueue } from './apply-queue.ts'
+import { openFromThread, type OpenHost, type Route } from './thread-open.ts'
 import type { GwHandler } from './connectors/gateway-server.ts'
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
-export function appGateway(queue: ApplyQueue): GwHandler {
+export function appGateway(queue: ApplyQueue, threads: OpenHost, route?: Route): GwHandler {
   return async (ref, req) => {
+    if (req.tool === 'open_thread') {
+      return openFromThread(threads, ref.projectId, ref.threadId, (req.args ?? {}) as Record<string, unknown>, route)
+    }
     if (req.tool === 'app_status') {
       const running = queue.running().map(({ threadId, projectId: _, ...r }) => ({ ...r, ...(threadId === ref.threadId ? { voce: true } : {}) }))
       const queued = queue.list().map((i) => ({ title: i.title, branch: i.branch, status: i.status, ...(i.error ? { error: i.error } : {}) }))

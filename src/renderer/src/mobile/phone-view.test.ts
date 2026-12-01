@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { Project, Thread, ThreadState } from '../../../shared/types.ts'
 import { pickTheme, type ThemedMachine } from './phone-theme.ts'
 import { atBottom, keyboardOpen } from './scroll.ts'
-import { machineMarks, threadMark } from './thread-view.ts'
+import { machineMarks, threadMark, threadQuestions } from './thread-view.ts'
 
 const thread = (state: ThreadState, extra: Partial<Thread> = {}): Thread => ({ state, ...extra }) as Thread
 const project = (threads: Thread[], extra: Partial<Project> = {}): Project => ({ threads, ...extra }) as Project
@@ -48,4 +48,8 @@ test('the view follows new output only near the end', () => {
 test('the browser bars are not the keyboard', () => {
   assert.equal(keyboardOpen(844, 760), false)
   assert.equal(keyboardOpen(844, 500), true)
+})
+
+test('a question still being completed is not offered on the phone', () => {
+  assert.deepEqual(threadQuestions(thread('waiting', { question: { text: 'Qual?', preparing: true } })), [])
 })

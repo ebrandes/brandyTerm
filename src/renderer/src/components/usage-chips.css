@@ -1,0 +1,10 @@
+/* Brandy Flat: a 1px outline, no fill, shadow or glow; a small dot while in use */
+.usage-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; max-width: 100%; }
+.usage-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  font-size: 11px; line-height: 16px; padding: 0 7px;
+  border: 1px solid var(--line); border-radius: 999px; color: var(--muted);
+}
+.usage-chip > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.usage-chip.live { border-color: var(--accent); color: var(--accent); }
+.usage-chip.live i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }

@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto'
+import { basename } from 'node:path'
 import type { ActionResult } from '../shared/api.ts'
 import type { Project } from '../shared/types.ts'
 import { busyReason } from '../shared/project-busy.ts'
 import { deleteArchive } from './archive.ts'
 import { resetSession } from './coordinator-memory.ts'
 import { dropLastSeen } from './last-seen.ts'
+import { zeroUsage } from './new-thread.ts'
 
 export { busyReason, liveThreads } from '../shared/project-busy.ts'
 
@@ -24,6 +27,23 @@ export function cleanName(v: unknown): string | null {
   return s || null
 }
 
+/** a folder just added to the app; "Permitir tudo" starts on, and the owner can turn it off */
+export function newProject(path: string): Project {
+  return {
+    id: randomUUID(),
+    name: basename(path) || path,
+    path,
+    demo: false,
+    allowAll: true,
+    messages: [],
+    threads: [],
+    coordinator: { usage: zeroUsage() },
+    busy: false,
+    synthesized: [],
+    processes: []
+  }
+}
+
 /** renames only what the app shows; the folder keeps its name */
 export function renameProject(p: Project, name: unknown): ActionResult {
   const clean = cleanName(name)
@@ -35,7 +55,8 @@ export function renameProject(p: Project, name: unknown): ActionResult {
 /** "Permitir tudo" for the whole project: the owner's choice on this machine, never for the demo */
 export function setProjectAllowAll(p: Project, on: boolean): ActionResult {
   if (p.demo) return no('O projeto de demonstração não aceita permitir tudo.')
-  p.allowAll = on ? true : undefined
+  // false is stored: a missing value reads as on when the state is restored
+  p.allowAll = on
   return ok
 }
 

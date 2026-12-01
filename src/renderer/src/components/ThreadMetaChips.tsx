@@ -4,6 +4,8 @@ import { ChevronDown } from 'lucide-react'
 import { AGENT_NAMES, EFFORT_LABEL, type Effort, type Project, type Thread } from '../types'
 import { AgentBadge } from './AgentBadge'
 import { AllowAllChip, ProjectAllowAllChip, ThreadChips } from './ThreadAttention'
+import { ThreadLoadout } from './ThreadLoadout'
+import type { LoadoutSource } from '../../../shared/thread-loadout'
 import './thread-meta-chips.css'
 
 /** global preference (every thread): "1" = details expanded */
@@ -23,7 +25,7 @@ const readOpen = () => {
  * Chips under the thread title. Collapsed (default): one line with agent/model, short effort
  * and the "Permitindo tudo" alert. Expanded: route, skill, saved permissions and context too.
  */
-export function ThreadMetaChips({ thread, project, connectorNames }: { thread: Thread; project: Project; connectorNames?: Record<string, string> }) {
+export function ThreadMetaChips({ thread, project, connectorNames, loadout }: { thread: Thread; project: Project; connectorNames?: Record<string, string>; loadout?: LoadoutSource }) {
   const projectId = project.id
   const [open, setOpen] = useState(readOpen)
   const toggle = () => {
@@ -78,6 +80,7 @@ export function ThreadMetaChips({ thread, project, connectorNames }: { thread: T
         <ChevronDown size={13} className="meta-chevron" aria-hidden />
         {open ? 'Menos' : 'Detalhes'}
       </button>
+      {open && loadout && <ThreadLoadout source={loadout} project={project} thread={thread} />}
     </div>
   )
 }

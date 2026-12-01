@@ -36,3 +36,10 @@ test('a clock behind the events counts as zero, and a stopped or waiting thread 
 test('elapsed time reads as seconds, minutes or hours', () => {
   assert.deepEqual([45, 134, 3905].map(formatElapsed), ['45 s', '2 min 14 s', '1 h 05 min'])
 })
+
+test('silent but with a live process: a neutral state, not a stall', () => {
+  const live = { ...thread(600, 900), life: { active: true, work: true } }
+  assert.deepEqual(runHealth(live, NOW), { state: 'ativo-quieto', toolSecs: 900, silentSecs: 600 })
+  assert.equal(runHealth({ ...live, life: { active: false, work: false } }, NOW)?.state, 'sem-sinal')
+  assert.equal(runHealth({ ...thread(25, 906), life: { active: true, work: true } }, NOW)?.state, 'longo')
+})

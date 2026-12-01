@@ -1,7 +1,6 @@
 import { ASK_RULE } from './ask-rule.ts'
 import type { Effort, Project, Thread } from '../shared/types.ts'
-import { buildThreadPrompt, extractQuestion } from './coordinator.ts'
-import { MEMORY_REL } from './memory.ts'
+import { MEMORY_HINT, buildThreadPrompt, extractQuestion, threadContext } from './coordinator.ts'
 import type { RunResult } from './run.ts'
 
 /**
@@ -65,12 +64,9 @@ export function afterPlan(t: Thread, r: RunResult, cancelled = false): PlanOutco
 }
 
 export function planPrompt(project: Project, t: Thread): string {
-  return `Você é a fase de PLANO de uma thread do BrandyTerm no projeto "${project.name}" (pasta atual). Outro modelo vai executar o seu plano em seguida, numa conversa nova: ele não vê nada do que você leu, só o texto do plano.
+  return `Você é a fase de PLANO de uma thread do BrandyTerm no projeto indicado no fim (pasta atual). Outro modelo vai executar o seu plano em seguida, numa conversa nova: ele não vê nada do que você leu, só o texto do plano.
 
-Objetivo:
-${t.objective}
-
-Se existir ${MEMORY_REL}, leia antes de começar: é a memória do projeto (contexto, decisões, onde ficam as coisas).
+${MEMORY_HINT}
 
 Leia o código até entender o problema de verdade. NÃO edite arquivos e NÃO rode comandos que alteram algo: aqui você só lê (Read, Grep, Glob e comandos de consulta como git diff, ls, cat, rg). Você não consegue rodar testes nem o build; se o problema precisa ser reproduzido, faça disso o primeiro passo do plano. Acompanhe a leitura com TaskCreate/TaskUpdate (3-6 tarefas curtas) e trabalhe em silêncio.
 
@@ -86,15 +82,17 @@ Aponte lugares em vez de reproduzir código; cole só o trecho que decide algo. 
 
 2. Se faltar uma decisão do usuário que muda o plano, NÃO adivinhe: encerre a resposta assim: ${ASK_RULE} Para dúvidas pequenas, escolha o padrão mais razoável e registre a suposição no plano.
 
-3. Se não há nada a mudar (o objetivo era investigar, revisar ou responder algo sobre o código), a sua resposta é a final: no máximo 12 linhas com resultado e evidências (arquivos e linhas), terminando com a linha "RESUMO: <uma frase>". Nesse caso não haverá execução.
+3. Se não há nada a mudar (o objetivo era investigar, revisar ou responder algo sobre o código), a sua resposta é a final: no máximo 12 linhas em linguagem clara com a conclusão, **Onde:** (arquivos e linhas) e o que ficou sem verificar, terminando com a linha "RESUMO: <a conclusão, numa frase>". Nesse caso não haverá execução.
 
-Responda no idioma do objetivo.`
+Responda no idioma do objetivo.
+
+${threadContext(project, t.objective)}`
 }
 
 export function execPrompt(project: Project, t: Thread): string {
   return `${buildThreadPrompt(project, t.objective, t.agent, t.skill)}
 
-Plano (feito por outro modelo, que leu o código mas não rodou nada). Siga-o e confira cada ponto no código antes de editar; se algo no plano estiver errado, corrija o rumo e diga no RESUMO:
+Plano (feito por outro modelo, que leu o código mas não rodou nada). Siga-o e confira cada ponto no código antes de editar; se algo no plano estiver errado, corrija o rumo e anote o desvio num item da resposta, fora do RESUMO:
 
 ${t.plan?.text ?? ''}`
 }

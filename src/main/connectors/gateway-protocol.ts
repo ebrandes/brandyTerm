@@ -4,6 +4,8 @@
 // Main aborts that request (its login wait, its approval card, a running call) and sends no answer for either.
 // `skills` carries one of SKILL_TOOLS (in `tool`) to the skills handler, for /skill-* threads only.
 // `app` carries one of APP_TOOLS the same way, for every thread: they talk about BrandyTerm itself.
+import { BROWSER_TOOL_NAMES } from './browser-tools.ts'
+
 export interface GwRequest {
   id: number
   token: string
@@ -58,7 +60,7 @@ export const TOOLS = [
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object' as const, properties, required })
 const text = (description: string) => ({ type: 'string', description })
 
-/** Listed in every thread's gateway. Neither changes a file itself: queue_apply files a request the app applies later. */
+/** Listed in every thread's gateway. None changes a file itself: queue_apply files a request the app applies later, open_thread starts another thread. */
 export const APP_TOOLS = [
   {
     name: 'app_status',
@@ -77,9 +79,22 @@ export const APP_TOOLS = [
       ['worktree', 'title'],
     ),
   },
+  {
+    name: 'open_thread',
+    description: 'Abre outra thread neste projeto, que começa sozinha (até 3 rodam em paralelo; as demais esperam na fila). Use quando o usuário pedir ou aceitar uma thread nova, ou quando parte do trabalho couber melhor em outra. Nunca peça ao usuário para abrir uma thread.',
+    inputSchema: obj(
+      {
+        title: text('Título curto da nova thread'),
+        objective: text('Objetivo autocontido: a nova thread não vê esta conversa. Diga o que fazer, o contexto, os arquivos a ler e quando está concluído.'),
+        agent: text('Opcional: claude, codex ou antigravity (padrão: o desta thread)'),
+        tier: text('Opcional: leve, padrao ou pesado (padrão: padrao)'),
+      },
+      ['title', 'objective'],
+    ),
+  },
 ]
 
-/** Listed only in a /skill-* thread's gateway (BRANDY_GATEWAY_SKILLS=1). Every change asks the user first. */
+/** Listed only in a /skill-* thread's gateway (BRANDY_GATEWAY_SKILLS=1). Every change asks the user first, unless the project has "permitir tudo". */
 export const SKILL_TOOLS = [
   {
     name: 'skills_catalog',
@@ -123,6 +138,9 @@ export const SKILL_TOOLS = [
     inputSchema: obj({}),
   },
 ]
+
+/** every tool the gateway can list: what codex runs without asking in a project with "permitir tudo" */
+export const GATEWAY_TOOL_NAMES: string[] = [...[...TOOLS, ...APP_TOOLS].map((t) => t.name), ...BROWSER_TOOL_NAMES, ...SKILL_TOOLS.map((t) => t.name)]
 
 /**
  * Splits a byte stream into "\n"-terminated lines. A line (or unterminated tail) longer than

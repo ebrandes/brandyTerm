@@ -75,6 +75,7 @@ export function runOnce(adapter: AgentAdapter, opts: RunOpts, onEvent?: (e: Agen
       current.cancel()
     },
     // always the current execution: an account switch replaces it
+    pid: () => current.pid?.(),
     push: (text, attachments) => current.push?.(text, attachments) ?? false
   }
   const result = done.then(() => {

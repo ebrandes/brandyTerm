@@ -1,11 +1,16 @@
-// What the general chat asks the agent: answer, or say which project the message is about.
+// What the general chat asks the agent: answer anything, and say when the message is work for a
+// project or asks for a new one.
 import type { GeneralMessage } from '../shared/general-chat.ts'
 
 export const DECISION_SCHEMA = {
   type: 'object',
-  properties: { reply: { type: 'string' }, project: { type: 'string' }, repo: { type: 'string' } },
+  properties: { reply: { type: 'string' }, project: { type: 'string' }, repo: { type: 'string' }, create: { type: 'string' } },
   required: ['reply']
 }
+
+export const GENERAL_SYSTEM = 'Nesta conversa você é um assistente geral, não um agente de código preso a um repositório: responda diretamente sobre qualquer assunto.'
+/** raise when the instructions change: sessions that learned the old ones are not resumed */
+export const PROMPT_VERSION = 2
 
 export const HISTORY_LINES = 20
 const LINE_CHARS = 1500
@@ -20,14 +25,16 @@ function line(m: GeneralMessage): string {
 export function decisionPrompt(text: string, history: GeneralMessage[], projects: string[]): string {
   const past = history.slice(-HISTORY_LINES).map(line)
   return [
-    'Você é o chat geral do BrandyTerm, uma conversa fora de qualquer projeto.',
+    'Você é o chat geral do BrandyTerm: um assistente geral, numa conversa fora de qualquer projeto.',
+    'Responda diretamente sobre qualquer assunto (perguntas gerais, ideias, textos, explicações, programação em geral), como um assistente comum.',
     'Aqui você não tem ferramentas: não lê arquivos, não roda comandos, não acessa a internet. Nunca diga que fez isso.',
-    'Quem trabalha dentro de um projeto é o coordenador dele; o app encaminha o pedido.',
     '',
-    'Responda SOMENTE com um objeto JSON, sem texto fora dele: {"reply": string, "project"?: string, "repo"?: string}',
-    '- Pergunta geral, que dá para responder sem olhar um projeto: responda em "reply" (markdown, no idioma do usuário) e omita "project" e "repo".',
-    '- Pedido que precisa de um projeto (ver logs, mudar código, analisar o repositório): preencha "project" com o nome. Se for um da lista, use o nome exato; se não for, use o nome que o usuário deu. Em "reply", uma frase curta.',
-    '- Só citar o nome de um projeto não é pedir trabalho nele.',
+    'Responda SOMENTE com um objeto JSON, sem texto fora dele: {"reply": string, "project"?: string, "repo"?: string, "create"?: string}',
+    '- "reply" é sempre a sua resposta, completa, em markdown e no idioma do usuário. Não mande o usuário para um projeto e nunca diga que encaminhou, vai encaminhar ou criou algo: quem faz isso é o app.',
+    '- Na dúvida, responda aqui mesmo e omita "project", "repo" e "create".',
+    '- "project": somente quando a mensagem pede trabalho ou consulta dentro de um projeto da lista (ver os logs dele, mudar o código dele, analisar o repositório dele) ou dentro de uma pasta ou repositório que o próprio usuário indicou. Use o nome exato da lista; fora dela, o nome que o usuário deu.',
+    '- Só citar o nome de um projeto não é pedir trabalho nele. Tecnologia, produto ou assunto (por exemplo uma linguagem ou uma biblioteca) não é projeto.',
+    '- "create": somente quando o usuário pede explicitamente para criar um projeto novo no app. Ponha só o nome do projeto, nunca um caminho: a pasta o app lê da mensagem e pede confirmação. Ideias ou planos de um projeto não são esse pedido.',
     '- "repo": somente um endereço de repositório git que o próprio usuário escreveu, copiado sem mudar nada. Nunca invente nem complete um endereço.',
     '- Se o usuário só informou a pasta ou o repositório pedido antes, preencha "project" com o projeto daquele pedido.',
     '',

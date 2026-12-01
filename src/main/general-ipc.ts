@@ -9,6 +9,7 @@ import { ADAPTERS } from './adapters/index.ts'
 import { vivoBlock } from './adapters/antigravity-vivo.ts'
 import { runOnce } from './run.ts'
 import { cloneDest, cloneRepo, findFolders, inNotes, isDir, searchRoots } from './general-actions.ts'
+import { checkCreate, createFolder } from './general-create.ts'
 import { archiveGeneral, readGeneralArchive } from './general-archive.ts'
 import { createGeneralChat, type GeneralChatService } from './general-chat.ts'
 import { registry } from './rpc/registry.ts'
@@ -39,6 +40,8 @@ export function registerGeneralIpc(engine: Engine, userData: string, archiveDir:
     findFolders: (name) => findFolders(name, searchRoots(engine.state.projects, home), home),
     forbidden: (path) => inNotes(path, home),
     cloneDest: (name) => cloneDest(name, engine.state.projects, home),
+    checkCreate: (path) => checkCreate(path, { home, userData }),
+    createFolder: (path) => createFolder(path, { home, userData }),
     clone: (url, dest) => cloneRepo(url, dest),
     blocked: (agent, path) => (agent === 'antigravity' ? vivoBlock(path, [], home) : undefined)
   })

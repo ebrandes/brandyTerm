@@ -1,12 +1,10 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { app } from 'electron'
 import type { UserPlugin, UserPluginsState } from '../shared/types.ts'
 import { diagLog, diagLogOnChange } from './diag-log.ts'
-import { OWN_PLUGIN_NAMES } from './plugins.ts'
-import { listAdded } from './plugin-add/store.ts'
-import { countSkills } from './skills/count.ts'
+import { personalCounts, readJson, scanInstalled, type Found } from './plugin-scan.ts'
 import { skillsPaths } from './skills/paths.ts'
 import { projectDirs } from './skills/project-dirs.ts'
 
@@ -20,11 +18,6 @@ import { projectDirs } from './skills/project-dirs.ts'
 
 const CLAUDE_HOME = join(homedir(), '.claude')
 
-interface Found extends Omit<UserPlugin, 'on'> {
-  dir: string
-  projectPath?: string
-}
-
 interface Prefs {
   personal: boolean
   on: string[]
@@ -33,88 +26,8 @@ interface Prefs {
 let found: Found[] = []
 let prefs: Prefs = { personal: true, on: [] }
 
+const scan = () => scanInstalled(CLAUDE_HOME, app.getPath('userData'))
 const prefsFile = () => join(app.getPath('userData'), 'thread-plugins.json')
-
-function readJson(p: string): any {
-  try {
-    return JSON.parse(readFileSync(p, 'utf8'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      diagLogOnChange(`json:${p}`, 'plugins', 'warn', 'JSON ilegível', { file: p, error: String(error) })
-    }
-    return null
-  }
-}
-
-function list(dir: string): string[] {
-  try {
-    return readdirSync(dir)
-  } catch {
-    return []
-  }
-}
-
-const skillCount = (dir: string) => list(dir).filter((d) => existsSync(join(dir, d, 'SKILL.md'))).length
-const mdCount = (dir: string) => list(dir).filter((f) => f.endsWith('.md')).length
-
-function inspect(dir: string): Pick<Found, 'skills' | 'commands' | 'agents' | 'hooks' | 'mcp' | 'description'> {
-  const m = readJson(join(dir, '.claude-plugin', 'plugin.json')) ?? {}
-  return {
-    skills: countSkills(dir),
-    commands: mdCount(join(dir, 'commands')),
-    agents: mdCount(join(dir, 'agents')),
-    hooks: !!m.hooks || existsSync(join(dir, 'hooks', 'hooks.json')),
-    mcp: !!m.mcpServers || existsSync(join(dir, '.mcp.json')),
-    description: typeof m.description === 'string' ? m.description.slice(0, 200) : undefined
-  }
-}
-
-/** Reads ~/.claude/plugins/installed_plugins.json: one entry per plugin and scope. */
-function scan(): Found[] {
-  const data = readJson(join(CLAUDE_HOME, 'plugins', 'installed_plugins.json'))
-  const out: Found[] = []
-  for (const [key, entries] of Object.entries<any[]>(data?.plugins ?? {})) {
-    const name = key.split('@')[0]
-    if (OWN_PLUGIN_NAMES.has(name) || !Array.isArray(entries)) continue
-    for (const e of entries) {
-      const dir = String(e?.installPath ?? '')
-      if (!dir || !existsSync(join(dir, '.claude-plugin', 'plugin.json'))) {
-        diagLogOnChange(`user:${key}:${dir}`, 'plugins', 'warn', 'plugin do usuário ignorado: sem .claude-plugin/plugin.json', { plugin: key, dir })
-        continue
-      }
-      const projectPath = e.scope === 'user' ? undefined : String(e.projectPath ?? '')
-      if (projectPath === '') continue
-      out.push({
-        id: projectPath ? `${key}#${projectPath}` : key,
-        name,
-        version: e.version ? String(e.version).slice(0, 12) : undefined,
-        scope: projectPath ? 'project' : 'user',
-        project: projectPath ? basename(projectPath) : undefined,
-        dir,
-        projectPath,
-        ...inspect(dir)
-      })
-    }
-  }
-  out.push(...added())
-  return out.sort((a, b) => Number(a.scope === 'project') - Number(b.scope === 'project') || a.name.localeCompare(b.name))
-}
-
-/** What the app's "+" installed: copies under userData, always user-wide. */
-function added(): Found[] {
-  return listAdded(app.getPath('userData'))
-    .filter((p) => existsSync(join(p.dir, '.claude-plugin', 'plugin.json')))
-    .map((p) => ({
-      id: p.id,
-      name: p.nome,
-      version: readJson(join(p.dir, '.claude-plugin', 'plugin.json'))?.version?.toString().slice(0, 12),
-      scope: 'user',
-      added: true,
-      source: p.origem,
-      dir: p.dir,
-      ...inspect(p.dir)
-    }))
-}
 
 /** Generated plugin whose skills/commands are links to ~/.claude/skills and ~/.claude/commands. */
 function personalDir(): string | null {
@@ -147,17 +60,16 @@ export function loadUserPlugins(): void {
   const saved = readJson(prefsFile())
   if (saved) prefs = { personal: saved.personal !== false, on: Array.isArray(saved.on) ? saved.on.map(String) : [] }
   found = scan()
-  diagLog('plugins', 'info', 'plugins do usuário lidos', {
+  // re-read on every focus and on disk changes: only a different result is worth a line
+  diagLogOnChange('plugins:user', 'plugins', 'info', 'plugins do usuário lidos', {
     found: found.map((f) => f.id), on: prefs.on, personal: prefs.personal
   })
 }
 
 export function userPluginsState(): UserPluginsState {
-  const personal = existsSync(join(CLAUDE_HOME, 'skills')) || existsSync(join(CLAUDE_HOME, 'commands'))
+  const personal = personalCounts(CLAUDE_HOME)
   return {
-    personal: personal
-      ? { skills: skillCount(join(CLAUDE_HOME, 'skills')), commands: mdCount(join(CLAUDE_HOME, 'commands')), on: prefs.personal }
-      : undefined,
+    personal: personal && { ...personal, on: prefs.personal },
     list: found.map(({ dir: _d, projectPath: _p, ...f }) => ({ ...f, on: prefs.on.includes(f.id) }))
   }
 }

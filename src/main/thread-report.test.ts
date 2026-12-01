@@ -21,7 +21,7 @@ test('report curto: one agent message with the summary, memory notes, summary an
   assert.equal(p.messages.length, 1)
   const m = p.messages[0]
   assert.equal(m.author, 'agent')
-  assert.equal(m.text, 'Resumo da thread “T”\n\n- **Feito:** login pronto\n- **Decidido:** usar JWT\n- **Arquivos:** auth.ts')
+  assert.equal(m.text, 'Resumo da thread “T”\n\n- **O que mudou:** login pronto\n- **Onde:** auth.ts\n- **Falta:** testes e2e\n- **Decidido:** usar JWT')
   assert.deepEqual(m.summaries, [{ agent: 'claude', title: 'T', text: 'login pronto', threadId: 't1' }])
   assert.deepEqual(f.remembered, [reportNotes('T', parseReport(REPORT), 'curto')])
   assert.equal(t.summary, 'login pronto')
@@ -41,7 +41,7 @@ test('report completo: "Relatório" message and notes with the pending line', as
   f.runs[0].resolve({ ok: true, text: REPORT })
   await flush()
   assert.equal(p.messages[0].text, `Relatório da thread “T”\n\n${reportBody(parseReport(REPORT), 'completo')}`)
-  assert.ok(p.messages[0].text.endsWith('\n- **Pendente:** testes e2e'))
+  assert.ok(p.messages[0].text.endsWith('\n- **Falta:** testes e2e\n- **Decidido:** usar JWT'))
   assert.equal(p.messages[0].summaries?.[0].text, 'login pronto')
   assert.deepEqual(f.remembered, [reportNotes('T', parseReport(REPORT), 'completo')])
   assert.ok(f.remembered[0].some((n) => n.section === 'Pendências'))
@@ -56,7 +56,7 @@ test('report completo is not cut at 600', async () => {
   r.report(p, t, 'completo')
   f.runs[0].resolve({ ok: true, text: `FEITO: f\nPENDENTE: ${long}` })
   await flush()
-  assert.equal(p.messages[0].text, `Relatório da thread “T”\n\n- **Feito:** f\n- **Pendente:** ${long}`)
+  assert.equal(p.messages[0].text, `Relatório da thread “T”\n\n- **O que mudou:** f\n- **Falta:** ${long}`)
 })
 
 test('report keeps the thread visible state untouched', async () => {

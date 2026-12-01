@@ -1,4 +1,5 @@
 import type { Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { claudeSpawner } from './claude-spawn.ts'
 
 // the SDK is ESM-only; the main bundle is CommonJS, so it loads on first use
 let sdk: Promise<typeof import('@anthropic-ai/claude-agent-sdk')> | undefined
@@ -17,6 +18,7 @@ export class SdkSession {
   private error?: string
   private stderr = ''
   private abort = new AbortController()
+  private process = claudeSpawner((d) => (this.stderr = (this.stderr + d).slice(-4000)))
   private onMessage?: (ev: any) => void
   private onEnd?: () => void
 
@@ -26,6 +28,11 @@ export class SdkSession {
 
   get alive(): boolean {
     return !this.closed
+  }
+
+  /** of the live process */
+  get pid(): number | undefined {
+    return this.process.pid()
   }
 
   private async *input(): AsyncGenerator<SDKUserMessage> {
@@ -41,7 +48,7 @@ export class SdkSession {
       const { query } = await loadSdk()
       const q = query({
         prompt: this.input(),
-        options: { ...options, abortController: this.abort, stderr: (d) => (this.stderr = (this.stderr + d).slice(-4000)) }
+        options: { ...options, abortController: this.abort, spawnClaudeCodeProcess: this.process.spawn }
       })
       for await (const ev of q) {
         if ((ev as { session_id?: string }).session_id) this.sessionId = (ev as { session_id: string }).session_id

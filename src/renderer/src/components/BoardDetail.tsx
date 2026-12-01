@@ -63,13 +63,21 @@ export function BoardDetail({ item, now, onClose, onOpen }: Props) {
         <dd>{t.usage.measured ? tokens.toLocaleString('pt-BR') : 'sem medição'}</dd>
       </dl>
 
-      {t.state === 'waiting' && t.question && (
+      {t.state === 'waiting' && t.question && !t.question.preparing && (
         <section className="board-question">
           <h4>Pergunta para você</h4>
+          {t.question.context && <p className="muted">O que ela estava fazendo: {t.question.context}</p>}
           <p>{t.question.text}</p>
+          {t.question.why && <p className="muted">Por que precisa de você: {t.question.why}</p>}
           {t.question.options && (
             <p className="muted">
-              Opções: {t.question.options.map((o, i) => (i === 0 && t.question?.recommended ? `${o} (recomendada)` : o)).join(' · ')}
+              Opções:{' '}
+              {t.question.options
+                .map((o, i) => {
+                  const effect = t.question?.effects?.[i]
+                  return `${o}${i === 0 && t.question?.recommended ? ' (recomendada)' : ''}${effect ? ` → ${effect}` : ''}`
+                })
+                .join(' · ')}
             </p>
           )}
           {t.question.more && (

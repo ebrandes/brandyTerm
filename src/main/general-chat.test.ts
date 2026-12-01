@@ -1,57 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { AgentId, Project } from '../shared/types.ts'
-import type { AgentEvent, RunOpts } from './adapters/types.ts'
-import { restoreGeneral } from './general-archive.ts'
-import { createGeneralChat, type GeneralHost } from './general-chat.ts'
-import type { Decision } from './general-route.ts'
-
-const project = (name: string, id = name) => ({ id, name, path: `/code/${name}`, demo: false }) as Project
-
-function setup(replies: (Decision | { error: string })[], over: Partial<GeneralHost> = {}) {
-  const state = restoreGeneral(undefined, 'claude')
-  const projects = [project('Moodverse')]
-  const log: unknown[][] = []
-  const runs: [AgentId, RunOpts][] = []
-  let events: AgentEvent[] = []
-  const host: GeneralHost = {
-    state: () => state,
-    projects: () => projects,
-    installed: () => ['claude', 'codex', 'antigravity'],
-    forward: (id, text) => log.push(['forward', id, text]),
-    addProject: (path) => {
-      log.push(['add', path])
-      projects.push(project(path.split('/').pop()!, 'novo'))
-      return 'novo'
-    },
-    changed: () => {},
-    cwd: () => '/empty',
-    home: '/home/u',
-    run: (agent, opts, onEvent) => {
-      runs.push([agent, opts])
-      const next = replies.shift()!
-      events.forEach(onEvent)
-      const done = 'error' in next ? { kind: 'done' as const, ok: false, text: '', error: next.error } : { kind: 'done' as const, ok: true, text: '', structured: next }
-      return {
-        handle: { done: Promise.resolve(), cancel: () => log.push(['cancel-run']) },
-        result: Promise.resolve({ done, sessionId: `s-${agent}`, usage: { input: 3, output: 2, cached: 0, costUsd: 0 } })
-      }
-    },
-    isDir: () => true,
-    findFolders: () => [],
-    forbidden: () => false,
-    cloneDest: (name) => `/code/${name}`,
-    clone: (url, dest) => {
-      log.push(['clone', url, dest])
-      return { done: Promise.resolve(undefined), cancel: () => {} }
-    },
-    blocked: () => undefined,
-    ...over
-  }
-  const chat = createGeneralChat(host)
-  const last = () => state.messages.at(-1)!
-  return { chat, state, projects, log, runs, last, emit: (e: AgentEvent[]) => (events = e) }
-}
+import { setup } from './general-chat.fixture.ts'
 
 test('no project: answers in place, without tools, and resumes the session', async () => {
   const s = setup([{ reply: 'um rebase é…' }, { reply: 'sim' }])
@@ -89,7 +38,7 @@ test('existing project: forwards the original words once and shows where it went
 
 test('ambiguous: asks, and forwards only the chosen one, once', async () => {
   const s = setup([{ reply: '', project: 'moodverse' }])
-  s.projects.push(project('mood-verse', 'b'))
+  s.projects.push({ ...s.projects[0], id: 'b', name: 'mood-verse', path: '/code/mood-verse' })
   await s.chat.send('logs do moodverse')
   const p = s.last().proposal!
   assert.equal(p.options.length, 2)
@@ -153,11 +102,36 @@ test('a failed or cancelled clone registers nothing', async () => {
   assert.deepEqual(stopped.log, [])
 })
 
-test('a name cited without intent is answered, with a button to forward', async () => {
+test('a name cited without intent is just answered', async () => {
   const s = setup([{ reply: 'bom nome' }])
   await s.chat.send('Moodverse é um bom nome?')
+  assert.deepEqual([s.last().text, s.last().proposal], ['bom nome', undefined])
+  assert.deepEqual(s.log, [])
+})
+
+test('a project the message does not cite is answered here, with a button to forward', async () => {
+  const s = setup([{ reply: 'depende', project: 'moodverse' }])
+  await s.chat.send('e os testes dele?')
+  assert.equal(s.last().text, 'depende')
   assert.equal(s.last().proposal!.options[0].kind, 'forward')
   assert.deepEqual(s.log, [])
+})
+
+test('a name the model made up keeps the answer; a cited unknown keeps it and asks where it is', async () => {
+  const s = setup([{ reply: 'um hook é…', project: 'React' }, { reply: 'não vejo daqui', project: 'vendas' }])
+  await s.chat.send('como funciona um hook?')
+  assert.deepEqual([s.last().text, s.state.asked], ['um hook é…', undefined])
+  await s.chat.send('erros do vendas')
+  assert.match(s.last().text, /não vejo daqui[^]*caminho da pasta ou o endereço/)
+})
+
+test('sessions of an older prompt are not resumed; the agent gets the general identity', async () => {
+  const s = setup([{ reply: 'a' }])
+  s.state.sessions.claude = { id: 'velha', seen: 'x' }
+  await s.chat.send('oi')
+  assert.equal(s.runs[0][1].sessionId, undefined)
+  assert.match(s.runs[0][1].appendSystem!, /assistente geral/)
+  assert.equal(s.state.sessions.claude!.v, 2)
 })
 
 test('agent failure and a codex tool call become errors; nothing is forwarded', async () => {
