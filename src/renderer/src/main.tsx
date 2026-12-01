@@ -7,6 +7,8 @@ import './themes/flat.css'
 import './themes/light.css'
 import './styles.css'
 import './themes/flat-overrides.css'
+import { guardWindowDrops } from './dropped-files.ts'
 
 document.documentElement.dataset.platform = api.platform ?? 'win32'
+guardWindowDrops(window)
 createRoot(document.getElementById('root')!).render(<App />)
