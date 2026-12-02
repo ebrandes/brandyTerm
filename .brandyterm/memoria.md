@@ -28,7 +28,7 @@
 - Permitir tudo ligado por padrão; fila, bloqueio do Vivo e proteção do app seguem valendo.
 - Antigravity: só leitura, sem anexos/hooks/MCP, sem ~/notas/Vivo.
 - Sem Rust/Tauri, sem multiagente por arquivo, sem RAG (custo > ganho).
-- Chat geral sem ferramentas; criar/clonar exige confirmação.
+- Chat geral só com pesquisa na web (Claude e Codex; Antigravity sem nada), nunca arquivos ou comandos; criar/clonar exige confirmação.
 - Performance é prioridade: medir antes e depois. Olheiro só avisa com indício real (usuário renderiza vídeos).
 - Remoto bilateral: um código vale nos dois sentidos; celular só controla. Por segurança, computador removido só volta com novo pareamento (chave exigida). Windows não aparece na lista do Mac: parear a partir do Windows.
 - Testes e capturas rodam sem mostrar janela (não atrapalhar o usuário).
