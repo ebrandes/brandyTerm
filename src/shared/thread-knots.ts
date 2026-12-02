@@ -10,13 +10,21 @@ export const waitText = (t: Thread): string => [t.question?.text, t.pending].fil
 
 const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ')
 
-/** the text names the thread: its full title, or the part after a "Ep.1:"-like prefix when long enough */
+/** a title this long is not an everyday word: found anywhere in the text it names the thread */
+const DISTINCT = 12
+
+/**
+ * The text names the thread: its full title (a short one only in quotes, so "Testes" is not any
+ * mention of tests), or the part after a "Ep.1:"-like prefix when long enough.
+ */
 export function names(text: string, t: Thread): boolean {
   const hay = fold(text)
   const title = fold(t.title).replace(/(…|\.{3})\s*$/, '').trim()
-  if (title.length >= 6 && hay.includes(title)) return true
+  if (!title) return false
+  if (title.length >= DISTINCT && hay.includes(title)) return true
+  if (['"', '“', '«', "'"].some((q) => hay.includes(`${q}${title}${q === '“' ? '”' : q === '«' ? '»' : q}`))) return true
   const tail = title.includes(':') ? title.slice(title.indexOf(':') + 1).trim() : ''
-  return tail.length >= 12 && hay.includes(tail)
+  return tail.length >= DISTINCT && hay.includes(tail)
 }
 
 /** the text says it depends on another thread, even without naming which */

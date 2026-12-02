@@ -62,3 +62,10 @@ test('running, queued, failed and set-aside threads are left alone', () => {
     assert.deepEqual(calls, [])
   }
 })
+
+test('messages other threads left for after the answer are held when the user closes the thread instead', () => {
+  const { t, p, host } = setup({ state: 'waiting', question: { text: 'Qual?' } })
+  t.queued = [{ id: 'q', text: '[Mensagem do gerente de threads]\nleia o arquivo', time: '', state: 'queued' }]
+  concludeThread(host, p, t)
+  assert.equal(t.queued[0].state, 'held')
+})

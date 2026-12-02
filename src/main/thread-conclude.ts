@@ -1,5 +1,6 @@
 import type { Project, Thread } from '../shared/types.ts'
 import { extractSummary } from './coordinator.ts'
+import { holdAll } from './message-queue.ts'
 import type { ThreadReporter } from './thread-report.ts'
 
 export interface ConcludeHost {
@@ -34,6 +35,8 @@ export function concludeThread(host: ConcludeHost, p: Project, t: Thread, decisi
   }
   t.pending = undefined
   t.resolved = true
+  // messages other threads left for after its answer would wake it again: they wait for the user
+  holdAll(t)
   // a request still open tells the main chat through its synthesis; otherwise a report does
   if (!p.synthesized.includes(t.requestId)) host.synthesize(p, t.requestId)
   else if (!decision) host.reporter.report(p, t, 'curto', undefined, true)

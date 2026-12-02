@@ -101,3 +101,18 @@ test('the timer checks with the injected clock until it is stopped', async () =>
   assert.equal(r.t.watch?.kind, 'sem-sinal')
   assert.equal(r.p.messages.length, 1)
 })
+
+test('the thread manager hears of a warning, but not of a message still in line', () => {
+  const r = rig()
+  const heard: string[] = []
+  r.host.manage = (_p, e) => void heard.push(e.kind === 'alert' ? e.thread.watch!.kind : e.kind)
+  r.t.queued = [{ id: 'q', text: 'do gerente', time: iso(T0), state: 'queued' }]
+  checkThreads(r.host, T0 + IGNORED_MS + 1)
+  assert.equal(r.t.watch?.kind, 'mensagem-ignorada')
+  assert.deepEqual(heard, [])
+  const l = rig()
+  l.host.manage = r.host.manage
+  for (let i = 0; i < LOOP_REPEATS; i++) l.act('Read a.ts', T0 + i)
+  checkThreads(l.host, T0 + 100)
+  assert.deepEqual(heard, ['loop'])
+})

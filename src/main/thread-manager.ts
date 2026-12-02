@@ -39,6 +39,8 @@ export const MANAGER_HEAD = '[Mensagem do gerente de threads]'
 
 export interface Manager {
   manage(p: Project, e: ManageEvent): void
+  /** looks for a knot without an event: at startup, for the threads left waiting before it */
+  check(p: Project): void
   /** resolves when the model turns in flight are over (tests) */
   idle(): Promise<void>
 }
@@ -146,6 +148,11 @@ export function createManager(host: ManagerHost, deps: ManagerDeps): Manager {
       if (!a || !b || a === b || !extend(a, b)) continue
       lines.push(`Gerente: liberou mais uma rodada de mensagens entre “${a.title}” e “${b.title}”.`)
       ids.add(a.id).add(b.id)
+      // they were told the limit was over: each one hears it can write again
+      for (const [x, y] of [[a, b], [b, a]] as const) {
+        const told = deliver(host, p, x, `Liberei mais uma rodada de mensagens com a thread “${y.title}”. Se ainda falta acertar algo com ela, mande com message_thread("${y.title}", ...); se não falta nada, siga.`)
+        if (told) lines.push(told)
+      }
     }
     const head = plan.note ? `Gerente de threads: ${plan.note}` : ''
     const ask = plan.user ? `**Gerente de threads precisa de você:** ${plan.user}` : ''
@@ -159,6 +166,7 @@ export function createManager(host: ManagerHost, deps: ManagerDeps): Manager {
     seen.add(key)
     flying.add(p.id)
     runs.get(p.id)!.push(now())
+    let ok = false
     const job = deps
       .ask(p, managerPrompt(p, reason, focus, now()))
       .then((text) => {
@@ -167,6 +175,7 @@ export function createManager(host: ManagerHost, deps: ManagerDeps): Manager {
           diagLog('runs', 'warn', 'manager', { project: p.id, error: text ? 'resposta sem JSON' : 'sem resposta' })
           return
         }
+        ok = true
         // the project may be gone, or the user may have turned the manager off meanwhile
         if (!deps.enabled() || !host.state.projects.includes(p)) return
         apply(p, plan)
@@ -174,19 +183,31 @@ export function createManager(host: ManagerHost, deps: ManagerDeps): Manager {
       .catch((err: unknown) => diagLog('runs', 'warn', 'manager', { project: p.id, error: String(err) }))
       .finally(() => {
         flying.delete(p.id)
+        // a failed turn may be tried again by the next event; a good one looks at what changed meanwhile
+        if (!ok) seen.delete(key)
+        else {
+          if (key.startsWith('knot:')) p.managerKnot = key
+          check(p)
+        }
         host.touch()
       })
     pending.push(job)
+  }
+
+  /** the knot of the project, if there is one the model has not seen yet */
+  function check(p: Project): void {
+    if (p.demo || !deps.enabled()) return
+    const knot = findKnot(p.threads)
+    if (!knot || p.managerKnot === `knot:${knot.signature}`) return
+    const waits = knot.edges.map(([a, b]) => `“${a.title}” espera “${b.title}”`).join('; ')
+    think(p, `knot:${knot.signature}`, `${knot.threads.length} threads paradas esperando${waits ? `: ${waits}` : ' o usuário ou umas às outras'}. Veja se alguma tem o que a outra precisa e desate a espera.`, knot.threads)
   }
 
   function manage(p: Project, e: ManageEvent): void {
     if (p.demo || !deps.enabled()) return
     if (e.kind === 'finished') {
       if (release(p, e.thread)) host.touch()
-      const knot = findKnot(p.threads)
-      if (!knot) return
-      const waits = knot.edges.map(([a, b]) => `“${a.title}” espera “${b.title}”`).join('; ')
-      think(p, `knot:${knot.signature}`, `${knot.threads.length} threads paradas esperando${waits ? `: ${waits}` : ' o usuário ou umas às outras'}. Veja se alguma tem o que a outra precisa e desate a espera.`, knot.threads)
+      check(p)
     } else if (e.kind === 'alert') {
       const t = e.thread
       think(p, `alert:${t.id}:${t.watch?.since ?? t.runAt}`, `O olheiro marcou a thread “${t.title}”: ${t.watch?.detail ?? 'parece presa'}. Decida se uma instrução técnica curta a destrava; cancelar é com o usuário.`, [t])
@@ -199,6 +220,10 @@ export function createManager(host: ManagerHost, deps: ManagerDeps): Manager {
 
   return {
     manage,
+    check: (p) => {
+      check(p)
+      host.touch()
+    },
     idle: async () => {
       while (pending.length) await pending.shift()
     }

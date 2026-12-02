@@ -69,7 +69,8 @@ export function checkThreads(host: WatchHost, now: number): boolean {
       diagLog('runs', 'warn', 'watch', { project: p.id, thread: t.id, kind: found.kind, detail: found.detail, life: t.life })
       if (warned) continue
       p.messages.push(host.msg('system', `Olheiro: a thread “${t.title}” precisa de atenção. ${found.detail} Abra a thread para cancelar, redirecionar ou retomar.`))
-      host.manage?.(p, { kind: 'alert', thread: t })
+      // a message not read yet is the manager's own kind of trouble (it queues messages too): no turn for it
+      if (found.kind !== 'mensagem-ignorada') host.manage?.(p, { kind: 'alert', thread: t })
     }
   }
   if (changed) host.touch()

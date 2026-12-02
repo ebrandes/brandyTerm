@@ -91,6 +91,8 @@ export class Engine extends EventEmitter {
     this.state.general = loadGeneral(saved?.general, archiveDirFor(this.store.file))
     await startWithCache(agentsCacheFile(this.store.file), (cached) => (this.state.agents = cached), () => this.refreshAgents())
     if (!saved?.general) this.state.general.agent = this.installed().keys().next().value ?? 'claude'
+    // threads left waiting on each other before the restart get no new event
+    for (const p of this.state.projects) this.manager.check(p)
     this.touch()
   }
 

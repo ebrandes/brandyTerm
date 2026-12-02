@@ -259,6 +259,8 @@ export interface ProcessInfo {
 export interface Project {
   /** messages to the coordinator still waiting to be delivered */
   queued?: QueuedMessage[]
+  /** the last knot of waiting threads the thread manager handled: a restart does not handle it again */
+  managerKnot?: string
   id: string
   name: string
   path: string | null

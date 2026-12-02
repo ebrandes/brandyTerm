@@ -4,7 +4,8 @@ import type { Message, Project, Thread } from '../shared/types.ts'
 import { MAX_PEER_MESSAGES, pairCount } from '../shared/thread-peer.ts'
 import { findKnot, names, released } from '../shared/thread-knots.ts'
 import { enqueueMessage } from './message-queue.ts'
-import { MANAGER_HEAD, MANAGER_PER_HOUR, createManager, type ManagerHost } from './thread-manager.ts'
+import { MANAGER_HEAD, MANAGER_PER_HOUR, createManager, deliver, type ManagerHost } from './thread-manager.ts'
+import { afterTurn, deliverToThread } from './thread-queue.ts'
 import { managerPrompt, parseManagerPlan } from './thread-manager-prompt.ts'
 
 let n = 0
@@ -184,4 +185,71 @@ test('managerPrompt lists the threads and the last words of the stuck ones', () 
   assert.match(text, /Motivo desta chamada: teste/)
   assert.match(text, /colar na thread de cenários/)
   assert.doesNotMatch(text, /Velha/)
+})
+
+test('short titles name a thread only in quotes', () => {
+  const t = th('x', 'Testes', 'done')
+  assert.equal(names('faltam testes de integração', t), false)
+  assert.equal(names('espera a thread "Testes" terminar', t), true)
+  assert.equal(names('espera “Testes”', t), true)
+})
+
+test('a knot seen while a turn is in flight is looked at when it ends', async () => {
+  const r = reviewer()
+  const b = body()
+  const s = setup([r, b], '{"note":"","messages":[],"extend":[],"user":""}')
+  s.m.manage(s.p, { kind: 'finished', thread: b })
+  // a third thread stops while the model is thinking: a fuller knot
+  s.p.threads.push(th('z', 'Ep.1: cenários e paleta Zelva', 'done', { pending: 'resposta do "Revisor independente: personagens, corpo e cenários do ep.1"' }))
+  s.m.manage(s.p, { kind: 'finished', thread: s.p.threads[2] })
+  await s.m.idle()
+  assert.equal(s.asked.length, 2)
+  assert.match(s.asked[1], /3 threads paradas/)
+})
+
+test('a failed model call is tried again by the next event; a handled knot is not handled again after a restart', async () => {
+  const s = setup([reviewer(), body()], null)
+  s.m.manage(s.p, { kind: 'finished', thread: s.p.threads[0] })
+  await s.m.idle()
+  s.m.manage(s.p, { kind: 'finished', thread: s.p.threads[0] })
+  await s.m.idle()
+  assert.equal(s.asked.length, 2)
+  assert.equal(s.p.managerKnot, undefined)
+  const good = setup([reviewer(), body()], '{"note":"","messages":[],"extend":[],"user":""}')
+  good.m.check(good.p)
+  await good.m.idle()
+  assert.ok(good.p.managerKnot)
+  // a new app: same project, same knot
+  const again = setup(good.p.threads, '{}')
+  again.p.managerKnot = good.p.managerKnot
+  again.m.check(again.p)
+  await again.m.idle()
+  assert.equal(again.asked.length, 0)
+})
+
+test('extend tells both threads they can write again', async () => {
+  const a = th('a', 'Autora', 'done', { peers: { r: { title: 'Revisora', sent: 3 } } })
+  const r = th('r', 'Revisora', 'running', { peers: { a: { title: 'Autora', sent: 3 } } })
+  const s = setup([a, r], JSON.stringify({ note: 'falta pouco', messages: [], extend: [{ a: 'Autora', b: 'Revisora' }], user: '' }))
+  s.m.manage(s.p, { kind: 'limit', from: r, to: a })
+  await s.m.idle()
+  assert.match(a.queued![0].text, /mais uma rodada de mensagens com a thread “Revisora”/)
+  assert.match(r.queued![0].text, /com a thread “Autora”/)
+  assert.equal(s.pumps(), 1)
+})
+
+test('a message held for a waiting thread goes in after the user answers', () => {
+  const scenes = th('s', 'Ep.1: cenários', 'waiting', { question: { text: 'Qual paleta?' } } as Partial<Thread>)
+  const s = setup([scenes])
+  deliver({ state: { projects: [s.p] }, msg, sendToThread: () => {}, pump: () => {}, touch: () => {} }, s.p, scenes, 'Leia qa/msg.txt')
+  const prompts: string[] = []
+  // the answer starts a turn of its own; the held message stays in line
+  deliverToThread(msg, s.p, scenes, 'a paleta fria', [], false, (prompt) => void prompts.push(prompt))
+  assert.equal(scenes.queued?.length, 1)
+  assert.doesNotMatch(prompts[0], /qa\/msg\.txt/)
+  // at the end of that turn it goes in
+  scenes.state = 'done'
+  assert.equal(afterTurn(msg, s.p, scenes, (prompt) => void prompts.push(prompt)), true)
+  assert.match(prompts[1], /qa\/msg\.txt/)
+  assert.equal(scenes.queued, undefined)
 })
