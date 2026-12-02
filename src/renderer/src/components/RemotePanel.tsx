@@ -13,7 +13,7 @@ import { remoteLabel } from '../side-summary'
 import { SideSection } from './SideSection'
 import './machine.css'
 
-const TIP = 'Deixa seus outros computadores pareados verem e comandarem os projetos desta máquina. Só aceita aparelhos que você pareou'
+const TIP = 'Deixa os aparelhos pareados verem e comandarem os projetos desta máquina; parear dois computadores liga isto nos dois. Só aceita aparelhos que você pareou'
 
 function MachineName({ machine }: { machine?: MachineInfo }) {
   const [name, setName] = useState(machine?.name ?? '')

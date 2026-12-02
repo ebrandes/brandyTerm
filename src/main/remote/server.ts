@@ -16,6 +16,7 @@ import type { CallCtx } from '../rpc/registry.ts'
 import { deviceTag, errorText, pairOutcome } from './diag.ts'
 import { authorize, filterState } from './host-filter.ts'
 import { handlePair, type PairingCtx } from './host-pairing.ts'
+import { mutualDialAddress, notifyMutual, type MutualPeer } from './mutual-peer.ts'
 import { adapterDescriptions, loadAdapterDescriptions } from './adapters.ts'
 import { acceptLan } from './lan.ts'
 import { phoneRefusal } from './phone-policy.ts'
@@ -41,6 +42,10 @@ export interface HostDeps {
   webRoot?: WebRoot
   /** a device's last connection ended or it was revoked */
   onGone?: (deviceId: string) => void
+  /** a computer paired both ways: trust it as a host and dial it; absent: pairing is one way only */
+  onMutual?: (peer: MutualPeer) => void
+  /** where to dial the peer back, or null (default: a private IPv4 only, see mutualDialAddress) */
+  mutualAddress?: (remote: string, port: number) => string | null
 }
 
 const IDLE_MS = 10_000
@@ -82,7 +87,7 @@ export class HostServer extends EventEmitter {
     // listening on 0.0.0.0: anything that did not come in on the LAN is cut before a byte of HTTP is read
     srv.on('connection', sock => this.screen(sock))
     srv.on('upgrade', (req, sock, head) => this.upgrade(wss, req, sock, head))
-    wss.on('connection', ws => this.onConnection(ws))
+    wss.on('connection', (ws, req: http.IncomingMessage) => this.onConnection(ws, req.socket.remoteAddress ?? ''))
     await new Promise<void>((resolve, reject) => {
       srv.once('error', reject)
       srv.listen(port, '0.0.0.0', () => { srv.off('error', reject); resolve() })
@@ -184,7 +189,7 @@ export class HostServer extends EventEmitter {
     wss.handleUpgrade(req, sock, head, ws => wss.emit('connection', ws, req))
   }
 
-  private onConnection(ws: WebSocket): void {
+  private onConnection(ws: WebSocket, remote: string): void {
     this.unauth.add(ws)
     const idle = setTimeout(() => ws.terminate(), IDLE_MS)
     ws.on('close', () => { clearTimeout(idle); this.unauth.delete(ws) })
@@ -198,22 +203,27 @@ export class HostServer extends EventEmitter {
       if (pairing) return // one message per pairing socket; never buffer for it
       if (first === null) {
         first = d
-        if (isPair(d)) { pairing = true; this.pair(ws, sock, d as string) }
+        if (isPair(d)) { pairing = true; this.pair(ws, sock, d as string, remote) }
         else this.channel(ws, replaying(sock, d, cb => { forward = cb; for (const b of buffered.splice(0)) cb(b) }), idle)
       } else if (forward) forward(d)
       else buffered.push(d)
     })
   }
 
-  private pair(ws: WebSocket, sock: Socket, text: string): void {
-    const ctx: PairingCtx = { window: this.window, code: this.code, trust: this.deps.trust, machine: this.deps.machine() }
-    let res: { reply: string; paired: boolean }
+  private pair(ws: WebSocket, sock: Socket, text: string, remote: string): void {
+    const dialBack = this.deps.mutualAddress ?? mutualDialAddress
+    const ctx: PairingCtx = {
+      window: this.window, code: this.code, trust: this.deps.trust, machine: this.deps.machine(),
+      mutual: !!this.deps.onMutual && dialBack(remote, 1024) !== null // any valid port: only the address is judged here
+    }
+    let res: ReturnType<typeof handlePair>
     try { res = handlePair(text, ctx) } catch { res = { reply: JSON.stringify({ t: 'pair-fail', reason: 'código inválido' }), paired: false } }
     try { sock.send(res.reply) } catch { /* peer already gone */ }
     // single-use socket: close politely, then cut it if the peer does not answer
     ws.close()
     setTimeout(() => ws.terminate(), 1000).unref()
     pairOutcome(res)
+    if (res.peer) notifyMutual(this.deps.onMutual!, res.peer, dialBack(remote, res.peer.port)!)
     if (res.paired) this.emit('change')
   }
 

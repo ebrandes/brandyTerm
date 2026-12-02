@@ -34,6 +34,8 @@
 - Performance é prioridade: medir antes/depois. Olheiro/Retomar só com indício real (usuário renderiza vídeos).
 - Uso das contas: a cada 5 min, só leitura gratuita.
 - “Threads se comunicam entre si”: - Cada par de threads troca no máximo 6 mensagens, e uma thread envia no máximo 3 por turno. - Ao bater o limite, a thread encerra com `PENDENTE:` para o usuário decidir. - A mensagem a uma thread já terminada espera vaga de paralelismo (`MAX_ACTIVE_THREADS`, não alterado). - Destinos `waiting`, com falha, cancelados, interrompidos, descartados e Antigravity são re
+- Remoto bilateral: um código de pareamento vale nos dois sentidos; cada computador vê e comanda os projetos visíveis do outro, e o Acesso remoto liga também em quem digita o código. Celular só controla; versões antigas seguem num sentido só.
+- Estado: store.ts grava com fsync e move cópias ilegíveis para .corrupt-<data>; nunca rodar por cima do .bak bom (queda de luz em 01/12 apagou todos os projetos).
 - Conector fal.ai: MCP oficial https://mcp.fal.ai/mcp-relay com login OAuth, sem FAL_KEY; o endpoint antigo mcp.fal.ai/mcp, que usa chave, foi evitado.
 
 ## Mapa
@@ -52,6 +54,7 @@
 - Com modelos reais: cache, perguntas, custo, login 2ª conta Windows, voltas, par autora/revisora.
 - Prompt: ask descarta ações e memória; rotação de sessão na síntese pode apagar conversa recente; rota ignora model/effort.
 - Segurança: revogar token Claude exposto; apagar possível token Telegram em kit-router_*.json; ponte sem defesa contra prompt injection; Electron 33 sem suporte.
+- Remoto: o Mac não lista o Windows em 'Computadores na rede' (o Windows lista o Mac); thread 'Remoto bilateral' investiga.
 - README: GIF e TODO_BMC_USER. Limpar worktree prunable fix/login-segunda-conta.
 - Fila: descartar o patch antigo 'Threads conversam entre si' (falhou) para o refeito (22 arquivos) aplicar; depois remover a worktree brandyTerm-peer.
 - fal.ai: aprovar na fila (branch feat/conector-fal, worktree brandyTerm-wt-fal, reinicia o app); testar login, visual e ferramentas; ícone provisório, não é o logo oficial.
@@ -65,3 +68,5 @@
 - “Threads se comunicam entre si”: as threads agora conversam entre si. Uma thread lê o trabalho de outra e envia mensagens a ela, e a resposta volta. Um caso típico é uma revisora que vê o resultado e o diff da autora, manda apontamentos, e a autora corrige e responde. O coordenador recebe no prompt as instruções para criar pares autora/revisora e encadear dependências. Uma thread pode esperar outr
 - 2026-12-01: pedido conector fal.ai pronto no modal 'Adicionar conector' (clicar e logar); thread aberta.
 - 2026-12-01: cartão fal.ai (OAuth) no modal de conectores pronto e na fila; typecheck, build e testes de conectores ok; não testado no app.
+- 2026-12-01: remoto bilateral publicado em origin/main (38adbdf).
+- 2026-12-02: falta de luz às 21:45 de 01/12 zerou o estado; correção do store (fsync + .corrupt) e trabalho aplicado de 01/12 commitados e publicados.

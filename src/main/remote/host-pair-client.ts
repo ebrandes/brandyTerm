@@ -8,12 +8,14 @@ import { PROTOCOL_VERSION, type Socket } from '../../shared/remote/protocol.ts'
 
 export const PAIR_TIMEOUT_MS = 10_000
 
-export interface PairedHost { pub: string; machine: MachineInfo }
+export interface PairedHost { pub: string; machine: MachineInfo; mutual: boolean }
 
 export interface PairClientDeps {
   dial: (address: string) => Socket
   ownPub: Uint8Array
   me: PeerInfo
+  /** where this computer's Acesso remoto listens, offered so the host can dial back; the phone offers none */
+  port?: number
   setTimeout: (fn: () => void, ms: number) => unknown
   clearTimeout: (h: unknown) => void
 }
@@ -47,11 +49,14 @@ export function pairWithHost(d: PairClientDeps, address: string, code: string): 
       if (!verifyHostProof(norm, hpub, d.ownPub, fromB64(p.nonceH), nonceC, p.proof)) {
         return finish(new Error('resposta do host não confere'))
       }
-      finish(null, { pub: toB64(hpub), machine: { id: p.machineId, name: p.name, os: p.os } })
+      // only what was offered can be accepted: without a port, the reply cannot ask for the way back
+      const mutual = d.port !== undefined && p.mutual === true
+      finish(null, { pub: toB64(hpub), machine: { id: p.machineId, name: p.name, os: p.os }, mutual })
     })
     const msg: PairMsg = {
       t: 'pair', cpub: toB64(d.ownPub), nonceC: toB64(nonceC), proof: clientProof(norm, d.ownPub, nonceC),
-      machineId: d.me.id, name: d.me.name, os: d.me.os, protocol: PROTOCOL_VERSION
+      machineId: d.me.id, name: d.me.name, os: d.me.os, protocol: PROTOCOL_VERSION,
+      ...(d.port === undefined ? {} : { port: d.port })
     }
     try { sock.send(JSON.stringify(msg)) } catch { finish(new Error('conexão encerrada')) }
   })

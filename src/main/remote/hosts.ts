@@ -31,6 +31,10 @@ export interface HostsDeps {
   browse?: Browse
   setTimeout?: (fn: () => void, ms: number) => unknown
   clearTimeout?: (h: unknown) => void
+  /** the port this machine's Acesso remoto listens on; given, pairing offers the way back */
+  serverPort?: () => number
+  /** the host accepted the way back and now controls this machine: Acesso remoto must be on */
+  onMutual?: () => void
 }
 
 interface Entry {
@@ -159,7 +163,7 @@ export class RemoteHosts extends EventEmitter {
     }
     diagLog('remote', 'info', 'pareando com host', { address })
     const host = await pairWithHost(
-      { dial, ownPub: own.pub, me: this.me(), setTimeout: this.setT, clearTimeout: this.clearT },
+      { dial, ownPub: own.pub, me: this.me(), port: this.deps.serverPort?.(), setTimeout: this.setT, clearTimeout: this.clearT },
       address, code
     ).catch((e: unknown) => {
       diagLog('remote', 'warn', 'pareamento com host falhou', { address, error: e instanceof Error ? e.message : String(e) })
@@ -167,16 +171,30 @@ export class RemoteHosts extends EventEmitter {
       // the name the list showed for that address, when it did
       throw new Error(updateText([...this.seen.values()].find(h => h.address === address)?.name))
     })
-    const existing = this.entries.get(host.machine.id)
-    if (existing) existing.address = address
-    this.addresses.set(host.machine.id, address) // before trust.add: its 'change' makes sync() see the address
-    this.deps.trust.add({ pub: host.pub, role: 'host', machineId: host.machine.id, name: host.machine.name, os: host.machine.os })
-    diagLog('remote', 'info', 'pareado com host', { host: host.machine.name, address })
-    // a re-paired machine replaces its old key
-    this.deps.trust.revokeOthers(host.machine.id, host.pub, 'host')
-    this.sync()
-    this.retryNow(host.machine.id, address)
+    this.adopt(host, address)
+    if (host.mutual) this.serveBack(host)
     return host.machine
+  }
+
+  /** Trusts a paired computer as a host and dials it: after pair(), or when it paired with this machine's code. */
+  adopt(host: { pub: string; machine: MachineInfo }, address: string): void {
+    const { id, name, os } = host.machine
+    const existing = this.entries.get(id)
+    if (existing) existing.address = address
+    this.addresses.set(id, address) // before trust.add: its 'change' makes sync() see the address
+    this.deps.trust.add({ pub: host.pub, role: 'host', machineId: id, name, os })
+    diagLog('remote', 'info', 'pareado com host', { host: name, address })
+    // a re-paired machine replaces its old key
+    this.deps.trust.revokeOthers(id, host.pub, 'host')
+    this.sync()
+    this.retryNow(id, address)
+  }
+
+  /** The way back of a mutual pairing: the host, proven by the code, may control this machine too. */
+  private serveBack({ pub, machine }: { pub: string; machine: MachineInfo }): void {
+    this.deps.trust.add({ pub, role: 'client', machineId: machine.id, name: machine.name, os: machine.os, browser: false })
+    this.deps.trust.revokeOthers(machine.id, pub, 'client')
+    this.deps.onMutual?.()
   }
 
   // ---- connection management ----

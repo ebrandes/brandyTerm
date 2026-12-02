@@ -6,6 +6,7 @@ import { appSettings } from '../settings.ts'
 import { DEFAULT_REMOTE } from './remote-settings.ts'
 import { publishMdns } from './mdns.ts'
 import { HostServer } from './server.ts'
+import type { MutualPeer } from './mutual-peer.ts'
 import { phoneWebRoot } from './mobile-static.ts'
 import { TrustStore } from './trust.ts'
 import { loadIdentity } from './identity.ts'
@@ -21,6 +22,8 @@ export interface Remote {
   status(): RemoteStatus
   /** called when a device's last connection ends (also when it is revoked) */
   onGone(cb: (deviceId: string) => void): void
+  /** called when a computer pairs with this machine's code both ways: it is to be dialed back */
+  onPaired(cb: (peer: MutualPeer) => void): void
   stop(): Promise<void>
 }
 
@@ -29,6 +32,7 @@ export function startRemote(engine: Engine): Remote {
   const trust = new TrustStore(app.getPath('userData'))
   const guard = readGuard({ userData: () => app.getPath('userData'), attachmentsRoot })
   const gone: ((deviceId: string) => void)[] = []
+  const paired: ((peer: MutualPeer) => void)[] = []
   const runner = hostRunner({
     desired: () => {
       const r = { ...DEFAULT_REMOTE, ...appSettings().remote }
@@ -46,7 +50,8 @@ export function startRemote(engine: Engine): Remote {
       publish: publishMdns,
       guard,
       webRoot: () => phoneWebRoot(__dirname, !!process.env.ELECTRON_RENDERER_URL),
-      onGone: id => { for (const cb of gone) cb(id) }
+      onGone: id => { for (const cb of gone) cb(id) },
+      onMutual: peer => { for (const cb of paired) cb(peer) }
     })
   })
   const sync = (): void => void runner.sync()
@@ -58,6 +63,7 @@ export function startRemote(engine: Engine): Remote {
     server: runner.server,
     status: runner.status,
     onGone: cb => { gone.push(cb) },
+    onPaired: cb => { paired.push(cb) },
     async stop() {
       engine.off('change', sync)
       await runner.stop()

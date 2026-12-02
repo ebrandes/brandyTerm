@@ -15,6 +15,8 @@ export interface PairMsg {
   name: string
   os: PairOs
   protocol: number
+  /** where this computer's Acesso remoto listens, so the host can dial back; the phone and older versions send none */
+  port?: number
 }
 export interface PairedMsg {
   t: 'paired'
@@ -24,6 +26,8 @@ export interface PairedMsg {
   machineId: string
   name: string
   os: MachineOs
+  /** the host will dial back: the pairing holds both ways */
+  mutual?: true
 }
 export interface PairFailMsg { t: 'pair-fail'; reason: PairFailReason }
 
@@ -46,6 +50,9 @@ function proofOk(v: unknown): v is string {
   try { fromB64(v); return true } catch { return false }
 }
 
+/** an unprivileged port, the only kind the app listens on */
+function portOk(v: unknown): v is number { return Number.isInteger(v) && (v as number) >= 1024 && (v as number) <= 65535 }
+
 function parseObj(text: string): Record<string, unknown> | null {
   let v: unknown
   try { v = JSON.parse(text) } catch { return null }
@@ -59,9 +66,11 @@ export function parsePair(text: string): PairMsg | null {
   if (!idOk(o.machineId) || !textOk(o.name)) return null
   if (typeof o.os !== 'string' || ![...OSES, 'phone'].includes(o.os)) return null
   if (typeof o.protocol !== 'number') return null
+  if (o.port !== undefined && !portOk(o.port)) return null
   return {
     t: 'pair', cpub: o.cpub, nonceC: o.nonceC, proof: o.proof,
-    machineId: o.machineId, name: o.name, os: o.os as PairOs, protocol: o.protocol
+    machineId: o.machineId, name: o.name, os: o.os as PairOs, protocol: o.protocol,
+    ...(o.port === undefined ? {} : { port: o.port })
   }
 }
 
@@ -73,7 +82,8 @@ export function parsePaired(text: string): PairedMsg | null {
   if (typeof o.os !== 'string' || !OSES.includes(o.os)) return null
   return {
     t: 'paired', hpub: o.hpub, nonceH: o.nonceH, proof: o.proof,
-    machineId: o.machineId, name: o.name, os: o.os as MachineOs
+    machineId: o.machineId, name: o.name, os: o.os as MachineOs,
+    ...(o.mutual === true ? { mutual: true as const } : {})
   }
 }
 
@@ -84,6 +94,6 @@ export function parsePairFail(text: string): PairFailMsg | null {
   return { t: 'pair-fail', reason: o.reason as PairFailReason }
 }
 
-export function pairedMsg(hpub: string, nonceH: string, proof: string, m: MachineInfo): PairedMsg {
-  return { t: 'paired', hpub, nonceH, proof, machineId: m.id, name: m.name, os: m.os }
+export function pairedMsg(hpub: string, nonceH: string, proof: string, m: MachineInfo, mutual = false): PairedMsg {
+  return { t: 'paired', hpub, nonceH, proof, machineId: m.id, name: m.name, os: m.os, ...(mutual ? { mutual: true as const } : {}) }
 }

@@ -18,6 +18,8 @@ import type { Remote } from './index.ts'
 import { openDecision, targetPath } from './open-policy.ts'
 import { dialWs } from './ws-dial.ts'
 import { portFailed } from '../../shared/remote/status.ts'
+import { appSettings, updateSettings } from '../settings.ts'
+import { mergeRemote } from './remote-settings.ts'
 
 export interface ClientIpcDeps {
   engine: Engine
@@ -34,8 +36,15 @@ export function startClient({ engine, remote, getWin }: ClientIpcDeps): RemoteHo
     me: () => engine.state.machine ?? loadIdentity(),
     dial: dialWs,
     dir: app.getPath('userData'),
-    browse: browseMdns
+    browse: browseMdns,
+    // pairing two computers holds both ways: offer this server and, once the other side accepts, turn it on
+    serverPort: () => mergeRemote(appSettings().remote, {}).port,
+    onMutual: () => {
+      engine.state.settings = updateSettings({ remote: { ...mergeRemote(appSettings().remote, {}), enabled: true } })
+      engine.touch()
+    }
   })
+  remote.onPaired(peer => hosts.adopt(peer, peer.address))
   const toWin = (channel: string, payload: unknown): void => {
     const win = getWin()
     if (win && !win.isDestroyed()) win.webContents.send(channel, payload)

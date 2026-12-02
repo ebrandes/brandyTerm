@@ -4,7 +4,7 @@ import { toB64 } from '../../shared/remote/crypto.ts'
 import type { MachineInfo } from '../../shared/remote/machine.ts'
 import { PairingWindow } from '../../shared/remote/pairing.ts'
 import type { Socket } from '../../shared/remote/protocol.ts'
-import { handlePair } from './host-pairing.ts'
+import { handlePair, type PairedPeer } from './host-pairing.ts'
 import type { TrustStore } from './trust.ts'
 
 type Data = Uint8Array | string
@@ -57,11 +57,16 @@ export class FakeHost {
   down = false
   tamper = false
   dials = 0
+  /** the computer a mutual pairing would dial back */
+  peer: PairedPeer | null = null
   private readonly info: MachineInfo
   private readonly trust: TrustStore
-  constructor(trust: TrustStore, info: MachineInfo) {
+  private readonly opts: { mutual?: boolean; claimMutual?: boolean }
+  /** mutual: this host can dial back; claimMutual: it says so in the reply whatever the client sent */
+  constructor(trust: TrustStore, info: MachineInfo, opts: { mutual?: boolean; claimMutual?: boolean } = {}) {
     this.trust = trust
     this.info = info
+    this.opts = opts
   }
 
   openPairing(): string { return (this.code = this.window.open()) }
@@ -94,8 +99,9 @@ export class FakeHost {
   }
 
   private pair(host: Socket, text: string): void {
-    const r = handlePair(text, { window: this.window, code: this.code, trust: this.trust, machine: this.info })
-    let reply = r.reply
+    const r = handlePair(text, { window: this.window, code: this.code, trust: this.trust, machine: this.info, mutual: this.opts.mutual })
+    this.peer = r.peer ?? null
+    let reply = this.opts.claimMutual ? JSON.stringify({ ...JSON.parse(r.reply), mutual: true }) : r.reply
     if (this.tamper) {
       const o = JSON.parse(reply) as { proof?: string }
       if (o.proof) o.proof = o.proof.replace(/^./, c => (c === 'A' ? 'B' : 'A'))
