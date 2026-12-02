@@ -61,6 +61,7 @@ function SetAside({ t, projectId, onOpenThread }: AttentionProps) {
   }
   if (!canRetire(t)) return null
   const full = t.state === 'failed' && !!t.handoff
+  const stopped = t.state === 'interrupted' && !!t.sessionId
   const resume = () => {
     setSending(true)
     api
@@ -73,12 +74,19 @@ function SetAside({ t, projectId, onOpenThread }: AttentionProps) {
       <p className="attn-hint">
         {full
           ? 'A conversa desta thread ficou sem espaço. O que foi feito continua salvo; continue numa sessão nova.'
-          : 'Escreva aqui para retomar de onde parou, ou descarte se não precisa mais.'}
+          : stopped
+            ? `${t.note?.replace(/\.$/, '') ?? 'Interrompida'}. Retome, escreva aqui ou descarte se não precisa mais.`
+            : 'Escreva aqui para retomar de onde parou, ou descarte se não precisa mais.'}
       </p>
       <div className="attn-actions">
         {full && (
           <button className="primary" disabled={sending} onClick={resume}>
             <RotateCw size={13} /> Continuar em sessão nova
+          </button>
+        )}
+        {stopped && (
+          <button className="primary" disabled={sending} onClick={resume}>
+            <RotateCw size={13} /> Retomar
           </button>
         )}
         <button onClick={() => void api.retireThread({ projectId, threadId: t.id })} title="Tira esta thread das pendências, sem apagar">

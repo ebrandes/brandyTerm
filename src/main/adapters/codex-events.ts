@@ -4,6 +4,7 @@ import { isBrowserTool } from '../connectors/browser-tools.ts'
 import { callSignature } from './call-signature.ts'
 import type { AgentEvent } from './types.ts'
 import { useEvents } from './use-events.ts'
+import { codexMedia } from './media-events.ts'
 
 const CODEX_TOOLS = ['command_execution', 'file_change', 'mcp_tool_call', 'web_search']
 
@@ -25,6 +26,7 @@ function resultOf(it: any): { result?: string } {
 export function codexItem(type: string, it: any, onEvent: (e: AgentEvent) => void): string | undefined {
   const started = type === 'item.started'
   const completed = type === 'item.completed'
+  if (completed) codexMedia(it, onEvent)
   if (it.type === 'todo_list' && Array.isArray(it.items)) {
     onEvent({
       kind: 'todos',

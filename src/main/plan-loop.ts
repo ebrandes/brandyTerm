@@ -1,9 +1,7 @@
 // A plan that goes back: the agent only sends the list as it is now, so the way back is read
 // from the difference between two lists, and kept on the step.
+import { stepName } from '../shared/media-kinds.ts'
 import type { Todo } from '../shared/types.ts'
-
-/** the step's identity in a whole list: its wording, without the lap number the loop keeps in it */
-const nameOf = (x: Todo): string => (x.key ?? x.text).replace(/\s*\(volta \d+(\/\d+)?\)/i, '')
 
 /**
  * `next` with a note on every step that left "completed". `stable`: the position is the step's
@@ -12,7 +10,7 @@ const nameOf = (x: Todo): string => (x.key ?? x.text).replace(/\s*\(volta \d+(\/
 export function trackReopens(prev: Todo[], next: Todo[], stable: boolean): Todo[] {
   return next.map((item, i) => {
     const { again: _again, from: _from, why, ...step } = item
-    const old = stable ? prev[i] : prev.find((x) => nameOf(x) === nameOf(item))
+    const old = stable ? prev[i] : prev.find((x) => stepName(x) === stepName(item))
     if (!old) return step
     const reopened = old.status === 'completed' && step.status !== 'completed'
     const note: Partial<Todo> = reopened

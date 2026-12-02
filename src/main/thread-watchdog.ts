@@ -1,13 +1,14 @@
 import type { Message, Project, Thread } from '../shared/types.ts'
-import { detectStall } from '../shared/thread-watch.ts'
+import { detectStall, isAlert } from '../shared/thread-watch.ts'
 import { diagLog } from './diag-log.ts'
 import { createLifeProbe, type LifeProbe } from './life-probe.ts'
 import { nextQueued } from './message-queue.ts'
-import { runProgressOf } from './run-tools.ts'
+import { runProgressOf, varietyOf } from './run-tools.ts'
 import { createLifeSampler, type LifeHost } from './thread-life-watch.ts'
 
 /**
- * Looks at the running threads from time to time and marks the ones that seem stuck. It only
+ * Looks at the running threads from time to time and marks the ones that seem stuck (or, with
+ * a plain note, the ones long only exploring). It only
  * warns (on the thread, in the run log and with one note in the coordinator chat): it never
  * cancels anything and never starts a model turn.
  */
@@ -29,6 +30,7 @@ function check(t: Thread, now: number): ReturnType<typeof detectStall> {
     aliveAt: Date.parse(t.aliveAt ?? t.updatedAt),
     progressAt: seen.progressAt || start,
     actions: seen.actions,
+    ...varietyOf(seen),
     repeat: { label: seen.last, count: seen.repeats },
     life: t.life,
     // a message that was already waiting when the turn started counts from its start
@@ -52,14 +54,17 @@ export function checkThreads(host: WatchHost, now: number): boolean {
         continue
       }
       changed = true
-      const first = !t.watch
+      // a note was never a warning: one that follows it is a new episode
+      const warned = t.watch && isAlert(t.watch.kind) ? t.watch : undefined
       if (!found) {
         t.watch = undefined
         continue
       }
-      t.watch = { ...found, since: t.watch?.since ?? new Date(now).toISOString() }
+      const alert = isAlert(found.kind)
+      t.watch = { ...found, since: (alert ? warned : t.watch)?.since ?? new Date(now).toISOString() }
+      if (!alert) continue
       diagLog('runs', 'warn', 'watch', { project: p.id, thread: t.id, kind: found.kind, detail: found.detail, life: t.life })
-      if (first) p.messages.push(host.msg('system', `Olheiro: a thread “${t.title}” precisa de atenção. ${found.detail} Abra a thread para cancelar, redirecionar ou retomar.`))
+      if (!warned) p.messages.push(host.msg('system', `Olheiro: a thread “${t.title}” precisa de atenção. ${found.detail} Abra a thread para cancelar, redirecionar ou retomar.`))
     }
   }
   if (changed) host.touch()

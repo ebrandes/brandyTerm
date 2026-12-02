@@ -1,7 +1,9 @@
 // How each thread is listed in the coordinator's prompt: what it is for, what it is doing now,
 // what already changed, what comes next and what is missing or the user's to do. No model call.
 import { AGENT_NAMES, type Thread, type Todo } from '../shared/types.ts'
+import { isAlert } from '../shared/thread-watch.ts'
 import type { AskQuestion } from '../shared/ask-types.ts'
+import { MAX_PEER_MESSAGES, pairCount } from '../shared/thread-peer.ts'
 import { answerParts, labelled } from './summary-parts.ts'
 
 /** how long after being asked a request still counts as recent */
@@ -52,7 +54,7 @@ function openFields(t: Thread): string {
     part('fazendo agora', doingNow(t)),
     part('já mudou', changed(t)),
     part('a seguir', list(todosIn(t, 'pending').slice(0, LIST_ITEMS))),
-    part('falta', [cut(t.pending), t.watch ? `atenção: ${cut(t.watch.detail)}` : ''].filter(Boolean).join('; ')),
+    part('falta', [cut(t.pending), t.watch && isAlert(t.watch.kind) ? `atenção: ${cut(t.watch.detail)}` : ''].filter(Boolean).join('; ')),
     part('precisa de você', userPart(t))
   ].join('')
 }
@@ -92,16 +94,25 @@ function waitingFields(t: Thread, question: NonNullable<Thread['question']>): st
   ].join('')
 }
 
+/** whom the thread waits for and whom it has written to (with how much of the pair's ceiling is used) */
+function links(t: Thread, all: Thread[]): string {
+  const talks = Object.entries(t.peers ?? {}).map(([id, v]) => {
+    const other = all.find((x) => x.id === id)
+    return `"${v.title}" (${other ? pairCount(t, other) : v.sent} de ${MAX_PEER_MESSAGES})`
+  })
+  return [t.state === 'queued' && t.after ? part('espera', `"${t.after.title}"`) : '', talks.length ? part('conversa com', talks.join(', ')) : ''].join('')
+}
+
 /** One line per thread in the coordinator's prompt. */
-export function threadLine(t: Thread, now: number): string {
+export function threadLine(t: Thread, now: number, all: Thread[] = []): string {
   const head = (state: string) => `- "${t.title}" (${AGENT_NAMES[t.agent]}, ${state})`
   const goal = part('objetivo', cut(t.objective))
-  if (t.state === 'waiting' && t.question) return `${head('AGUARDANDO O USUÁRIO')}${goal}${waitingFields(t, t.question)}`
+  if (t.state === 'waiting' && t.question) return `${head('AGUARDANDO O USUÁRIO')}${goal}${waitingFields(t, t.question)}${links(t, all)}`
   if (t.retired) {
     return head(t.retired.reason === 'superseded' ? `substituída${t.retired.byTitle ? ` por "${t.retired.byTitle}"` : ''}` : 'descartada')
   }
   const minutes = minutesSince(t, now)
   // a finished thread keeps its goal only while it may still take a complement
-  if (t.state === 'done') return `${head('done')}${doneFields(t)}${minutes < RECENT_MIN ? `${goal}${age(minutes)}` : ''}`
-  return `${head(t.state === 'interrupted' ? 'INTERROMPIDA, pode ser retomada' : t.state)}${goal}${openFields(t)}${age(minutes)}`
+  if (t.state === 'done') return `${head('done')}${doneFields(t)}${minutes < RECENT_MIN ? `${goal}${age(minutes)}` : ''}${links(t, all)}`
+  return `${head(t.state === 'interrupted' ? 'INTERROMPIDA, pode ser retomada' : t.state)}${goal}${openFields(t)}${links(t, all)}${age(minutes)}`
 }

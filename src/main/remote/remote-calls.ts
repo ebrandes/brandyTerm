@@ -1,11 +1,11 @@
 // Host side of the calls that only make sense on this machine's disk (folder picker, files). Pure: engine and paths injected.
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, extname, isAbsolute, join, resolve } from 'node:path'
+import { basename, isAbsolute, join, resolve } from 'node:path'
 import type { FileBytes } from '../../shared/remote/files.ts'
 import type { FsEntry } from '../../shared/types.ts'
 import { MAX_ARTIFACT, resolveInside } from '../artifact-read.ts'
-import { mediaType } from '../artifact-media.ts'
+import { mimeOf } from './mime.ts'
 import { MAX_ATTACHMENT, projectDirName } from '../attachment-scope.ts'
 import { browseDir } from '../fs-browse.ts'
 import { assertOpenable, type Identity } from './folder-guard.ts'
@@ -28,13 +28,6 @@ export interface RemoteCallsDeps {
   identity?: Identity
 }
 
-
-const MIMES: Record<string, string> = {
-  '.pdf': 'application/pdf', '.txt': 'text/plain', '.md': 'text/markdown', '.json': 'application/json',
-  '.csv': 'text/csv', '.html': 'text/html', '.htm': 'text/html', '.svg': 'image/svg+xml',
-  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4'
-}
-const mimeOf = (p: string): string => mediaType(p) ?? MIMES[extname(p).toLowerCase()] ?? 'application/octet-stream'
 
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
 

@@ -3,7 +3,8 @@ import { createReadStream, statSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 import { mediaType, parseRange } from './artifact-media.ts'
-import { parseArtifactUrl, readArtifact, resolveInside, textContentType } from './artifact-read.ts'
+import { readArtifact, resolveInside, servedFile, textContentType, wantsThumb } from './artifact-read.ts'
+import { MAX_AS_THUMB, thumbnail } from './media-thumb.ts'
 import { fileDiff } from './git-diff.ts'
 import { registerFileLinksIpc } from './file-links-ipc.ts'
 import { safeToOpen } from './open-safety.ts'
@@ -14,6 +15,8 @@ import { ruleOf } from './rpc/channels.ts'
  * Artifact viewer access to project files. `artifact:read` returns text for the
  * renderer; `brandy-art://p/<projectId>/<relative path>` serves HTML, SVG and images
  * to a sandboxed iframe under a CSP that blocks every script and network request.
+ * `brandy-art://m/<projectId>/<threadId>/<id>` serves media a thread cited outside the
+ * project (main keeps that list); `?thumb` answers with a small preview.
  */
 
 export const ARTIFACT_CSP = "default-src 'none'; img-src brandy-art: data:; style-src 'unsafe-inline'"
@@ -21,16 +24,19 @@ export const ARTIFACT_CSP = "default-src 'none'; img-src brandy-art: data:; styl
 type RootOf = (projectId: string) => string | null | undefined
 
 /** privileges of brandy-art://; registered with the other schemes in one call (index.ts) */
-export const ARTIFACT_SCHEME = { scheme: 'brandy-art', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+// `stream` is what lets <video> and <audio> play from it
+export const ARTIFACT_SCHEME = { scheme: 'brandy-art', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
 
-export function registerArtifactIpc(rootOf: RootOf): void {
+type CitedOf = (projectId: string, threadId: string, id: string) => string | null
+
+export function registerArtifactIpc(rootOf: RootOf, citedOf: CitedOf): void {
   registerFileLinksIpc(rootOf)
   protocol.handle('brandy-art', async (req) => {
-    const target = parseArtifactUrl(req.url)
-    const root = target && rootOf(target[0])
-    const abs = root ? resolveInside(root, target[1]) : null
+    // checked on every request: a link swapped in later leads nowhere
+    const abs = servedFile(req.url, rootOf, citedOf)
     if (!abs) return new Response('not found', { status: 404 })
     const media = mediaType(abs)
+    if (media && wantsThumb(req.url)) return thumbResponse(abs, media)
     if (media) return streamMedia(abs, media, req.headers.get('range'))
     const file = await net.fetch(pathToFileURL(abs).toString())
     const headers = new Headers(file.headers)
@@ -57,6 +63,17 @@ export function registerArtifactIpc(rootOf: RootOf): void {
     if (!safeToOpen(abs, false)) throw new Error('Programas, scripts e tipos desconhecidos não são abertos pelo app.')
     void shell.openPath(abs)
   }, ruleOf('artifact:open'))
+}
+
+async function thumbResponse(abs: string, type: string): Promise<Response> {
+  try {
+    const { png, size } = await thumbnail(abs)
+    if (png) return new Response(new Uint8Array(png), { headers: { 'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff' } })
+    if (type.startsWith('image/') && size <= MAX_AS_THUMB) return streamMedia(abs, type, null)
+    return new Response(null, { status: 415 })
+  } catch {
+    return new Response('not found', { status: 404 })
+  }
 }
 
 /** Video/image bytes with Range support, so the player can seek without loading the whole file. */

@@ -10,9 +10,9 @@ export function BigDiagram({ code }: { code: string }) {
 }
 
 /** The overlay's dialog: title, actions and close button over a scrolling body. */
-export function Frame({ title, sub, actions, bodyClass, children }: { title: string; sub?: string; actions?: ReactNode; bodyClass?: string; children: ReactNode }) {
+export function Frame({ title, sub, actions, bodyClass, onClose = closeArtifact, children }: { title: string; sub?: string; actions?: ReactNode; bodyClass?: string; onClose?: () => void; children: ReactNode }) {
   return (
-    <div className="art-back" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.target === e.currentTarget && closeArtifact()}>
+    <div className="art-back" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="art-panel">
         <header className="art-head">
           <div className="art-title">
@@ -21,7 +21,7 @@ export function Frame({ title, sub, actions, bodyClass, children }: { title: str
           </div>
           <div className="art-actions">
             {actions}
-            <button className="art-close" onClick={closeArtifact} title="Fechar (Esc)" aria-label="Fechar" autoFocus>
+            <button className="art-close" onClick={onClose} title="Fechar (Esc)" aria-label="Fechar" autoFocus>
               <X size={16} />
             </button>
           </div>

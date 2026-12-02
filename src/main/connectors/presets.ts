@@ -47,6 +47,14 @@ export const PRESETS: Preset[] = [
     auth: { kind: 'oauth' },
   },
   {
+    id: 'fal',
+    name: 'fal.ai',
+    description: 'Gera imagens, vídeos e áudio com modelos do fal.ai',
+    transport: 'http',
+    url: 'https://mcp.fal.ai/mcp-relay',
+    auth: { kind: 'oauth' },
+  },
+  {
     id: 'chrome-devtools',
     name: 'Chrome DevTools',
     description: 'Controla e depura uma instância do Chrome',

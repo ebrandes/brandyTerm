@@ -4,6 +4,8 @@ import { contextFailure, contextFailText, type ContextFailure } from '../shared/
 import type { Message, Thread } from '../shared/types.ts'
 import type { AgentEvent } from './adapters/types.ts'
 import { extractPending, extractQuestion, extractSummary } from './coordinator.ts'
+import { nextQueued } from './message-queue.ts'
+import { halfway, leftRunning, stoppedHalfway } from './settle-halfway.ts'
 import { buildHandoff } from './thread-handoff.ts'
 
 type MakeMsg = (author: Message['author'], text: string, extra?: Partial<Message>) => Message
@@ -14,7 +16,8 @@ export const NO_REPLY = 'O agente encerrou o turno sem responder; confira se o p
 /**
  * Moves a finished thread to its final state from the run's last event:
  * done, waiting (it left decisions with the user: PERGUNTA: lines, questions in free text or a
- * closing summary that says so) or failed. A cancelled thread stays cancelled.
+ * closing summary that says so), interrupted (it stopped halfway, see settle-halfway.ts) or failed.
+ * A cancelled thread stays cancelled.
  * Returns the question when the thread now waits for the user.
  */
 export function settleThread(t: Thread, done: Extract<AgentEvent, { kind: 'done' }> | undefined, msg: MakeMsg): Thread['question'] {
@@ -35,8 +38,11 @@ export function settleThread(t: Thread, done: Extract<AgentEvent, { kind: 'done'
     t.messages.push(msg('system', `Falhou: ${t.note}`, { isError: true }))
     return undefined
   }
+  // with a message waiting, the thread goes straight on
+  const stop = nextQueued(t) ? undefined : halfway(t, done)
   if (!done.text.trim()) {
-    unanswered(t, msg)
+    if (stop) stoppedHalfway(t, stop, msg)
+    else unanswered(t, msg)
     return undefined
   }
   t.handoff = undefined
@@ -48,11 +54,15 @@ export function settleThread(t: Thread, done: Extract<AgentEvent, { kind: 'done'
     awaitUser(t, q)
     return q
   }
+  if (stop) {
+    stoppedHalfway(t, stop, msg)
+    return undefined
+  }
   t.state = 'done'
   t.note = undefined
   t.summary = summary
   // auto-resolve: nothing left to do closes the thread; anything pending keeps it open
-  t.pending = pending
+  t.pending = pending ?? leftRunning(done)
   t.resolved = !t.pending
   return undefined
 }

@@ -236,3 +236,19 @@ test('each agent that keeps a plan is told to reopen a step it goes back to, and
   assert.match(prompt('codex'), /desmarque-a.*"\(volta N\/M\)"/)
   assert.doesNotMatch(prompt('antigravity'), /reabra-a|desmarque-a|volta N/)
 })
+
+test('parsePlan keeps at most four tasks, the parallel ceiling', () => {
+  const tasks = Array.from({ length: 5 }, (_, i) => ({ title: `T${i}`, objective: `o${i}`, agent: 'claude' }))
+  const plan = parsePlan({ reply: 'ok', tasks }, '', installed)
+  assert.deepEqual(plan.tasks.map((t) => t.title), ['T0', 'T1', 'T2', 'T3'])
+})
+
+test('parsePlan keeps the task a task waits for; the rules and the thread prompt teach the peer tools', async () => {
+  const plan = parsePlan({ reply: 'ok', tasks: [{ title: 'Revisora', objective: 'o', agent: 'claude', effort: 'low', after: ' Autora ' }, { title: 'B', objective: 'o', agent: 'claude', effort: 'low', after: 3 }] }, '', installed)
+  assert.equal(plan.tasks[0].after, 'Autora')
+  assert.equal(plan.tasks[1].after, undefined)
+  const { COORDINATOR_RULES } = await import('./coordinator-rules.ts')
+  for (const word of ['message_thread', 'read_thread', '"after"']) assert.ok(COORDINATOR_RULES.includes(word), word)
+  const prompt = buildThreadPrompt({ name: 'Demo' } as Project, 'obj', 'claude')
+  assert.ok(prompt.includes('read_thread') && prompt.includes('message_thread'))
+})

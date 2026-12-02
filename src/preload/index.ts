@@ -166,7 +166,10 @@ const api: BrandyApi = {
     discovered: () => ipcRenderer.invoke('remote:discovered'),
     discover: (on) => ipcRenderer.invoke('remote:discover', on),
     pair: (a) => ipcRenderer.invoke('remote:pair', a),
-    rename: (name) => ipcRenderer.invoke('remote:rename', name)
+    rename: (name) => ipcRenderer.invoke('remote:rename', name),
+    viewOpen: (a) => ipcRenderer.invoke('remote:view-open', a),
+    grants: () => ipcRenderer.invoke('view:grants'),
+    revokeGrant: (id) => ipcRenderer.invoke('view:revoke', id)
   },
   term: {
     open: (a) => ipcRenderer.invoke('term:open', a),

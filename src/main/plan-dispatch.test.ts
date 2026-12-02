@@ -157,3 +157,13 @@ test('a thread answered in the same plan takes the complement after the answer',
   assert.deepEqual(s.sent.map((x) => x.text), ['Postgres', 'na versão 16'])
   assert.deepEqual(r.notes, [])
 })
+
+test('forward to a thread starts its exchanges with other threads over', () => {
+  const a = th('a', 'Logs MCP', 'running')
+  const b = th('b', 'Revisora', 'running')
+  a.peers = { b: { title: 'Revisora', sent: 3 } }
+  b.peers = { a: { title: 'Logs MCP', sent: 3 } }
+  dispatchReplies(sender(), project([a, b]), { ...none, forward: [{ threadTitle: 'Logs MCP', text: 'x' }] })
+  assert.equal(a.peers, undefined)
+  assert.equal(b.peers, undefined)
+})

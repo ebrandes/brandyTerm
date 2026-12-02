@@ -2,6 +2,7 @@ import type { Attachment, Project, Thread } from '../shared/types.ts'
 import { retire } from '../shared/thread-retire.ts'
 import type { Answer, PlannedTask } from './coordinator.ts'
 import { matchThread } from './thread-match.ts'
+import { resetPeers } from './thread-peer.ts'
 
 export interface ThreadSender {
   /** a busy thread keeps the text in its queue; an idle one starts a turn with it */
@@ -70,6 +71,7 @@ export function dispatchReplies(
       notes.push(miss('Complemento não repassado', f.threadTitle, m))
       continue
     }
+    resetPeers(p, m.thread)
     sender.sendToThread(p, m.thread.id, f.text, attachments)
     forwarded.push(m.thread.id)
   }

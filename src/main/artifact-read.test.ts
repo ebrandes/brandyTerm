@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_ARTIFACT, artifactKind, parseArtifactUrl, readArtifact, resolveInside, textContentType } from './artifact-read.ts'
+import { MAX_ARTIFACT, artifactKind, parseArtifactUrl, parseCitedUrl, readArtifact, resolveInside, servedFile, textContentType, wantsThumb } from './artifact-read.ts'
 
 function fixture() {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'brandy-art-')))
@@ -76,6 +76,8 @@ test('readArtifact returns media without reading it or capping its size', () => 
   writeFileSync(join(root, 'a.png'), Buffer.alloc(4))
   assert.deepEqual(readArtifact(root, 'big.mp4'), { kind: 'video', size: MAX_ARTIFACT + 10 })
   assert.deepEqual(readArtifact(root, 'a.png'), { kind: 'image', size: 4 })
+  writeFileSync(join(root, 'a.mp3'), Buffer.alloc(3))
+  assert.deepEqual(readArtifact(root, 'a.mp3'), { kind: 'audio', size: 3 })
 })
 
 test('parseArtifactUrl splits project and path, null on anything malformed', () => {
@@ -85,4 +87,24 @@ test('parseArtifactUrl splits project and path, null on anything malformed', () 
   assert.equal(parseArtifactUrl('brandy-art://q/x/a.md'), null)
   assert.equal(parseArtifactUrl('brandy-art://p/x'), null)
   assert.equal(parseArtifactUrl('not a url'), null)
+})
+
+test('cited media URLs carry ids only: no path can be asked for', () => {
+  assert.deepEqual(parseCitedUrl('brandy-art://m/proj%201/t1/abc-1?v=2'), ['proj 1', 't1', 'abc-1'])
+  for (const url of ['brandy-art://m/p/t', 'brandy-art://m/p/t/a/b', 'brandy-art://m/p/t/C%3A%5Cx.png', 'brandy-art://m/p/t/..%2Fx', 'brandy-art://p/p/t/a', 'nada'])
+    assert.equal(parseCitedUrl(url), null, url)
+  assert.equal(wantsThumb('brandy-art://p/x/a.png?thumb=160&v=1'), true)
+  assert.equal(wantsThumb('brandy-art://p/x/a.png?v=1'), false)
+  assert.deepEqual(parseArtifactUrl('brandy-art://p/x/a.png?thumb=160'), ['x', 'a.png'])
+})
+
+test('servedFile reads inside the project folder or what the cited list answers, nothing else', () => {
+  const { root } = fixture()
+  const asked: string[][] = []
+  const cited = (...ids: string[]) => (asked.push(ids), null)
+  assert.equal(servedFile('brandy-art://p/x/docs/a.md', () => root, cited), join(root, 'docs', 'a.md'))
+  assert.equal(servedFile('brandy-art://p/x/%2E%2E%2Foutside.md', () => root, cited), null)
+  assert.equal(servedFile('brandy-art://p/x/docs/a.md', () => null, cited), null)
+  assert.equal(servedFile('brandy-art://m/x/t/id', () => root, cited), null)
+  assert.deepEqual(asked, [['x', 't', 'id']])
 })

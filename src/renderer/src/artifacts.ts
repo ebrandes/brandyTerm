@@ -1,8 +1,12 @@
 import { useSyncExternalStore } from 'react'
+import type { MediaKind } from '../../shared/artifact-types.ts'
 import type { ThreadFile } from './types'
 
-/** What the artifact viewer shows: a project file, or a diagram taken from an answer. */
-export type ArtifactTarget = { projectId: string; path: string; threadId?: string } | { inline: 'mermaid'; code: string }
+/** What the artifact viewer shows: a project file, media from outside the project, or a diagram taken from an answer. */
+export type ArtifactTarget =
+  | { projectId: string; path: string; threadId?: string }
+  | { url: string; name: string; media: MediaKind }
+  | { inline: 'mermaid'; code: string }
 
 let current: ArtifactTarget | null = null
 const subs = new Set<() => void>()
@@ -31,6 +35,16 @@ export function useArtifact(): ArtifactTarget | null {
 /** `brandy-art://` URL of a project file, for the sandboxed iframe and Markdown images. */
 export function artifactUrl(projectId: string, path: string): string {
   return `brandy-art://p/${encodeURIComponent(projectId)}/${path.split('/').map(encodeURIComponent).join('/')}`
+}
+
+/** Media a thread cited outside the project: main knows the file behind the id. */
+export function citedUrl(projectId: string, threadId: string, id: string): string {
+  return `brandy-art://m/${[projectId, threadId, id].map(encodeURIComponent).join('/')}`
+}
+
+/** The small preview of a media URL; `at` makes a rewritten file load again. */
+export function thumbUrl(url: string, at: string): string {
+  return `${url}?thumb=160&v=${encodeURIComponent(at)}`
 }
 
 /** Joins a relative `src` from a Markdown file to the file's folder; null for absolute or external sources. */

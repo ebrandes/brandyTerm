@@ -1,6 +1,7 @@
 // window.brandy as the renderer sees it: calls about a project go to the machine that owns it. No DOM/Electron.
 import type { BrandyApi } from '../../../shared/api.ts'
 import type { ArchivedThreadInfo } from '../../../shared/types.ts'
+import type { ResolvedPath } from '../../../shared/file-links.ts'
 import { REMOTE_TERMINAL } from '../../../shared/remote/messages.ts'
 import { createMergedState } from './merged-state.ts'
 import { remoteId, routeCall, splitIds } from './route.ts'
@@ -36,6 +37,22 @@ export function createRoutedApi(
     }))
     const all = parts.flat()
     return groups.length > 1 ? all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : all
+  }
+
+  async function resolveFiles(a: Parameters<BrandyApi['files']['resolve']>[0]): Promise<(ResolvedPath | null)[]> {
+    const { machineId, arg } = routeCall('artifact:read', a)
+    if (machineId === null) return local.files.resolve(a)
+    try {
+      const found = await local.remote.call({ machineId, channel: 'view:resolve', arg }) as (ResolvedPath | null)[]
+      // whatever the host says, nothing of its disk is opened or revealed here
+      return a.paths.map((_, i) => {
+        const f = found[i]
+        return f ? { ...f, canOpen: false, remote: { ...f.remote, machineId } } : null
+      })
+    } catch {
+      // an offline host, or one on a version without the viewer: no links
+      return a.paths.map(() => null)
+    }
   }
 
   return {
@@ -82,11 +99,8 @@ export function createRoutedApi(
     stopDetected: a => isRemote('process:stop-detected', a)
       ? Promise.resolve({ ok: false as const, error: 'não disponível em projetos remotos' }) : local.stopDetected(a),
     detectedProcesses: id => isRemote('process:detected', id) ? Promise.resolve([]) : local.detectedProcesses(id),
-    // a remote project's messages name files on the other machine: none of them is linked here
-    files: {
-      ...local.files,
-      resolve: a => isRemote('artifact:read', a) ? Promise.resolve(a.paths.map(() => null)) : local.files.resolve(a)
-    },
+    // a remote project's messages name files on the other machine: it says which exist, and they are only viewed
+    files: { ...local.files, resolve: resolveFiles },
     term: {
       ...local.term,
       // remote terminals arrive in phase 3: without output events they would be blind

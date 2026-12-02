@@ -12,6 +12,10 @@ test('mediaType knows videos and images', () => {
   assert.equal(mediaType('x.png'), 'image/png')
   assert.equal(mediaType('x.jpeg'), 'image/jpeg')
   assert.equal(mediaType('x.md'), null)
+  assert.equal(mediaType('a.mp3'), 'audio/mpeg')
+  assert.equal(mediaType('a.WAV'), 'audio/wav')
+  assert.equal(mediaType('a.ogg'), 'audio/ogg')
+  assert.equal(mediaType('a.m4a'), 'audio/mp4')
 })
 
 test('parseRange reads byte ranges for seeking', () => {

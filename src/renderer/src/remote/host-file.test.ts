@@ -1,7 +1,27 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { BrandyApi } from '../../../shared/api.ts'
-import { hostBlob, hostRead, hostView } from './host-file.ts'
+import { hostBlob, hostRead, hostStream, hostView } from './host-file.ts'
+
+test('hostStream asks for the project folder of the owning machine and encodes each path component', async () => {
+  const asked: unknown[] = []
+  const api = {
+    remote: { viewOpen: async (a: unknown) => { asked.push(a); return 'brandy-remote://abc/' } }
+  } as unknown as BrandyApi
+  assert.equal(await hostStream(api, '@m1/p', 'um dir/a#1?.html'), 'brandy-remote://abc/um%20dir/a%231%3F.html')
+  assert.deepEqual(asked, [{ machineId: 'm1', root: { projectId: 'p' } }])
+  assert.equal(await hostStream(api, 'p', 'a.html'), null)
+})
+
+test('hostStream asks the owning machine where a full path sits', async () => {
+  const api = {
+    remote: {
+      call: async () => ({ root: { grantId: 'g' }, rel: 'b.mp3', size: 1, mime: 'audio/mpeg', kind: 'audio' }),
+      viewOpen: async () => 'brandy-remote://g/'
+    }
+  } as unknown as BrandyApi
+  assert.equal(await hostStream(api, '@m1/p', 'C:\\a\\b.mp3'), 'brandy-remote://g/b.mp3')
+})
 
 test('hostView: media and pages of a remote project only', () => {
   assert.equal(hostView('@m1/p', 'image'), 'media')

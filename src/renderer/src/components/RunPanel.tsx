@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { ChevronRight, Circle, CircleCheck, ListChecks, Loader2, Square, Undo2 } from 'lucide-react'
 import type { Thread } from '../types'
 import { loopNote, runProgress } from '../run-progress'
@@ -5,6 +6,8 @@ import { stepsView } from '../steps-view'
 import { RunActivity } from './RunActivity'
 import { WatchBanner } from './WatchBanner'
 import { UsageChips } from './UsageChips'
+import { MediaStrip } from './MediaStrip'
+import { groupMedia, threadMedia } from '../media-items'
 import { usageSummary } from '../../../shared/usage'
 
 interface Props {
@@ -26,6 +29,8 @@ export function RunPanel({ t, projectId, stepsOpen, onToggleSteps, onCancel }: P
   const used = usageSummary(t.used)
   if (!total && !steps.length && !running && !cancel && !used) return null
   const actions = stepsView(steps, t.stepCount)
+  // without a plan the chat's own strip, at the end, already shows them
+  const media = total > 0 ? groupMedia(threadMedia(projectId, t), todos) : undefined
   const cancelButton = cancel && (
     <button className="run-cancel" onClick={cancel} title={running ? 'Cancelar a thread (Esc duas vezes na caixa de mensagem)' : 'Cancelar a thread'}>
       <Square size={9} /> Cancelar
@@ -62,26 +67,30 @@ export function RunPanel({ t, projectId, stepsOpen, onToggleSteps, onCancel }: P
               {todos.map((x, i) => {
                 const back = loopNote(x)
                 return (
-                  <div key={i} className={`todo ${x.status}`}>
-                    {x.status === 'completed' ? (
-                      <CircleCheck size={14} />
-                    ) : x.status === 'in_progress' && spinning ? (
-                      // a run that stopped leaves its step open: nothing spins any more
-                      <Loader2 size={14} className="spin" />
-                    ) : (
-                      <Circle size={14} />
-                    )}
-                    <div className="todo-body">
-                      <span>{x.text}</span>
-                      {back && (
-                        <small className="todo-loop">
-                          <Undo2 size={11} /> {back}
-                        </small>
+                  <Fragment key={i}>
+                    <div className={`todo ${x.status}`}>
+                      {x.status === 'completed' ? (
+                        <CircleCheck size={14} />
+                      ) : x.status === 'in_progress' && spinning ? (
+                        // a run that stopped leaves its step open: nothing spins any more
+                        <Loader2 size={14} className="spin" />
+                      ) : (
+                        <Circle size={14} />
                       )}
+                      <div className="todo-body">
+                        <span>{x.text}</span>
+                        {back && (
+                          <small className="todo-loop">
+                            <Undo2 size={11} /> {back}
+                          </small>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                    <MediaStrip projectId={projectId} threadId={t.id} items={media!.steps[i]} />
+                  </Fragment>
                 )
               })}
+              <MediaStrip projectId={projectId} threadId={t.id} items={media!.rest} label="Sem etapa do plano" />
             </div>
           )}
         </div>

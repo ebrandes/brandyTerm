@@ -5,6 +5,7 @@
 // `skills` carries one of SKILL_TOOLS (in `tool`) to the skills handler, for /skill-* threads only.
 // `app` carries one of APP_TOOLS the same way, for every thread: they talk about BrandyTerm itself.
 import { BROWSER_TOOL_NAMES } from './browser-tools.ts'
+import { MAX_ACTIVE_THREADS } from '../../shared/types.ts'
 
 export interface GwRequest {
   id: number
@@ -60,7 +61,7 @@ export const TOOLS = [
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object' as const, properties, required })
 const text = (description: string) => ({ type: 'string', description })
 
-/** Listed in every thread's gateway. None changes a file itself: queue_apply files a request the app applies later, open_thread starts another thread. */
+/** Listed in every thread's gateway. None changes a file itself: queue_apply files a request the app applies later, open_thread starts another thread, message_thread writes to one (read_thread only reads). */
 export const APP_TOOLS = [
   {
     name: 'app_status',
@@ -81,7 +82,7 @@ export const APP_TOOLS = [
   },
   {
     name: 'open_thread',
-    description: 'Abre outra thread neste projeto, que começa sozinha (até 3 rodam em paralelo; as demais esperam na fila). Use quando o usuário pedir ou aceitar uma thread nova, ou quando parte do trabalho couber melhor em outra. Nunca peça ao usuário para abrir uma thread.',
+    description: `Abre outra thread neste projeto, que começa sozinha (até ${MAX_ACTIVE_THREADS} rodam em paralelo; as demais esperam na fila). Use quando o usuário pedir ou aceitar uma thread nova, ou quando parte do trabalho couber melhor em outra. Nunca peça ao usuário para abrir uma thread.`,
     inputSchema: obj(
       {
         title: text('Título curto da nova thread'),
@@ -90,6 +91,22 @@ export const APP_TOOLS = [
         tier: text('Opcional: leve, padrao ou pesado (padrão: padrao)'),
       },
       ['title', 'objective'],
+    ),
+  },
+  {
+    name: 'read_thread',
+    description: 'Lê o trabalho de outra thread deste projeto: sem title, lista as outras threads; com title, devolve objetivo, estado, resumo, última resposta, arquivos alterados e as worktrees que ela pôs na fila (com o comando git diff para ver o que mudou). Use para revisar ou depender do trabalho de outra thread.',
+    inputSchema: obj({ title: text('Opcional: título da thread a ler (sem ele, lista as threads)') }),
+  },
+  {
+    name: 'message_thread',
+    description: 'Envia uma mensagem a outra thread deste projeto (por exemplo apontamentos de revisão à autora, ou a resposta dela à revisora). A resposta volta como mensagem nesta thread. O coordenador e o usuário veem a troca. Cada par troca poucas mensagens; depois de enviar, encerre o turno em vez de esperar.',
+    inputSchema: obj(
+      {
+        to: text('Título da thread que recebe'),
+        text: text('A mensagem: autocontida, só com conteúdo (apontamentos, correções, respostas)'),
+      },
+      ['to', 'text'],
     ),
   },
 ]

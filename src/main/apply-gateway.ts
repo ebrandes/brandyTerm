@@ -1,14 +1,25 @@
-// The `app_status`, `queue_apply` and `open_thread` tools of the thread gateway (op 'app').
+// The `app_status`, `queue_apply`, `open_thread`, `read_thread` and `message_thread` tools of the thread gateway (op 'app').
 import type { ApplyQueue } from './apply-queue.ts'
-import { openFromThread, type OpenHost, type Route } from './thread-open.ts'
+import { openFromThread, type Route } from './thread-open.ts'
+import { messageThread, type PeerHost } from './thread-peer.ts'
+import { readThread } from './thread-peer-read.ts'
 import type { GwHandler } from './connectors/gateway-server.ts'
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
-export function appGateway(queue: ApplyQueue, threads: OpenHost, route?: Route): GwHandler {
+export function appGateway(queue: ApplyQueue, threads: PeerHost, route?: Route): GwHandler {
   return async (ref, req) => {
     if (req.tool === 'open_thread') {
       return openFromThread(threads, ref.projectId, ref.threadId, (req.args ?? {}) as Record<string, unknown>, route)
+    }
+    if (req.tool === 'message_thread') {
+      return messageThread(threads, ref.projectId, ref.threadId, (req.args ?? {}) as Record<string, unknown>)
+    }
+    if (req.tool === 'read_thread') {
+      const p = threads.state.projects.find((x) => x.id === ref.projectId)
+      const from = p?.threads.find((x) => x.id === ref.threadId)
+      if (!p || !from) throw new Error('Não achei a thread que fez o pedido.')
+      return readThread(p, from, (req.args ?? {}) as Record<string, unknown>, queue.list())
     }
     if (req.tool === 'app_status') {
       const running = queue.running().map(({ threadId, projectId: _, ...r }) => ({ ...r, ...(threadId === ref.threadId ? { voce: true } : {}) }))

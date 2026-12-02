@@ -1,6 +1,10 @@
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { applyThreadEvent } from './thread-events.ts'
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { configureThreadMedia } from './thread-media.ts'
 import type { Project, Thread } from '../shared/types.ts'
 
 const T0 = Date.parse('2026-11-27T04:00:00.000Z')
@@ -111,4 +115,23 @@ test('a resumed turn, with the steps on screen cleared, still sees the way back'
   c.t.tasks = plan('completed').items
   c.send(plan('in_progress'))
   assert.equal(c.t.todos[0].again, 1)
+})
+
+test('media named by the run is listed once, under the step in progress', () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'brandy-ev-')))
+  const root = join(base, 'proj')
+  mkdirSync(root)
+  mkdirSync(join(base, 'data'))
+  configureThreadMedia(join(base, 'data'))
+  writeFileSync(join(root, 'voz.mp3'), 'x')
+  writeFileSync(join(base, 'capa.png'), 'x')
+  const t = { id: 't', state: 'running', steps: [], runAt: new Date().toISOString(), todos: [{ text: 'Gerar', status: 'in_progress' }] } as unknown as Thread
+  const p = { id: 'p', path: root } as Project
+  const named = { kind: 'media' as const, paths: ['voz.mp3', join(base, 'capa.png')], from: 'tool' as const }
+  assert.equal(applyThreadEvent(p, t, named), true)
+  assert.equal(applyThreadEvent(p, t, { ...named, from: 'text' }), false)
+  assert.deepEqual(t.files!.map((f) => [f.path, f.step]), [['voz.mp3', 'Gerar']])
+  assert.deepEqual(t.cited!.map((c) => [c.name, c.step]), [['capa.png', 'Gerar']])
+  assert.equal(applyThreadEvent(p, t, { kind: 'image', mime: 'image/png', data: Buffer.from('img').toString('base64') }), true)
+  assert.equal(t.cited!.length, 2)
 })

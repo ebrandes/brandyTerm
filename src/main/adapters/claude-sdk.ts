@@ -7,6 +7,7 @@ import type { AgentEvent, RunHandle, RunOpts } from './types.ts'
 import { LIMIT_RE, claudeAuth } from './auth.ts'
 import { claudeStream, describeTool } from './claude-events.ts'
 import { claudePush } from './claude-push.ts'
+import { claudeBackground, foreignResult } from './claude-background.ts'
 import { sdkMessage } from './claude-message.ts'
 import { gatewayFor } from './gateway-launch.ts'
 import { BROWSER_TOOL_NAMES } from '../connectors/browser-tools.ts'
@@ -27,7 +28,7 @@ const TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'Edit', 'Write', 'NotebookEdit', 
 const FREE = ['Read', 'Grep', 'Glob', 'Skill', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TodoWrite']
 
 /** the gateway's tools: approval happens in the hub, so they are never asked here */
-const BRANDY_TOOLS = ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', ...BROWSER_TOOL_NAMES]
+const BRANDY_TOOLS = ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread', 'message_thread', ...BROWSER_TOOL_NAMES]
   .map((n) => `mcp__brandy__${n}`)
 /** a connector call may wait for the user (approval, login): longer than the 60 s default */
 const MCP_TOOL_TIMEOUT_MS = '960000'
@@ -42,6 +43,8 @@ interface Live {
   timer?: ReturnType<typeof setTimeout>
 }
 const live = new Map<string, Live>()
+/** what each CLI process already reported as spent */
+const costs = new WeakMap<SdkSession, { usd: number }>()
 
 /** Closes every kept-alive session (app quitting). */
 export function closeSdkSessions(): void {
@@ -114,7 +117,6 @@ export function buildOptions(opts: RunOpts, env: Record<string, string | undefin
 export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): RunHandle {
   const account = claudeAuth().pick()
   const env: Record<string, string | undefined> = claudeEnv(account.env)
-  const stream = claudeStream(onEvent, account.id, opts.sessionId ? opts.tasks : undefined)
   let finished = false
   const finish = (e: Extract<AgentEvent, { kind: 'done' }>) => {
     if (finished) return
@@ -146,22 +148,49 @@ export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): R
   if (l?.timer) clearTimeout(l.timer)
   const session = l?.session ?? new SdkSession(buildOptions(opts, env, canUseTool))
   if (key && !l) live.set(key, { session, account: account.id, model: opts.model })
+  const spent = costs.get(session) ?? { usd: 0 }
+  costs.set(session, spent)
+  const stream = claudeStream(onEvent, account.id, opts.sessionId ? opts.tasks : undefined, spent)
 
   const first = randomUUID()
   const pushes = claudePush(first)
   // the folders the session may read were set with the first message's files
   const folders = new Set((opts.attachments ?? []).map((a) => dirname(a.path)))
+  const sentIds = new Set([first])
+  let answered = false
+  // an answer given with background tasks running keeps the session open until they report
+  const bg = claudeBackground({
+    onEvent,
+    hold: opts.holdBackground,
+    end: (d) => {
+      finish(d)
+      session.close()
+    }
+  })
 
   const done = session
     .send(sdkMessage(opts.prompt, opts.attachments ?? [], { uuid: first }), (ev) => {
+      bg.observe(ev)
       const released = pushes.observe(ev)
       const result = stream.handle(ev)
-      const d = released ?? (result && pushes.result(result))
+      if (result && !answered) {
+        // the notice of a task from an earlier run is answered first: that is not our answer
+        if (foreignResult(ev, sentIds)) {
+          stream.forget()
+          return false
+        }
+        answered = true
+      }
+      const turn = released ?? (result && pushes.result(result))
+      const d = turn && bg.result(turn)
       if (d) finish(d)
+      else if (turn) pushes.reopen()
       return !!d
     })
     .then((err) => {
-      if (err) finish({ kind: 'done', ok: false, text: stream.lastText, error: err })
+      // a session that died while waiting for its tasks had already answered
+      if (err) finish((err !== 'cancelado' && bg.abandon()) || { kind: 'done', ok: false, text: stream.lastText, error: err })
+      bg.dispose()
       const entry = key ? live.get(key) : undefined
       if (!key) session.close()
       else if (entry?.session === session) {
@@ -180,9 +209,13 @@ export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): R
       if (finished || atts.some((a) => !folders.has(dirname(a.path)))) return false
       const uuid = randomUUID()
       const read = pushes.add(uuid)
+      if (read) sentIds.add(uuid)
       return !!read && session.push(sdkMessage(text, atts, { uuid, priority: 'next' })) && read
     },
+    held: () => !finished && bg.held(),
+    release: () => bg.release(),
     cancel: () => {
+      bg.dispose()
       session.close()
       if (key && live.get(key)?.session === session) live.delete(key)
     }

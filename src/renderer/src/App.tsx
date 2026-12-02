@@ -13,6 +13,7 @@ import { useLastSeen } from './useLastSeen'
 import { ResizeHandle } from './components/ResizeHandle'
 import { Logo } from './components/Logo'
 import { ArtifactViewer } from './components/ArtifactViewer'
+import { RemoteViewHost } from './components/RemoteViewHost'
 import { closeArtifact, useArtifact } from './artifacts'
 import { useNotifications } from './useNotifications'
 import { api } from './api'
@@ -277,6 +278,7 @@ export function App() {
           />
         )}
         <ArtifactViewer projects={state.projects} />
+        <RemoteViewHost />
         {settingsOpen && project && createPortal(
           <SettingsModal project={project} settings={state.settings} showRemote={showRemote} onClose={closeSettings} />,
           document.body

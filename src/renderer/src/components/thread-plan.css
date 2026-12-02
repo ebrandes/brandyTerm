@@ -5,6 +5,7 @@
 .chip-plan-chev { flex: none; }
 .chip-plan-head[aria-expanded='true'] .chip-plan-chev { transform: rotate(90deg); }
 .chip-plan-count { font-variant-numeric: tabular-nums; }
+.chip-plan-media-count { flex: none; color: var(--faint); }
 .chip-plan-now { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); }
 .chip-plan-now::before { content: '· '; }
 .chip-plan ul { list-style: none; margin: 0; padding: 0 0 2px 4px; }

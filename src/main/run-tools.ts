@@ -1,5 +1,6 @@
 import type { Thread } from '../shared/types.ts'
 import type { RunTool } from '../shared/run-activity.ts'
+import { CYCLE_WINDOW } from '../shared/thread-watch.ts'
 
 /** What the engine keeps about a run in progress and never saves. */
 interface Live {
@@ -16,6 +17,8 @@ export interface Progress {
   progressAt: number
   /** actions since then */
   actions: number
+  /** the latest of them, oldest first, up to CYCLE_WINDOW */
+  recent: { signature: string; label: string }[]
   /** the last action, and how many times in a row it came */
   last: string
   lastCall: string
@@ -26,7 +29,7 @@ export interface Progress {
   results: Map<string, string>
 }
 
-const noProgress = (at: number): Progress => ({ progressAt: at, actions: 0, last: '', lastCall: '', repeats: 0, calls: new Map(), results: new Map() })
+const noProgress = (at: number): Progress => ({ progressAt: at, actions: 0, recent: [], last: '', lastCall: '', repeats: 0, calls: new Map(), results: new Map() })
 
 /** signatures whose last result is remembered */
 const MAX_RESULTS = 50
@@ -72,6 +75,7 @@ export function markProgress(t: Thread, at: number): void {
   const p = liveRun(t).progress
   p.progressAt = at
   p.actions = 0
+  p.recent = []
 }
 
 /** `signature` tells calls apart when their labels are the same */
@@ -79,6 +83,8 @@ export function countAction(t: Thread, label: string, signature = label, id?: st
   const p = liveRun(t).progress
   if (id) p.calls.set(id, signature)
   p.actions++
+  p.recent.push({ signature, label })
+  if (p.recent.length > CYCLE_WINDOW) p.recent.shift()
   p.repeats = signature === p.lastCall ? p.repeats + 1 : 1
   p.lastCall = signature
   p.last = label
@@ -102,6 +108,11 @@ export function countResult(t: Thread, id: string | undefined, result: string | 
   if (before === undefined || before === result) return
   if (signature === p.lastCall) p.repeats = 1
   markProgress(t, at)
+}
+
+/** How many of the latest actions are known and which different calls they are, by label. */
+export function varietyOf(p: Progress): { recent: number; distinct: string[] } {
+  return { recent: p.recent.length, distinct: [...new Map(p.recent.map((a) => [a.signature, a.label])).values()] }
 }
 
 export function pushStep(t: Thread, text: string): void {

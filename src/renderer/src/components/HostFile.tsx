@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ExternalLink } from 'lucide-react'
 import type { ArtifactContent } from '../types'
 import { api } from '../api'
-import { report } from '../notice'
-import { hostBlob, hostRead, hostView, type HostRead } from '../remote/host-file'
+import { hostBlob, hostRead, hostStream, type HostRead } from '../remote/host-file'
+import { MediaView } from './MediaView'
 import './host-file.css'
 
 /** blob: URL of a file read on its machine; revoked when the view goes away. undefined while loading, null on failure. */
@@ -29,27 +28,25 @@ function useHostBlob(read: HostRead | null): string | null | undefined {
 
 const FAILED = 'Não foi possível ler o arquivo na outra máquina.'
 
-/** Image, video or page of a remote project in the viewer: media from its bytes, a page never (only "Abrir"). */
+/** Image, video, sound or page of a remote project in the viewer, streamed from its machine as it plays. */
 export function HostFile({ target, kind }: { target: { projectId: string; path: string }; kind: ArtifactContent['kind'] }) {
-  const page = hostView(target.projectId, kind) === 'page'
-  const read = useMemo(
-    () => (page ? null : hostRead('artifact:bytes', target.projectId, target.path)),
-    [page, target.projectId, target.path]
-  )
-  const url = useHostBlob(read)
-  if (page)
-    return (
-      <div className="host-page">
-        <p className="art-note">Páginas e SVG de outra máquina não são exibidos aqui.</p>
-        <button onClick={() => void api.openArtifact(target).catch(report)}>
-          <ExternalLink size={14} /> Abrir
-        </button>
-      </div>
+  const [url, setUrl] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    setUrl(undefined)
+    hostStream(api, target.projectId, target.path).then(
+      (u) => live && setUrl(u),
+      () => live && setUrl(null)
     )
+    return () => {
+      live = false
+    }
+  }, [target.projectId, target.path])
   if (url === undefined) return <p className="art-note">Carregando…</p>
-  if (url === null) return <p className="art-note">{FAILED}</p>
-  if (kind === 'video') return <video className="art-media" src={url} controls autoPlay playsInline />
-  return <img className="art-media" src={url} alt={target.path} />
+  if (url === null) return <p className="art-note" role="alert">{FAILED}</p>
+  // a page gets an origin of its own with scripts only: it reaches its folder and nothing of the app
+  if (kind === 'html') return <iframe key={url} className="art-frame" sandbox="allow-scripts" src={url} title={target.path} />
+  return <MediaView key={url} src={url} kind={kind === 'video' || kind === 'audio' ? kind : 'image'} name={target.path} />
 }
 
 /** Thumbnail of an image attachment of a remote project (MessageFiles). */

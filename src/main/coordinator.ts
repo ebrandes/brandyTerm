@@ -1,6 +1,6 @@
 import { ASK_RULE } from './ask-rule.ts'
 import type { AgentId, Effort, Project, Thread, Tier } from '../shared/types.ts'
-import { AGENT_NAMES } from '../shared/types.ts'
+import { AGENT_NAMES, MAX_ACTIVE_THREADS } from '../shared/types.ts'
 import { MEMORY_REL, MEMORY_RULES, MEMORY_SCHEMA, STABLE_UNCHANGED, parseNotes, stableBlock, threadBlock, volatileBlock, type MemoryNote } from './memory.ts'
 import { COORDINATOR_RULES, REPLY_FORMAT } from './coordinator-rules.ts'
 import { threadLine } from './thread-status.ts'
@@ -21,6 +21,8 @@ export interface PlannedTask {
   skill?: string
   /** exact title of an interrupted/failed thread this task takes over; the old one is set aside */
   replaces?: string
+  /** title of another task of this plan (or of a thread) that must finish before this one starts */
+  after?: string
 }
 
 export interface Answer {
@@ -76,7 +78,8 @@ export const PLAN_SCHEMA = {
           tier: { type: 'string', enum: ['leve', 'padrao', 'pesado'] },
           why: { type: 'string' },
           skill: { type: 'string' },
-          replaces: { type: 'string' }
+          replaces: { type: 'string' },
+          after: { type: 'string' }
         },
         required: ['title', 'objective', 'agent', 'effort']
       }
@@ -117,7 +120,7 @@ export function buildPlanPrompt(project: Project, available: AgentId[], userText
   const procs = project.processes.length
     ? project.processes.map((x) => `- ${x.name}: \`${x.command}\` (${x.state}${x.ports.length ? `, portas ${x.ports.join(', ')}` : ''})`).join('\n')
     : '(nenhum)'
-  const threads = project.threads.length ? listedThreads(project.threads).map((t) => threadLine(t, now)).join('\n') : '(nenhuma)'
+  const threads = project.threads.length ? listedThreads(project.threads).map((t) => threadLine(t, now, project.threads)).join('\n') : '(nenhuma)'
   const root = project.path
   const context = [
     `Projeto: "${project.name}". Pasta: ${root}.`,
@@ -145,7 +148,7 @@ const excerpt = (text: string): string =>
 
 export function buildSynthesisPrompt(done: Thread[], root?: string | null, stable = true): string {
   const body = done
-    .map((t) => `### ${t.title} (${AGENT_NAMES[t.agent]}, ${t.state}${t.pending ? `, PENDENTE: ${t.pending}` : t.resolved ? ', resolvida' : ''})\n${excerpt(t.messages.at(-1)?.text ?? t.summary ?? '(sem resultado)')}`)
+    .map((t) => `### ${t.title} (${AGENT_NAMES[t.agent]}, ${t.state === 'interrupted' ? 'PAROU NO MEIO, pode ser retomada' : t.state}${t.pending ? `, PENDENTE: ${t.pending}` : t.resolved ? ', resolvida' : ''})\n${excerpt(t.messages.at(-1)?.text ?? t.summary ?? '(sem resultado)')}`)
     .join('\n\n')
   return `As threads do pedido terminaram. Em "reply", escreva para quem só vai ler o coordenador: o desfecho numa frase e itens, só os que tiverem conteúdo: **O que mudou:**, **Onde:**, **Verificado:** (ou "não verificado"), **Falta:**, **Precisa de você:** (aprovar, testar), **Próximo passo:** (o que pedir). Linguagem clara, sem jargão interno, IDs ou processo; não repita as threads. Se uma falhou, o resultado é parcial. tasks=[]. Somente JSON.
 Esta síntese não executa nada: não diga que abriu ou delegou algo, nem prometa abrir.
@@ -191,7 +194,7 @@ export function parsePlan(
   const tasks: PlannedTask[] = []
   const fallback = [...installed.keys()][0]
   if (Array.isArray(raw.tasks)) {
-    for (const t of raw.tasks.slice(0, 3)) {
+    for (const t of raw.tasks.slice(0, MAX_ACTIVE_THREADS)) {
       if (!t || typeof t.title !== 'string' || typeof t.objective !== 'string') continue
       const agent: AgentId | undefined = installed.has(t.agent) ? t.agent : fallback
       if (!agent) continue
@@ -205,7 +208,8 @@ export function parsePlan(
         tier: TIER_NAMES.has(t.tier) ? t.tier : undefined,
         why: typeof t.why === 'string' ? t.why.slice(0, 160) : undefined,
         skill: agent === 'claude' && typeof t.skill === 'string' && /^[\w:.-]{2,80}$/.test(t.skill) ? t.skill : undefined,
-        replaces: typeof t.replaces === 'string' && t.replaces.trim() ? t.replaces : undefined
+        replaces: typeof t.replaces === 'string' && t.replaces.trim() ? t.replaces : undefined,
+        after: typeof t.after === 'string' && t.after.trim() ? t.after.trim() : undefined
       })
     }
   }
@@ -227,7 +231,7 @@ export function buildThreadPrompt(project: Project, objective: string, agent: Ag
     agent === 'claude'
       ? 'Crie o plano com TaskCreate (3-6 tarefas curtas) e marque cada uma com TaskUpdate (in_progress ao começar, completed ao terminar). Se voltar a uma etapa concluída, reabra-a com TaskUpdate (in_progress, motivo curto em description); em loop, mantenha "(volta N/M)" no nome da tarefa do loop.'
       : 'Mantenha um plano curto (3-6 itens) com a ferramenta de plano (update_plan) e atualize conforme avança. Se voltar a uma etapa concluída, desmarque-a no plano; em loop, mantenha "(volta N/M)" no texto do item.'
-  return `Você é uma thread do BrandyTerm trabalhando no projeto indicado no fim (pasta atual). Você pode ler, rodar comandos e editar arquivos do projeto. Leitura e comandos de consulta rodam direto; comandos que alteram algo, edições e acesso à web pedem aprovação do usuário automaticamente: chame a ferramenta normalmente e espere. Se o usuário negar, siga sem aquilo ou pergunte. Serviços externos (Railway, GitHub e outros) ficam disponíveis pelas ferramentas list_connectors, connector_tools e call_connector; use só quando a tarefa precisar. Por padrão, edite direto na pasta do projeto. Use uma git worktree só quando o objetivo pedir isolamento, ou quando o projeto for o próprio BrandyTerm e a mudança tocar src/main, src/preload, src/shared, package.json ou as dependências (aplicar isso reinicia o app e derruba as threads). Para levar o que você fez numa worktree à pasta principal do projeto, faça commit na worktree e chame queue_apply (o app decide: o que não reinicia o app ele aplica sozinho quando nada estiver rodando; o que reinicia espera uma aprovação do usuário): não aplique à mão, não peça confirmação para isso e nunca pergunte ao usuário se há threads rodando (app_status responde isso). Quando o usuário pedir ou aceitar uma thread nova, ou parte do trabalho couber melhor em outra, chame open_thread com um objetivo autocontido: nunca peça ao usuário para abrir uma thread ou colar um texto, nem ofereça "uma nova thread" como opção sem abri-la quando for escolhida. Faça o trabalho até o fim (inclusive rodar testes e verificar) em vez de deixar como pendente.
+  return `Você é uma thread do BrandyTerm trabalhando no projeto indicado no fim (pasta atual). Você pode ler, rodar comandos e editar arquivos do projeto. Leitura e comandos de consulta rodam direto; comandos que alteram algo, edições e acesso à web pedem aprovação do usuário automaticamente: chame a ferramenta normalmente e espere. Se o usuário negar, siga sem aquilo ou pergunte. Serviços externos (Railway, GitHub e outros) ficam disponíveis pelas ferramentas list_connectors, connector_tools e call_connector; use só quando a tarefa precisar. Para revisar ou depender do trabalho de outra thread do projeto, use read_thread (lê o resultado e o diff) e message_thread (envia apontamentos; a resposta volta como mensagem): responda só com conteúdo e, depois de enviar, encerre o turno em vez de esperar. Por padrão, edite direto na pasta do projeto. Use uma git worktree só quando o objetivo pedir isolamento, ou quando o projeto for o próprio BrandyTerm e a mudança tocar src/main, src/preload, src/shared, package.json ou as dependências (aplicar isso reinicia o app e derruba as threads). Para levar o que você fez numa worktree à pasta principal do projeto, faça commit na worktree e chame queue_apply (o app decide: o que não reinicia o app ele aplica sozinho quando nada estiver rodando; o que reinicia espera uma aprovação do usuário): não aplique à mão, não peça confirmação para isso e nunca pergunte ao usuário se há threads rodando (app_status responde isso). Quando o usuário pedir ou aceitar uma thread nova, ou parte do trabalho couber melhor em outra, chame open_thread com um objetivo autocontido: nunca peça ao usuário para abrir uma thread ou colar um texto, nem ofereça "uma nova thread" como opção sem abri-la quando for escolhida. Faça o trabalho até o fim (inclusive rodar testes e verificar) em vez de deixar como pendente. Não encerre o turno esperando comando ou tarefa em segundo plano: espere terminar (ou confira a saída) antes da resposta final, com o plano batendo com o que foi feito.
 
 ${MEMORY_HINT}
 

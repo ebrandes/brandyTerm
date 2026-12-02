@@ -1,4 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
+import { isAlert } from '../../../shared/thread-watch'
 import type { Thread } from '../types'
 import { runProgress } from '../run-progress'
 import { formatElapsed, runHealth, silenceText, useNow } from '../health'
@@ -38,7 +39,7 @@ export function RunActivity({ t }: { t: Thread }) {
         </div>
       )}
       {/* the watcher's banner says it with actions; this covers the time until its next check */}
-      {!t.watch && health?.state === 'sem-sinal' && (
+      {!(t.watch && isAlert(t.watch.kind)) && health?.state === 'sem-sinal' && (
         <div className="run-silent" role="status">
           <TriangleAlert size={13} />
           {silenceText(health)}

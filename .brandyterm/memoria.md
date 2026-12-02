@@ -1,68 +1,67 @@
 # Memória do projeto
 
 ## Projeto
-- BrandyTerm (Electron + React/TS), 0.1.0, sem Releases. Só main; memoria.md versionado. ~1976 testes.
-- Verificar: typecheck, build, npm test, scripts archive/compact/project-status/project-actions-check, proc-stop-check, codex-listen-check. engine-e2e/ask-e2e/restart-check quebram fora do Electron (settings.ts:3 importa app); adapter/process-smoke saem 0 mesmo falhando.
+- BrandyTerm (Electron + React/TS) 0.1.0, sem Releases, só main; memoria.md versionado; ~2000 testes, sem testes de tela.
+- Verificar: typecheck, build, npm test, scripts archive/compact/project-status/project-actions-check, proc-stop-check, codex-listen-check. engine-e2e/ask-e2e/restart-check quebram fora do Electron (settings.ts importa app); adapter/process-smoke saem 0 mesmo falhando.
 - Windows: 50 falhas antigas no npm test (34 EPERM de symlink); comparar com a main.
-- Limite de 400 linhas por arquivo: engine.ts ~397 (extrair para synthesis.ts), types.ts ~380.
-- Dev: `electron-vite dev -w` (sem -w aparecem falsos bugs); mudar o main exige reiniciar.
-- Rótulos por plataforma. Só a barra do topo (38px) arrasta a janela (a região engole o clique direito). Fora do macOS, Ctrl+V cola e Ctrl+C copia a seleção.
-- TE: hook.py só após `npm run plugins`. Codex ≥0.171.0: TE/RTK por execução (`-c hooks.state`), sem tocar ~/.codex. Sandbox do Codex só grava no projeto; worktrees e validação pré-push vão para thread Claude. Code Mode e `conciseOutput` (off): só Claude.
+- Máx. 400 linhas/arquivo (engine.ts ~397 → extrair p/ synthesis.ts; types.ts ~380).
+- Dev: `electron-vite dev -w` (sem -w surgem falsos bugs); mudar o main exige reiniciar.
+- Usuário usa Mac e Windows ('pc-brandes'), um controlando o outro via remoto.
+- Codex ≥0.171.0: TE/RTK por execução (`-c hooks.state`), sem tocar ~/.codex; sandbox só grava no projeto, então worktrees e pré-push vão a thread Claude. Code Mode, conciseOutput, 2ª conta e 2º plano: só Claude.
 - `Project.allowAll` fica no estado dos projetos, não no settings.json, para o export não liberar outra máquina.
-- Olheiro: sonda a cada 30 s após 2 min de silêncio. Ativo = CPU dos filhos ≥500 ms/30 s, escrita no projeto ou CPU total ≥1000 ms. Loop = 6 resultados iguais (18 com trabalho). Log ~/Library/Logs/brandyterm/runs.log.
-- Medir: `npm run perf -- --label X`, `perf:compare -- A B`. Base 2026-11-27: abrir 578 ms, 600 msgs 126 ms, 30 threads 5,45% CPU. Etapas no coordenador (pior caso, 30 planos × 8 etapas): memória 248→285 MB, elementos +31%, sem travadas.
-- Perguntas de threads vão ao chat principal e a resposta volta à thread. Incompleta volta uma vez; depois o app completa com o que sabe e avisa o que falta, sem inventar. Aprovações da fila e threads sem sessão não recebem de volta.
-- Contas: só Claude tem login de 2ª conta no app (token por conta, criptografado); Codex/Antigravity usam o do CLI. No Windows o terminal troca espaços/quebras por comandos de cursor; a captura trata isso e lê o token após o processo terminar.
-- Voltas no Plano dependem de o agente reabrir a etapa e escrever "(volta N/M)"; o app não lê o ralph-loop. Codex não detecta entre turnos; celular não mostra a nota.
-- Reduced-motion (ligado nesta máquina) parava loaders: no Windows giram; Mac/Linux/celular mantêm a redução (spinner-motion.test.ts).
-- Contexto estourava por pouca folga após resumo e leituras grandes repetidas; com 878a70e: threads 160k, coordenador e chat geral 120k.
+- Olheiro: sonda a cada 30 s após 2 min de silêncio; ativo = CPU filhos ≥500 ms/30 s, escrita no projeto ou CPU total ≥1000 ms.
+- Aviso de thread: loop = mesma ação 6x (18 com comando rodando) ou, após 10 min sem avanço, 12 ações entre ≤3; parada = 4 min sem sinal. Ler arquivos distintos é progresso.
+- Medir: `npm run perf -- --label X`, `perf:compare -- A B`. Base 2026-11-27: abrir 578 ms, 600 msgs 126 ms, 30 threads 5,45% CPU.
+- Limites de contexto (evita thrashing do autocompact): threads 160k, coordenador/chat geral 120k.
+- package-lock.json: manter marcações de variante Linux que `npm install` no Windows apaga.
+- 2º plano: app espera (até 30 min, 90 s se resposta parece final); senão 'Parou no meio' + Retomar.
+- Mídia: fora do projeto só citadas ou de ferramentas (segurança).
+- Visualizador remoto: stream pela conexão cifrada existente (sem porta nova), partes de 512 KB; HTML em sandbox; só pastas liberadas com confirmação; recusa pastas com ponto, dados do app, AppData, Library.
+- Paralelismo: MAX_ACTIVE_THREADS=4; esperando 2º plano não ocupa vaga, aguardando aprovação ocupa.
+- Threads se falam: read_thread e message_thread (6 msgs/par, 3/turno, 4000 chars; estouro encerra com PENDENTE:). Task com "after" espera; ciclos recusados.
 
 ## Decisões
-- UI limpa. 'Permitindo tudo' sempre visível (segurança). Spinner = executando; âmbar = aguarda você. 'Em execução' é faixa no topo do cartão Plano.
+- UI limpa. 'Permitindo tudo' sempre visível (segurança); ligado por padrão, desligável por projeto. Spinner = executando; âmbar = aguarda você.
 - Retenção: 10 finalizadas + 'Mostrar mais'; >7 dias ou >50/projeto vão ao arquivo morto, sem apagar.
-- Repo público: README EN + pt-BR, dados fictícios. Push só com aprovação. 'Subir para produção' = commit + push origin/main. "Continue as threads" = retomar interrompidas.
-- Coordenador é o centro da conversa; threads só trabalham. Limite 300k tokens (custo); tasks só criam threads (até 3 paralelas); `forward` complementa thread. Clicar no projeto mostra o coordenador, com etapas das threads como subnível (visão geral).
-- Perguntas: `PERGUNTA:`, recomendada primeiro, com contexto (thread, atividade, motivo, opções, consequências); várias viram stepper; respondidas ficam só na thread. Acompanhamento: faz agora, fez, vem, falta.
-- Resumos com rótulos únicos ('O que mudou' primeiro; 'Precisa de você'/'Falta' no cartão do coordenador); síntese guarda início e fim de respostas longas.
-- Threads não reiniciam/matam o app: usar worktree.
-- Claude/Codex usam `open_thread`; Antigravity não. Prometeu delegar sem criar: uma nova tentativa, depois aviso.
-- Fila de apply é a única via para a main: um patch por vez, falha trava os seguintes. Patches excluem memoria.md (quebra o git apply).
+- Repo público: README EN + pt-BR, dados fictícios. Commit/push só com pedido. 'Subir para produção' = commit + push origin/main. "Continue as threads" = retomar interrompidas.
+- Coordenador é o centro; threads só trabalham e se comunicam visivelmente nele. Limite 300k tokens (custo); 4 threads paralelas por projeto (pedido 2026-12-01).
+- Perguntas: `PERGUNTA:`, recomendada primeiro, com contexto; várias viram stepper.
+- Threads não reiniciam/matam o app: usar worktree. Antigravity só leitura.
+- Fila de apply é a única via para a main: um patch por vez, falha trava os seguintes; exclui memoria.md.
 - Parar processos exige confirmação. Hooks e config global intocados. Atualização só avisa.
-- Permitir tudo: ligado por padrão, desligável por projeto; fila, bloqueio do Vivo e proteção do app seguem valendo.
-- Antigravity: só leitura, sem anexos/hooks/MCP, sem ~/notas/Vivo.
-- Sem Rust/Tauri (Agent SDK só TS/Python), sem multiagente por arquivo (coordenação come o ganho), sem RAG; aprovados cache do prefixo e memória por partes.
-- Chat geral sem ferramentas; só encaminha se o assunto é claramente um projeto. Criar/clonar exige confirmação e recusa caminhos perigosos.
-- Performance é prioridade: medir antes e depois. Olheiro só avisa com indício real (usuário renderiza vídeos).
-- Uso das contas: atualização a cada 5 min só com a leitura gratuita.
+- Sem Rust/Tauri, multiagente por arquivo ou RAG; aprovados cache do prefixo e memória por partes.
+- Chat geral sem ferramentas; criar/clonar exige confirmação.
+- Performance é prioridade: medir antes/depois. Olheiro/Retomar só com indício real (usuário renderiza vídeos).
+- Uso das contas: a cada 5 min, só leitura gratuita.
+- “Threads se comunicam entre si”: - Cada par de threads troca no máximo 6 mensagens, e uma thread envia no máximo 3 por turno. - Ao bater o limite, a thread encerra com `PENDENTE:` para o usuário decidir. - A mensagem a uma thread já terminada espera vaga de paralelismo (`MAX_ACTIVE_THREADS`, não alterado). - Destinos `waiting`, com falha, cancelados, interrompidos, descartados e Antigravity são re
+- Conector fal.ai: MCP oficial https://mcp.fal.ai/mcp-relay com login OAuth, sem FAL_KEY; o endpoint antigo mcp.fal.ai/mcp, que usa chave, foi evitado.
 
 ## Mapa
 - Fila: shared/apply-queue.ts, main/apply-*.ts, ApplyQueuePanel.tsx. Mensagens: main/*-queue.ts.
-- Processos: Overview*.tsx, ProcessPanel.tsx, main/proc-*.ts. Arquivo morto: main/archive(-ipc).ts. Autocompact: shared/context-limit.ts.
-- Perguntas: thread-report*.ts, shared/ask-*.ts, AskStepper.tsx. Tema: shared/themes.ts. Config: settings-*.ts.
-- main/adapters/, remote/, browser/, connectors/. Execução: RunPanel.tsx, RunActivity.tsx.
-- Skills: main/plugin-scan.ts, main/skills/auto-refresh.ts. Arraste: dropped-files.ts. ConfirmRemove.tsx. Sem testes que renderizem tela.
-- Contas: main/account-login-{scan,session}.ts, account-usage.ts, account-ipc.ts, AccountLogin.tsx, scripts/login-capture.ts. Terminal: terminal-{keys,clipboard}.ts.
-- Clique no projeto → coordenador: App.tsx, useThreadActions.ts, thread-selection.ts; no celular o toque segue abrindo a lista de threads.
-- scripts/prompt-size.ts (--ledger/--since). Análises: docs/analise/.
+- Processos: Overview*.tsx, ProcessPanel.tsx, main/proc-*.ts. Arquivo morto: main/archive*.ts. Autocompact: shared/context-limit.ts.
+- Perguntas: thread-report*.ts, shared/ask-*.ts, AskStepper.tsx. Config: settings-*.ts.
+- Contas: main/account-*.ts, AccountLogin.tsx. Aviso: shared/thread-watch.ts, WatchBanner.tsx.
+- Mídia: main/artifact-*.ts, Artifact*.tsx. Remoto: remote/view-*.ts, RemoteView.tsx.
+- Vagas: main/thread-pump.ts. Comunicação: shared/thread-peer.ts, main/thread-peer*.ts.
+- Conectores prontos do modal: src/main/connectors/presets.ts (+ presets.test.ts); ícones em PresetIcon.tsx.
 
 ## Pendências
-- Confirmar push da main delegado em 2026-12-01 (clique no projeto → coordenador, etapas no coordenador, 'Em execução', arraste, ConfirmRemove); depois testar no app, inclusive botões e rascunho.
-- Fila, em ordem: 981cec4 (cache + memória por partes), ccbc3b6/f723cd0 (skills Matt Pocock), 878a70e (contexto, reinicia), 1fadcc7/843db6c → bb1d9b6 → b2fccc8 → performance → olheiro → chat geral → 2ec29dd (open_thread) → perguntas com contexto (reinicia) → 6291e02 (login 2ª conta + Ctrl+V/C) + reforço da captura; voltas no Plano; uso real das contas. Se falhar, rebasear.
-- 878a70e: falta ver tela, 'Continuar em sessão nova', estouro real e tempo.
-- Loader Windows: sem commit; conferir no app e num Mac.
-- Após reiniciar: mattpocock-skills:* em skills.log; medir cache (prompt-size --ledger); testar com modelos reais perguntas de thread, 'como está?' e custo (+1.290 car./conversa, +293/thread); login real de 2ª conta no Windows; voltas no Plano em thread Claude nova.
-- Testar no app (Mac/Windows): renderer, chat geral, conciso, permitir tudo, remoto, plugins, skills, Esc 2x, olheiro com render real.
-- Coordenador aceitou 2 threads e nada começou: investigar.
-- Auditoria do prompt: ask descarta ações e memória; rotação de sessão na síntese pode apagar conversa recente. Orquestrador: rota ignora model/effort; skill não chega ao plano.
-- Provável, sem prova: retomada termina vazia porque o app toma fim de aviso antigo de tarefa em segundo plano como resposta.
-- Segurança: revogar token Claude exposto (claude.ai/settings/claude-code); possível token Telegram em kit-router_*.json (~/.claude/plugins/store/): trocar e apagar. Ponte sem defesa contra prompt injection. Electron 33 sem suporte.
-- NOTREACHED box_fragment_painter (sem reprodução): anotar contexto, --remoteDebuggingPort 9222.
-- Ads/GA: OAuth 403 (falta usuário de teste). README: GIF e TODO_BMC_USER.
+- Main local: ~113 arquivos sem commit (mídia, 2º plano, visualizador remoto, autocompact, 'sem avançar'); 2 commits atrás de origin/main. Integrar, compilar, testar; commitar só quando pedido.
+- Patch 'Threads se comunicam' falhou na fila (base desatualizada); thread refazendo para reenfileirar.
+- Testar no app (Mac/Windows): coordenador, mídia, 2º plano ('sleep 60' + Retomar), 5 tasks (4 rodam), olheiro com render, visualizador remoto entre máquinas.
+- Com modelos reais: cache, perguntas, custo, login 2ª conta Windows, voltas, par autora/revisora.
+- Prompt: ask descarta ações e memória; rotação de sessão na síntese pode apagar conversa recente; rota ignora model/effort.
+- Segurança: revogar token Claude exposto; apagar possível token Telegram em kit-router_*.json; ponte sem defesa contra prompt injection; Electron 33 sem suporte.
+- README: GIF e TODO_BMC_USER. Limpar worktree prunable fix/login-segunda-conta.
+- Fila: descartar o patch antigo 'Threads conversam entre si' (falhou) para o refeito (22 arquivos) aplicar; depois remover a worktree brandyTerm-peer.
+- fal.ai: aprovar na fila (branch feat/conector-fal, worktree brandyTerm-wt-fal, reinicia o app); testar login, visual e ferramentas; ícone provisório, não é o logo oficial.
 
 ## Recente
-- 2026-12-01: login Windows corrigido (token quebrado por comandos de cursor); tela com copiar link, campo do código, tentar de novo e erro; captura reforçada; na fila, sem teste real.
-- 2026-12-01: voltas no Plano e loader Windows prontos; testes, typecheck e build ok, sem conferir tela.
-- 2026-12-01: painel de contas lê uso real sem custo a cada 5 min (renovação do limite, falta de dado, leitura antiga, contas com mesmos limites); na fila.
-- 2026-12-01: 'Autocompact is thrashing' resolvido na branch (mais folga, erro em português, sessão nova); typecheck e build ok, sem falhas novas.
-- 2026-12-01: clique no projeto → coordenador e etapas no coordenador prontos; testes, tipos e build ok, sem teste no app.
-- 2026-12-01: commit + push da main delegado à thread 'Commit e push da main'; itens da fila ficam fora até serem aplicados.
+- 2026-12-01: stream remoto em modal e visualizador remoto concluídos, sem commit.
+- 2026-12-01: conferência da main: 4 mudanças commitadas, 2 em parte, 3 sem commit.
+- ae934b5: etapas no coordenador.
+- 39b7e94: clique no projeto abre o coordenador.
+- 7273880: login 2ª conta, uso das contas, voltas, contexto.
+- “Threads se comunicam entre si”: as threads agora conversam entre si. Uma thread lê o trabalho de outra e envia mensagens a ela, e a resposta volta. Um caso típico é uma revisora que vê o resultado e o diff da autora, manda apontamentos, e a autora corrige e responde. O coordenador recebe no prompt as instruções para criar pares autora/revisora e encadear dependências. Uma thread pode esperar outr
+- 2026-12-01: pedido conector fal.ai pronto no modal 'Adicionar conector' (clicar e logar); thread aberta.
+- 2026-12-01: cartão fal.ai (OAuth) no modal de conectores pronto e na fila; typecheck, build e testes de conectores ok; não testado no app.

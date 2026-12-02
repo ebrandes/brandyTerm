@@ -13,3 +13,10 @@ test('presets are well formed', () => {
   assert.equal(r?.command, 'railway')
   assert.equal(presetById('nope'), undefined)
 })
+
+test('fal.ai preset points to the official MCP relay with OAuth, no key stored', () => {
+  const f = presetById('fal')
+  assert.equal(f?.transport, 'http')
+  assert.equal(f?.url, 'https://mcp.fal.ai/mcp-relay')
+  assert.equal(f?.auth.kind, 'oauth')
+})

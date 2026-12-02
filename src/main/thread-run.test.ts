@@ -193,3 +193,85 @@ test('a plan that runs out of context is announced in Portuguese', async () => {
   assert.match(note, /Contexto esgotado/)
   assert.doesNotMatch(note, /thrashing/)
 })
+
+test('a work run holds for background tasks by what its answer says; the planning one does not', async () => {
+  const r = rig([ok('1. mexer em `a.ts`', 's-plan'), ok('RESUMO: feito', 's-exec')])
+  r.start('PROMPT DE PLANO', false)
+  await r.settle()
+  assert.equal(r.runs[0].holdBackground, undefined)
+  const hold = r.runs[1].holdBackground!
+  assert.equal(hold('**O que mudou:** servidor no ar.\nRESUMO: no ar'), 90_000)
+  assert.equal(hold('RESUMO: medindo. Quando acabar, continuo sozinho.'), 30 * 60_000)
+  assert.equal(hold('Rodando a medição.'), 30 * 60_000)
+  r.t.queued = [{ id: 'q', text: 'oi', time: '', state: 'queued' }]
+  assert.equal(hold('Rodando a medição.'), 0)
+})
+
+test('a turn that stops halfway is reported as stopped, not synthesized as done', async () => {
+  const r = rig([ok('Quando a medição acabar, continuo sozinho.', 's')], { plan: undefined })
+  r.start('x', false)
+  await r.settle()
+  assert.deepEqual([r.t.state, r.finished.length], ['interrupted', 1])
+})
+
+test('a message for a held run goes into it; one it cannot take releases it', async () => {
+  for (const takes of [true, false]) {
+    const r = rig([], { plan: undefined })
+    const calls: string[] = []
+    let held = false
+    runThread(r.host, r.p, r.t, 'x', false, undefined, () => ({
+      handle: {
+        done: Promise.resolve(),
+        cancel() {},
+        held: () => held,
+        release: () => void calls.push('release'),
+        push: (text: string) => {
+          calls.push(text)
+          return takes ? () => true : false
+        }
+      },
+      result: new Promise<RunResult>(() => {})
+    }))
+    const handle = r.host.handles.get('t')!
+    r.t.queued = [{ id: 'q', text: 'como está?', time: '', state: 'queued' }]
+    handle.release!()
+    assert.deepEqual(calls, [], 'not held: the message waits for the next tool')
+    held = true
+    handle.release!()
+    assert.deepEqual(calls, takes ? ['como está?'] : ['como está?', 'release'])
+    assert.equal(r.t.queued?.length ?? 0, takes ? 0 : 1)
+  }
+})
+
+test('a run that starts waiting on background tasks frees the line: pump with the thread still running', async () => {
+  const p = { id: 'p', name: 'Demo', path: '/tmp/demo', messages: [], threads: [] } as unknown as Project
+  const t = {
+    id: 't', title: 'Render', agent: 'claude', objective: 'renderizar', model: 'sonnet', effort: 'medium', state: 'queued',
+    messages: [], todos: [], steps: [], usage: { input: 0, output: 0, cached: 0, measured: false }
+  } as unknown as Thread
+  const r = rig([])
+  let held = false
+  let emit!: (e: import('./adapters/types.ts').AgentEvent) => void
+  const states: string[] = []
+  r.host.pump = () => states.push(t.state)
+  runThread(r.host, p, t, 'x', false, undefined, (_t, _o, onEvent) => {
+    emit = onEvent
+    return { handle: { done: Promise.resolve(), cancel() {}, held: () => held }, result: new Promise<RunResult>(() => {}) }
+  })
+  emit({ kind: 'progress', id: 'bg:1', label: 'em segundo plano: render' })
+  assert.deepEqual(states, [])
+  held = true
+  emit({ kind: 'progress', id: 'bg:1', label: 'em segundo plano: render' })
+  emit({ kind: 'progress', id: 'bg:2', label: 'em segundo plano: outro' })
+  assert.deepEqual(states, ['running'])
+})
+
+test('the line moves on even when closing the turn throws', async () => {
+  const r = rig([ok('RESUMO: feito', 's1')], { plan: undefined })
+  r.host.finished = () => {
+    throw new Error('falha ao fechar')
+  }
+  r.start('X', false)
+  await r.settle()
+  assert.ok(r.log.includes('pump'))
+})

@@ -35,7 +35,7 @@ export function chipPlan(t: Thread) {
   }))
   /** still going to move: starts unfolded. An ended run, even with something pending, starts folded */
   const live = !t.retired && (!!t.approval || t.state === 'running' || t.state === 'queued' || t.state === 'waiting')
-  return { phase: phaseOf(t), live, done, total, current, steps }
+  return { phase: phaseOf(t), live, done, total, current, steps, todos }
 }
 
 // what the user folded or unfolded, kept while the window is open: the chat unmounts on every switch

@@ -5,6 +5,8 @@ import { MessageView } from './MessageView'
 import { TerminalPanel } from './TerminalPanel'
 import { Composer } from './Composer'
 import { ArtifactCards } from './ArtifactCards'
+import { MediaStrip } from './MediaStrip'
+import { threadMedia } from '../media-items'
 import { filesOf, type PendingFile } from '../attach'
 import { isFileDrag, leftDropZone } from '../dropped-files.ts'
 import { ThreadAttention } from './ThreadAttention'
@@ -59,6 +61,8 @@ export function Chat(props: Props) {
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
   }, [project.id, thread, messages.length, project.busy])
+
+  const media = thread && !project.demo ? threadMedia(project.id, thread) : []
 
   const panelAt = thread ? panelAnchor(messages, thread.state === 'running') : -1
   const runPanel = thread && (
@@ -154,6 +158,11 @@ export function Chat(props: Props) {
             {hidden + i === panelAt && runPanel}
           </div>
         ))}
+        {thread && media.length > 0 && (
+          <div className="pad">
+            <MediaStrip key={thread.id} projectId={project.id} threadId={thread.id} items={media} />
+          </div>
+        )}
         {thread && !project.demo && project.path && thread.files?.length ? (
           <div className="pad">
             <ArtifactCards projectId={project.id} files={thread.files} />

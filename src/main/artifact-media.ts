@@ -1,25 +1,11 @@
 import { readdirSync, statSync } from 'node:fs'
-import { extname, join } from 'node:path'
+import { join } from 'node:path'
+import { mediaMime } from '../shared/media-kinds.ts'
 
-/** Videos and images for the artifact viewer. Pure: no Electron here. */
+/** Media for the artifact viewer and the threads' strips. Pure: no Electron here. */
 
-const TYPES: Record<string, string> = {
-  '.mp4': 'video/mp4',
-  '.m4v': 'video/mp4',
-  '.mov': 'video/quicktime',
-  '.webm': 'video/webm',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif'
-}
-
-/** MIME type of a video or image; null for anything else. */
-export function mediaType(path: string): string | null {
-  return TYPES[extname(path).toLowerCase()] ?? null
-}
+/** MIME type of a video, image or sound; null for anything else. */
+export const mediaType = mediaMime
 
 /** `Range: bytes=…` → inclusive byte span; null without a header, 'invalid' when it cannot be served. */
 export function parseRange(header: string | null, size: number): { start: number; end: number } | null | 'invalid' {
@@ -39,13 +25,13 @@ export function parseRange(header: string | null, size: number): { start: number
 }
 
 /** folders never searched: dependencies and caches (hidden ones are skipped too); render folders like out/ stay */
-const SKIP = new Set(['node_modules', 'target', 'vendor', 'Pods', '__pycache__'])
-const MAX_DEPTH = 6
-const MAX_ENTRIES = 20_000
-const MAX_FOUND = 20
+export const SKIP = new Set(['node_modules', 'target', 'vendor', 'Pods', '__pycache__'])
+export const MAX_DEPTH = 6
+export const MAX_ENTRIES = 20_000
+export const MAX_FOUND = 20
 
 /**
- * Videos and images under `root` changed since `sinceMs` (absolute paths): media made by
+ * Media under `root` changed since `sinceMs` (absolute paths): media made by
  * commands (ffmpeg, renders) never goes through Write/Edit. Hidden and dependency folders
  * are skipped and the walk is capped, so a huge project costs at most a few thousand stats.
  */

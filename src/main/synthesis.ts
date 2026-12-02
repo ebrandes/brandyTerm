@@ -14,7 +14,8 @@ const TERMINAL = new Set(['done', 'failed', 'cancelled', 'interrupted'])
 /** A thread the user talked to directly reports back in the main chat, without a synthesis. */
 export function reportDirect(engine: Engine, p: Project, t: Thread): void {
   const answer = t.pending === NO_REPLY ? 'terminou sem responder' : 'respondeu'
-  const text = t.state === 'done' ? `A thread “${t.title}” ${answer}.` : `A thread “${t.title}” falhou: ${t.note}`
+  const bad = t.state === 'interrupted' ? 'parou no meio; abra a thread e use Retomar.' : `falhou: ${t.note}`
+  const text = `A thread “${t.title}” ${t.state === 'done' ? `${answer}.` : bad}`
   const summaries: Summary[] | undefined =
     t.state === 'done' && t.summary ? [threadSummary(t, t.summary)] : undefined
   const post = (): void => {

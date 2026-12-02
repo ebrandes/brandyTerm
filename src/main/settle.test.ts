@@ -69,3 +69,41 @@ test('a command may end without any text and still count as done', () => {
   settleThread(t, answered(''), msg)
   assert.deepEqual([t.state, t.resolved, t.pending, t.messages.length], ['done', true, undefined, 1])
 })
+
+const PROMISE = 'Código escrito. Quando a medição acabar, continuo sozinho: faço o commit.'
+
+test('a turn that promises to go on is stopped halfway, not done', () => {
+  const t = thread()
+  settleThread(t, answered(PROMISE), msg)
+  assert.deepEqual([t.state, t.resolved, t.pending, t.summary], ['interrupted', false, undefined, undefined])
+  assert.match(t.note!, /^Parou no meio: /)
+  assert.deepEqual(t.messages.map((m) => m.author), ['agent', 'system'])
+  assert.match(t.messages[1].text, /Retomar/)
+})
+
+test('no answer with a step in progress or a background task is stopped halfway', () => {
+  const step = thread({ todos: [{ text: 'medir', status: 'in_progress' }] })
+  settleThread(step, answered(''), msg)
+  assert.deepEqual([step.state, step.resolved], ['interrupted', false])
+  assert.deepEqual(step.messages.map((m) => m.author), ['system'])
+  const bg = thread()
+  settleThread(bg, { ...answered(''), background: ['npm run perf'] }, msg)
+  assert.equal(bg.state, 'interrupted')
+  assert.match(bg.note!, /npm run perf/)
+})
+
+test('a final answer with something left running is done, with it pending', () => {
+  const t = thread()
+  settleThread(t, { ...answered('**O que mudou:** servidor no ar.\nRESUMO: no ar'), background: ['npm run dev'] }, msg)
+  assert.deepEqual([t.state, t.resolved], ['done', false])
+  assert.match(t.pending!, /segundo plano.*npm run dev/)
+})
+
+test('a question wins over a promise, and a queued message goes on to the next turn', () => {
+  const asking = thread()
+  settleThread(asking, answered(`${PROMISE}\n\nPERGUNTA: qual banco?`), msg)
+  assert.equal(asking.state, 'waiting')
+  const queued = thread({ queued: [{ id: 'q', text: 'e agora?', time: '', state: 'queued' }] })
+  settleThread(queued, answered(PROMISE), msg)
+  assert.equal(queued.state, 'done')
+})

@@ -1,0 +1,56 @@
+{
+ "label": "midia-controle",
+ "date": "2026-12-01T18:28:56.553Z",
+ "commit": "4a58ba3",
+ "machine": {
+  "cpu": "Intel(R) Core(TM) i9-10900F CPU @ 2.80GHz",
+  "cores": 20,
+  "memGB": 32,
+  "os": "win32 10.0.26200",
+  "loadavg": [
+   0,
+   0,
+   0
+  ]
+ },
+ "scenarios": {
+  "typing-load": {
+   "load.jsP50": {
+    "median": 3,
+    "p95": 3,
+    "runs": [
+     3,
+     3,
+     3
+    ]
+   },
+   "load.jsP95": {
+    "median": 4.4,
+    "p95": 4.5,
+    "runs": [
+     4.4,
+     4.5,
+     4.2
+    ]
+   },
+   "load.frameP50": {
+    "median": 7.8,
+    "p95": 7.9,
+    "runs": [
+     7.7,
+     7.9,
+     7.8
+    ]
+   },
+   "load.frameP95": {
+    "median": 42.1,
+    "p95": 42.8,
+    "runs": [
+     42.1,
+     21,
+     42.8
+    ]
+   }
+  }
+ }
+}

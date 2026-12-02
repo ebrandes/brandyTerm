@@ -11,6 +11,7 @@ import type { FileDiff } from './diff-summary.ts'
 import type { MonthReport } from './usage-report.ts'
 import type { DiscoveredHost, MachineInfo, PhonePairing, RemoteHostInfo, TrustRole, TrustedDevice } from './remote/machine.ts'
 import type { RemoteStatus } from './remote/status.ts'
+import type { ViewGrantInfo, ViewRoot } from './remote/view.ts'
 import type { ConnectorDraft, ConnectorPatch, ConnectorSecrets, ImportCandidate, Preset } from './connectors.ts'
 import type { ArchivedThreadInfo, AppState, ApprovalDecision, ArtifactContent, Attachment, FsEntry, SettingsImportResult, SettingsPatch, SlashCommand } from './types.ts'
 import type { QueueRef } from './queued-message.ts'
@@ -211,6 +212,11 @@ export interface BrandyApi {
     discover(on: boolean): Promise<void>
     pair(args: { address: string; code: string }): Promise<MachineInfo>
     rename(name: string): Promise<MachineInfo>
+    /** client side: the brandy-remote: address of an allowed folder of a paired machine, read as it is shown */
+    viewOpen(args: { machineId: string; root: ViewRoot }): Promise<string>
+    /** host side: the folders granted to other computers for viewing files */
+    grants(): Promise<ViewGrantInfo[]>
+    revokeGrant(id: string): Promise<void>
   }
   /** integrated terminal, one shell per project (id = project id), started in the project folder */
   term: {

@@ -7,6 +7,7 @@ import { api } from '../api'
 import { report } from '../notice'
 import { hostView } from '../remote/host-file'
 import { HostFile } from './HostFile'
+import { MediaView } from './MediaView'
 import { useFileDiffs, diffStat } from '../useFileDiffs'
 import { BigDiagram, Frame } from './ArtifactFrame'
 import { ArtifactFileList } from './ArtifactFileList'
@@ -36,9 +37,10 @@ function FileBody({ target, content }: { target: FileTarget; content: ArtifactCo
   if (content.kind === 'md') return <Rich text={content.text} imageSrc={imageSrc} onLink={onLink} />
   // a paired machine's media comes over the channel; its pages are never rendered here
   if (hostView(target.projectId, content.kind)) return <HostFile target={target} kind={content.kind} />
-  if (content.kind === 'video')
-    return <video className="art-media" src={artifactUrl(target.projectId, target.path)} controls autoPlay playsInline />
-  if (content.kind === 'image') return <img className="art-media" src={artifactUrl(target.projectId, target.path)} alt={target.path} />
+  if (content.kind === 'video' || content.kind === 'image' || content.kind === 'audio') {
+    const src = artifactUrl(target.projectId, target.path)
+    return <MediaView key={src} src={src} kind={content.kind} name={target.path} />
+  }
   if (content.kind === 'html' || content.kind === 'svg')
     return <iframe className="art-frame" sandbox="" src={artifactUrl(target.projectId, target.path)} title={target.path} />
   if (!('text' in content)) return null

@@ -40,6 +40,8 @@ export const UNSCOPED = new Set([
   'agents:action-run', 'agents:action-cancel', 'agents:recheck',
   'notify:view', 'notify:take-target',
   'window:set-theme',
+  // viewer of another machine: no project in the position authorize reads; view-access picks among visible ones
+  'view:resolve', 'view:locate', 'view:grant', 'view:stat', 'view:read', 'view:grants', 'view:revoke', 'remote:view-open',
   // never remote (deny); resolve carries a project id, but the renderer only asks for local projects
   'files:resolve', 'files:open', 'files:reveal'
 ])

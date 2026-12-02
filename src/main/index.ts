@@ -7,7 +7,10 @@ import { killAll } from './adapters/proc.ts'
 import { closeSdkSessions } from './adapters/claude-sdk.ts'
 import { killAllTerminals, registerTerminalIpc } from './terminal.ts'
 import { ARTIFACT_SCHEME, registerArtifactIpc } from './artifact-ipc.ts'
+import { configureThreadMedia, resolveCited } from './thread-media.ts'
 import { registerRemoteCalls } from './remote/remote-calls.ts'
+import { registerViewIpc } from './remote/view-ipc.ts'
+import { createViewSessions, leavesViewOrigin, serve, VIEW_PROTOCOL, VIEW_SCHEME } from './remote-view-protocol.ts'
 import { ATTACHMENT_SCHEME, attachmentsRoot, registerAttachmentIpc } from './attachments.ts'
 import { registerFsIpc } from './fs-list.ts'
 import { Accounts } from './accounts.ts'
@@ -69,6 +72,7 @@ let win: BrowserWindow | null = null
 let stopBackground = (): void => {}
 let remote: Remote | null = null
 let hosts: RemoteHosts | null = null
+const viewSessions = createViewSessions()
 
 const statePush = createStatePush({
   window: () => win,
@@ -126,6 +130,9 @@ function createWindow(): void {
   win.on('closed', () => {
     win = null
   })
+  win.webContents.on('will-frame-navigate', (e) => {
+    if (!e.isMainFrame && e.frame && leavesViewOrigin(e.frame.url, e.url)) e.preventDefault()
+  })
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
     return { action: 'deny' }
@@ -139,7 +146,7 @@ function createWindow(): void {
 }
 
 // Electron keeps only the last call: every privileged scheme goes in this one
-protocol.registerSchemesAsPrivileged([ATTACHMENT_SCHEME, ARTIFACT_SCHEME])
+protocol.registerSchemesAsPrivileged([ATTACHMENT_SCHEME, ARTIFACT_SCHEME, VIEW_SCHEME])
 
 // A second dev instance on the same Mac: its own data folder and no single-instance lock (nothing reads
 // userData at import time, so setting it here, before whenReady, is early enough)
@@ -188,7 +195,14 @@ app.whenReady().then(async () => {
   app.prependOnceListener('before-quit', () => general.dispose())
   stopBackground = startBackground(engine)
   remote = startRemote(engine)
-  hosts = startClient({ engine, remote, getWin: () => win })
+  const client = startClient({ engine, remote, getWin: () => win })
+  hosts = client
+  protocol.handle(VIEW_PROTOCOL, (request) =>
+    serve(request, { sessions: viewSessions, call: (m, channel, arg) => client.call(m, channel, arg) }))
+  registerViewIpc({
+    projects: () => engine.state.projects, trust: remote.trust, userData: () => app.getPath('userData'),
+    sessions: viewSessions, machines: () => client.list().map((h) => h.machine.id)
+  })
   // a measuring run must not spend tokens
   if (!perfOn) void accounts.keepFresh()
   registerAppIpc({ engine, getWin: () => win, pushState })
@@ -212,7 +226,9 @@ app.whenReady().then(async () => {
   }) : undefined)
   registerProcScanIpc(engine)
   registerFsIpc(projectRoot)
-  registerArtifactIpc(projectRoot)
+  configureThreadMedia(app.getPath('userData'))
+  registerArtifactIpc(projectRoot, (projectId, threadId, id) =>
+    resolveCited(projectId, engine.state.projects.find((p) => p.id === projectId)?.threads.find((t) => t.id === threadId), id))
   registerRemoteCalls({
     engine, attachmentsRoot, rootOf: projectRoot, userData: () => app.getPath('userData'),
     hiddenRoots: () => engine.state.projects.filter((p) => p.remoteHidden && p.path).map((p) => p.path as string)

@@ -13,10 +13,12 @@ import { settleThread } from './settle.ts'
 import { postQuestion, type AskHost } from './ask-complete.ts'
 import { ASK_SYSTEM } from './ask-rule.ts'
 import { applyThreadEvent } from './thread-events.ts'
+import { runScanner } from './thread-scan.ts'
 import { clearTools, resetProgress } from './run-tools.ts'
 import { clearUses } from './thread-usage.ts'
 import { createRunLog } from './run-log.ts'
-import { holdAll } from './message-queue.ts'
+import { holdAll, nextQueued } from './message-queue.ts'
+import { holdFor } from './thread-hold.ts'
 import { afterTurn, midTurn, returnUnread, type Sent } from './thread-queue.ts'
 
 /** What a thread run needs from the engine. */
@@ -74,6 +76,10 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
   // queued messages handed to this turn, until it shows it read them
   const sent: Sent[] = []
   const msg: RunHost['msg'] = (author, text, extra) => host.msg(author, text, extra)
+  // media made by commands shows up while the run goes on, not only at its end
+  const scanner = runScanner(p, t, () => host.touch())
+  // a run that only waits on background tasks gives its slot back (the state stays `running`)
+  let wasHeld = false
   const { handle: inner, result } = run(
     t,
     {
@@ -95,30 +101,49 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
       plugins: host.pluginsFor(p.path ?? null),
       autocompact: threadAutocompact(t.context?.limit),
       appendSystem: t.agent === 'claude' ? ASK_SYSTEM : undefined,
-      attachments
+      attachments,
+      // the planning session ends with its plan
+      holdBackground: planning ? undefined : holdFor(t)
     },
     (e) => {
       log.event(e)
       const changed = applyThreadEvent(p, t, e)
+      if (e.kind === 'tool-end' && !planning) scanner.poke()
+      if (e.kind === 'done') scanner.stop()
       // the planning phase takes nothing: its session ends with the plan
       const delivered = e.kind === 'tool-end' && !planning && t.state === 'running' && midTurn(msg, t, handle.push, sent)
       if (changed || delivered) host.touch()
+      // that signal comes only after a result, when `inner` exists
+      if (e.kind === 'progress' && e.id.startsWith('bg:')) {
+        const nowHeld = inner.held?.() ?? false
+        if (nowHeld && !wasHeld) host.pump(p)
+        wasHeld = nowHeld
+      }
     }
   )
   const handle: RunHandle = {
     done: inner.done,
     cancel: () => {
       cancelled = true
+      scanner.stop()
       returnUnread(t, sent)
       holdAll(t)
       inner.cancel()
     },
     push: inner.push?.bind(inner),
+    held: () => inner.held?.() ?? false,
+    // a message for a run waiting on its background tasks goes into it, so they live on
+    release: () => {
+      if (!inner.held?.()) return
+      if (midTurn(msg, t, handle.push, sent)) host.touch()
+      if (nextQueued(t)) inner.release?.()
+    },
     pid: () => inner.pid?.()
   }
   host.handles.set(t.id, handle)
   host.touch()
   void result.then((r) => {
+    scanner.stop()
     log.end(!!r.done?.ok)
     // cancelled and started again before this run closed: the thread belongs to the new run
     // (what it spent is still the thread's)
@@ -146,16 +171,25 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
         return runThread(host, p, t, buildThreadPrompt(p, t.objective, t.agent, t.skill), direct, t.attachments, run)
       }
     }
-    returnUnread(t, sent)
-    const q = settleThread(t, r.done, msg)
-    if (q) postQuestion({ msg, touch: () => host.touch(), reporter: host.reporter }, p, t, q, r.done!.text)
-    // a good turn with messages waiting goes straight on; only the end of that is the thread stopping
-    const more = (prompt: string, files: Attachment[]) => runThread(host, p, t, prompt, direct, files, run)
-    if (t.state === 'done' && afterTurn(msg, p, t, more)) return
-    // failed, cancelled or asking: what is queued waits for the user
-    if (t.state !== 'done') holdAll(t)
-    host.finished(p, t, direct)
-    host.reporter.afterRun(p, t)
+    try {
+      returnUnread(t, sent)
+      const q = settleThread(t, r.done, msg)
+      if (q) postQuestion({ msg, touch: () => host.touch(), reporter: host.reporter }, p, t, q, r.done!.text)
+      // a good turn with messages waiting goes straight on; only the end of that is the thread stopping
+      const more = (prompt: string, files: Attachment[]) => runThread(host, p, t, prompt, direct, files, run)
+      if (t.state === 'done' && afterTurn(msg, p, t, more)) return
+      // failed, cancelled or asking: what is queued waits for the user
+      if (t.state !== 'done') holdAll(t)
+      host.finished(p, t, direct)
+      host.reporter.afterRun(p, t)
+    } catch (e) {
+      // the line must not stop because closing this turn failed
+      if (t.state === 'running') {
+        t.state = 'failed'
+        t.note = `Erro ao fechar o turno: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200)
+      }
+      host.touch()
+    }
     host.pump(p)
   })
 }

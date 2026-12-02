@@ -64,10 +64,10 @@ test('text and plan changes count as progress; the same plan again does not', ()
   const todos = [{ text: 'a', status: 'in_progress' as const }]
   applyThreadEvent(r.p, r.t, { kind: 'todos', items: todos }, new Date(T0))
   const late = T0 + NO_PROGRESS_MS
-  for (let i = 0; i < 8; i++) r.act(`Read ${i}`, late)
+  for (let i = 0; i < 12; i++) r.act(i % 2 ? 'Read a.ts' : 'Bash npm test', late)
   applyThreadEvent(r.p, r.t, { kind: 'todos', items: [...todos] }, new Date(late))
   checkThreads(r.host, late)
-  assert.equal(r.t.watch?.kind, 'sem-progresso')
+  assert.equal(r.t.watch?.kind, 'loop')
   applyThreadEvent(r.p, r.t, { kind: 'text' } as never, new Date(late + 1))
   checkThreads(r.host, late + 2)
   assert.equal(r.t.watch, undefined)

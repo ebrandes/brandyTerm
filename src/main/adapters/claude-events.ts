@@ -6,6 +6,7 @@ import { callSignature } from './call-signature.ts'
 import { subagents, toolLabel } from './claude-subagents.ts'
 import { hiddenScript } from './claude-script.ts'
 import { useEvents } from './use-events.ts'
+import { mediaEvents } from './media-events.ts'
 import type { Todo } from '../../shared/types.ts'
 
 /** Short one-line description of a tool call, for the thread's activity log and approval cards. */
@@ -26,7 +27,19 @@ function mainModel(usage: Record<string, any> | undefined): string | undefined {
  * SDKMessage objects share the shape) into BrandyTerm AgentEvents. `handle` returns the
  * done event of a `result` message, so the caller decides how to finish the run.
  */
-export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string, seed: Todo[] = []) {
+export function claudeStream(
+  onEvent: (e: AgentEvent) => void,
+  accountId: string,
+  seed: Todo[] = [],
+  /** cost already reported by this CLI process: `total_cost_usd` adds up over all its turns */
+  spent: { usd: number } = { usd: 0 }
+) {
+  const turnCost = (total: unknown): number | undefined => {
+    if (typeof total !== 'number') return undefined
+    const cost = Math.max(0, total - spent.usd)
+    spent.usd += cost
+    return cost
+  }
   const script = hiddenScript(onEvent)
   let lastText = ''
   let rejected = false
@@ -34,6 +47,7 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
   // Write/Edit calls waiting for their result: a denied or failed call makes no card
   const pendingFiles = new Map<string, { path: string; op: 'write' | 'edit' }>()
   const skills = skillLoads()
+  const media = mediaEvents(onEvent)
   const agents = subagents()
   // set while handling a message that came from inside a subagent
   let parent: string | undefined
@@ -43,6 +57,7 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
 
   const toolUse = (b: any) => {
     skills.use(b)
+    media.use(b)
     for (const e of useEvents(b.name, b.input, b.id)) onEvent(e)
     agents.use(b)
     // a subagent keeps its own task list: it must not replace the thread's steps
@@ -92,6 +107,10 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
     get lastText() {
       return lastText
     },
+    /** drops the text of a turn that was not ours */
+    forget() {
+      lastText = ''
+    },
     get rejected() {
       return rejected
     },
@@ -111,7 +130,10 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
         }
         for (const b of ev.message?.content ?? []) {
           if (b.type === 'tool_use') toolUse(b)
-          else if (b.type === 'text' && b.text) lastText = b.text
+          else if (b.type === 'text' && b.text) {
+            lastText = b.text
+            media.said(b.text, !!parent)
+          }
         }
       } else if (ev.type === 'user') {
         const blocks: any[] = Array.isArray(ev.message?.content) ? ev.message.content : []
@@ -124,6 +146,7 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
         }
         for (const b of blocks) {
           if (b?.type !== 'tool_result') continue
+          media.result(b)
           const result = b.content === undefined ? {} : { result: callSignature(b.content, !!b.is_error) }
           onEvent({ kind: 'tool-end', id: b.tool_use_id ? String(b.tool_use_id) : undefined, ...result })
         }
@@ -137,7 +160,7 @@ export function claudeStream(onEvent: (e: AgentEvent) => void, accountId: string
           input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
           output: u.output_tokens ?? 0,
           cached: u.cache_read_input_tokens ?? 0,
-          costUsd: ev.total_cost_usd,
+          costUsd: turnCost(ev.total_cost_usd),
           model: mainModel(ev.modelUsage)
         })
         const ok = ev.subtype === 'success' && !ev.is_error

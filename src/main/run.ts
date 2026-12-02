@@ -76,7 +76,9 @@ export function runOnce(adapter: AgentAdapter, opts: RunOpts, onEvent?: (e: Agen
     },
     // always the current execution: an account switch replaces it
     pid: () => current.pid?.(),
-    push: (text, attachments) => current.push?.(text, attachments) ?? false
+    push: (text, attachments) => current.push?.(text, attachments) ?? false,
+    held: () => current.held?.() ?? false,
+    release: () => current.release?.()
   }
   const result = done.then(() => {
     recordRun(adapter.id, opts, r)

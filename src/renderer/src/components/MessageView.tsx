@@ -15,6 +15,7 @@ import { stripQuestion } from '../../../shared/ask-question.ts'
 import { sameMessage, type MessageProps } from '../message-deps'
 import { countRender } from '../perf'
 import { summaryLines } from '../summary-view'
+import { peerSender } from '../../../shared/thread-peer.ts'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
@@ -44,7 +45,9 @@ function View({ m, agent, thread, project, onOpenThread }: MessageProps) {
     )
   const label =
     m.author === 'user'
-      ? 'Você'
+      ? peerSender(m.text)
+        ? `Thread “${peerSender(m.text)}”`
+        : 'Você'
       : m.author === 'coordinator'
         ? inThread
           ? 'Delegado pelo coordenador'
@@ -71,7 +74,7 @@ function View({ m, agent, thread, project, onOpenThread }: MessageProps) {
             {linked.map((t) => (
               <Fragment key={t.id}>
                 <ThreadChip t={t} onOpen={onOpenThread} />
-                {!thread && latestLinks(project.messages).get(t.id) === m.id && <ThreadPlan t={t} />}
+                {!thread && latestLinks(project.messages).get(t.id) === m.id && <ThreadPlan t={t} projectId={project.id} />}
               </Fragment>
             ))}
           </div>

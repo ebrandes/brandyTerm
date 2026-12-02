@@ -4,6 +4,7 @@ import { closeArtifact, useArtifact, type ArtifactTarget } from '../artifacts'
 import { viewerThreadFiles } from '../artifact-files'
 import { BigDiagram, Frame } from './ArtifactFrame'
 import { FileView, type FileTarget } from './ArtifactFile'
+import { MediaView } from './MediaView'
 import './artifact.css'
 import './artifact-viewer.css'
 
@@ -37,6 +38,10 @@ export function ArtifactViewer({ projects }: { projects: Project[] }) {
     <ViewerBoundary target={target}>
       {'path' in target ? (
         <ThreadFileView target={target} projects={projects} />
+      ) : 'url' in target ? (
+        <Frame title={target.name}>
+          <MediaView key={target.url} src={target.url} kind={target.media} name={target.name} />
+        </Frame>
       ) : (
         <Frame title="Diagrama">
           <BigDiagram code={target.code} />

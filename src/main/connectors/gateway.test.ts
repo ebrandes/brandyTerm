@@ -47,7 +47,7 @@ const listHandler: GwHandler = async (_c, req) => {
 test('lists the connector and app tools', async () => {
   await withGateway(listHandler, async c => {
     const { tools } = await c.listTools()
-    assert.deepEqual(tools.map(t => t.name), ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', ...BROWSER_TOOL_NAMES])
+    assert.deepEqual(tools.map(t => t.name), ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread', 'message_thread', ...BROWSER_TOOL_NAMES])
   })
 })
 
@@ -57,7 +57,7 @@ test('the skills tools are listed only with the skills flag, and reach main as o
   await withGateway(h, async c => {
     const { tools } = await c.listTools()
     assert.deepEqual(tools.map(t => t.name), [
-      'list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', ...BROWSER_TOOL_NAMES,
+      'list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread', 'message_thread', ...BROWSER_TOOL_NAMES,
       'skills_catalog', 'skills_add', 'skills_remove', 'skills_resolve', 'skills_import', 'skills_push',
     ])
     // what codex clears with allow-all is exactly what the gateway can list

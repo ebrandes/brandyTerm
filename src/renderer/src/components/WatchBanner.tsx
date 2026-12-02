@@ -1,14 +1,23 @@
 import { useState } from 'react'
-import { RotateCcw, Send, Square, TriangleAlert } from 'lucide-react'
+import { Info, RotateCcw, Send, Square, TriangleAlert } from 'lucide-react'
+import { isAlert } from '../../../shared/thread-watch'
 import type { Thread } from '../types'
 import { api } from '../api'
 import { report } from '../notice'
 import './watch-banner.css'
 
-/** What the watcher found in a running thread, with the ways out: cancel it, or interrupt it to redirect or resume. */
+/** What the watcher found in a running thread. A warning comes with the ways out: cancel it, or interrupt it to redirect or resume. */
 export function WatchBanner({ t, projectId, onCancel }: { t: Thread; projectId: string; onCancel: () => void }) {
   const [sending, setSending] = useState(false)
   if (!t.watch) return null
+  if (!isAlert(t.watch.kind))
+    return (
+      <div className="watch watch-info" role="status">
+        <p>
+          <Info size={13} /> {t.watch.detail}
+        </p>
+      </div>
+    )
   const waiting = !!t.queued?.some((q) => q.state === 'queued')
 
   const interrupt = () => {

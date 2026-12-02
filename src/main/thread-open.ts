@@ -1,7 +1,7 @@
 // The `open_thread` gateway tool: a thread hands work to a new thread of its project, without a
 // coordinator turn. Before it, a thread could only tell the user to open one by hand.
 import { randomUUID } from 'node:crypto'
-import type { AgentId, Message, Project, Thread } from '../shared/types.ts'
+import { MAX_ACTIVE_THREADS, type AgentId, type Message, type Project, type Thread } from '../shared/types.ts'
 import type { PlannedTask } from './coordinator.ts'
 import { routeThreadTasks } from './route-tasks.ts'
 
@@ -16,7 +16,7 @@ export interface OpenHost {
 export type Route = (tasks: PlannedTask[], p: Project) => Promise<PlannedTask[]>
 
 /** threads one turn of a thread may open: the same ceiling as a coordinator plan */
-const PER_TURN = 3
+const PER_TURN = MAX_ACTIVE_THREADS
 const TIERS = ['leve', 'padrao', 'pesado'] as const
 
 const opened = new WeakMap<Thread, { turn?: string; count: number }>()
@@ -46,6 +46,6 @@ export async function openFromThread(host: OpenHost, projectId: string, threadId
   const t = host.createThread(p, task, randomUUID())
   p.messages.push(host.msg('system', `A thread “${from.title}” abriu a thread “${t.title}”.`, { threads: [t.id] }))
   host.pump(p)
-  const status = t.state === 'queued' ? 'na fila (3 em paralelo); começa sozinha quando abrir vaga' : 'rodando'
+  const status = t.state === 'queued' ? `na fila (${MAX_ACTIVE_THREADS} em paralelo); começa sozinha quando abrir vaga` : 'rodando'
   return `Thread “${t.title}” aberta: ${status}. Não peça ao usuário para abrir nem para colar nada; siga e encerre com RESUMO dizendo que ela foi aberta.`
 }

@@ -9,6 +9,15 @@ export interface ResolvedPath {
   rel?: string
   /** the default app may open it (documents, media and plain folders; never programs or scripts) */
   canOpen: boolean
+  /** lives on another machine: viewed from there, never opened here */
+  remote?: RemoteTarget
+}
+
+export interface RemoteTarget {
+  /** which machine; filled by the window that asked */
+  machineId?: string
+  /** outside the allowed folders: viewing it asks for a grant first */
+  needsGrant?: boolean
 }
 
 export interface FileLinksApi {

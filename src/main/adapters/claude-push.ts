@@ -40,6 +40,12 @@ export function claudePush(firstUuid: string) {
       }
       return undefined
     },
+    /** the run goes on past an end already given (background work): it takes messages again */
+    reopen(): void {
+      over = false
+      held = undefined
+      texts.length = 0
+    },
     /** registers a message about to be sent; undefined when this run cannot take it */
     add(uuid: string): (() => boolean) | undefined {
       if (!capable || over) return undefined

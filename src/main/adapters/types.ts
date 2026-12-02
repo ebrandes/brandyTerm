@@ -51,6 +51,9 @@ export interface RunOpts {
   tag?: RunTag
   /** claude: the task list of the session being resumed (TaskUpdate refers to ids from earlier turns) */
   tasks?: Todo[]
+  /** claude: how long (ms; 0 = not at all) an answer given with background tasks still running waits
+   * for them, which keeps the run open. Missing: the run ends with its first answer */
+  holdBackground?: (text: string) => number
 }
 
 export type AgentEvent =
@@ -60,6 +63,10 @@ export type AgentEvent =
   /** a file the run created or edited (absolute path) */
   | { kind: 'file'; path: string; op: 'write' | 'edit' }
   | { kind: 'text'; text: string }
+  /** media files named by the agent ('text') or by a command or tool output ('tool'), as written */
+  | { kind: 'media'; paths: string[]; from: 'text' | 'tool' }
+  /** an image a tool returned (base64) */
+  | { kind: 'image'; mime: string; data: string }
   /** the run is using a connector, skill or plugin; `liveOnly`: counted elsewhere (the connector hub) */
   | { kind: 'use'; use: UsageRef; id?: string; liveOnly?: boolean }
   /** `stable`: a step's position is its identity from one list to the next */
@@ -74,7 +81,7 @@ export type AgentEvent =
   /** a tool call just ended; for claude also the point where it can read a message sent mid-turn */
   /** `result`: digest of what the call returned (never the content), when the adapter sees it */
   | { kind: 'tool-end'; id?: string; result?: string }
-  | { kind: 'done'; ok: boolean; text: string; structured?: unknown; error?: string; limited?: boolean; account?: string }
+  | { kind: 'done'; ok: boolean; text: string; structured?: unknown; error?: string; limited?: boolean; account?: string; background?: string[] }
 
 export interface RunHandle {
   done: Promise<void>
@@ -84,6 +91,10 @@ export interface RunHandle {
   /** sends one more user message into the running turn; false when it cannot (missing: never can).
    * The returned function tells whether the agent read it. */
   push?(text: string, attachments: Attachment[]): false | (() => boolean)
+  /** true while the run has answered and waits only for background tasks */
+  held?(): boolean
+  /** a message is waiting for a held run: stop waiting (a thread's handle first tries to push it in) */
+  release?(): void
 }
 
 export interface AgentAdapter {

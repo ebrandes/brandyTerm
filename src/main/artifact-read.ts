@@ -2,7 +2,7 @@ import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import type { ArtifactContent, ArtifactKind } from '../shared/types.ts'
 import { inside } from './paths.ts'
-import { mediaType } from './artifact-media.ts'
+import { mediaKindOf } from '../shared/media-kinds.ts'
 
 /** Reading a thread's artifact for the viewer. Pure: no Electron here. */
 
@@ -44,8 +44,8 @@ export function readArtifact(root: string, rel: string): ArtifactContent {
   try {
     const size = statSync(abs).size
     // media is streamed by brandy-art://, never read here: no size cap
-    const media = mediaType(abs)
-    if (media) return { kind: media.startsWith('video/') ? 'video' : 'image', size }
+    const media = mediaKindOf(abs)
+    if (media) return { kind: media, size }
     if (size > MAX_ARTIFACT) return { kind: 'too-big', size }
     const { kind, lang } = artifactKind(abs)
     const text = readFileSync(abs, 'utf8')
@@ -75,4 +75,38 @@ export function parseArtifactUrl(url: string): [string, string] | null {
   } catch {
     return null
   }
+}
+
+/** `brandy-art://m/<projectId>/<threadId>/<id>`: media a thread cited outside the project, by id only. */
+export function parseCitedUrl(url: string): [string, string, string] | null {
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'brandy-art:' || u.hostname !== 'm') return null
+    const parts = u.pathname.split('/').slice(1).map(decodeURIComponent)
+    return parts.length === 3 && parts.every((p) => /^[^\\/]+$/.test(p)) ? [parts[0], parts[1], parts[2]] : null
+  } catch {
+    return null
+  }
+}
+
+/** `?thumb=…` asks for the small preview instead of the file. */
+export function wantsThumb(url: string): boolean {
+  try {
+    return new URL(url).searchParams.has('thumb')
+  } catch {
+    return false
+  }
+}
+
+/** The file a brandy-art:// request may read: inside the project folder, or an id main itself listed. */
+export function servedFile(
+  url: string,
+  rootOf: (projectId: string) => string | null | undefined,
+  citedOf: (projectId: string, threadId: string, id: string) => string | null
+): string | null {
+  const cited = parseCitedUrl(url)
+  if (cited) return citedOf(...cited)
+  const target = parseArtifactUrl(url)
+  const root = target && rootOf(target[0])
+  return root ? resolveInside(root, target[1]) : null
 }

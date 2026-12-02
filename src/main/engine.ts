@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import type { AgentId, AppState, ApprovalDecision, Attachment, Message, Project, SlashCommand, Thread } from '../shared/types.ts'
 import { MAX_ACTIVE_THREADS } from '../shared/types.ts'
+import { pumpThreads } from './thread-pump.ts'
 import type { RunHandle } from './adapters/types.ts'
 import { addUsage, runOnce } from './run.ts'
 import { firstPrompt } from './phases.ts'
 import { runThread } from './thread-run.ts'
 import { deliverToThread } from './thread-queue.ts'
+import { blockedBy, resetPeers, wakeIdle } from './thread-peer.ts'
 import { enqueueMessage, holdAll } from './message-queue.ts'
 import { chainJob } from './coordinator-queue.ts'
 import { batchText } from './coordinator-batch.ts'
@@ -199,8 +201,10 @@ export class Engine extends EventEmitter {
     }
     const slash = parseSlash(text)
     if (slash) return runSlash(this, p, slash, threadId ? p.threads.find((t) => t.id === threadId) : undefined, attachments)
-    if (threadId) this.sendToThread(p, threadId, text, attachments)
-    else this.sendToCoordinator(p, text, attachments)
+    if (threadId) {
+      resetPeers(p, p.threads.find((t) => t.id === threadId))
+      this.sendToThread(p, threadId, text, attachments)
+    } else this.sendToCoordinator(p, text, attachments)
   }
 
   enqueue(p: Project, job: () => Promise<void>): void {
@@ -289,14 +293,17 @@ export class Engine extends EventEmitter {
   }
 
   pump(p: Project): void {
-    let active = p.threads.filter((t) => t.state === 'running').length
-    for (const t of p.threads) {
-      if (active >= MAX_ACTIVE_THREADS) break
-      if (t.state !== 'queued') continue
-      this.startThread(p, t, firstPrompt(p, t), false, t.attachments)
-      active++
-    }
-    this.touch()
+    pumpThreads(
+      {
+        handles: this.handles,
+        start: (q, t) => this.startThread(q, t, firstPrompt(q, t), false, t.attachments),
+        fail: (q, text, t) => void q.messages.push(this.msg('system', text, t ? { threads: [t.id] } : undefined)),
+        touch: () => this.touch(),
+        wake: (q, active) => wakeIdle(q, active, MAX_ACTIVE_THREADS, (a, text, extra) => this.msg(a, text, extra), (t, prompt, files) => this.startThread(q, t, prompt, q.synthesized.includes(t.requestId), files)),
+        blocked: blockedBy
+      },
+      p
+    )
   }
 
   startThread(p: Project, t: Thread, prompt: string, direct: boolean, attachments?: Attachment[]): void {
@@ -316,7 +323,10 @@ export class Engine extends EventEmitter {
     const t = p.threads.find((x) => x.id === threadId)
     if (!t) return
     const queued = deliverToThread((a, body, extra) => this.msg(a, body, extra), p, t, text, atts, raw, (prompt, files) => this.startThread(p, t, prompt, true, files))
-    if (queued) this.touch()
+    if (queued) {
+      this.handles.get(t.id)?.release?.()
+      this.touch()
+    }
   }
 
   cancelThread(projectId: string, threadId: string): void {

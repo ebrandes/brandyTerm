@@ -26,7 +26,7 @@ function setup(running = 0) {
     pump: (q) => {
       pumps++
       let active = q.threads.filter((t) => t.state === 'running').length
-      for (const t of q.threads) if (t.state === 'queued' && active < 3) (t.state = 'running'), active++
+      for (const t of q.threads) if (t.state === 'queued' && active < 4) (t.state = 'running'), active++
     }
   }
   const open = (args: Record<string, unknown>) => openFromThread(host, 'p', 'a', args, async (tasks) => tasks)
@@ -51,9 +51,9 @@ test('open_thread creates the thread, tells the main chat and starts it', async 
   assert.match(out, /não peça ao usuário/i)
 })
 
-test('with three running the new thread waits in line and the answer says so', async () => {
-  const s = setup(3)
-  assert.match(await s.open(args), /na fila \(3 em paralelo\)/)
+test('with four running the new thread waits in line and the answer says so', async () => {
+  const s = setup(4)
+  assert.match(await s.open(args), /na fila \(4 em paralelo\)/)
   assert.equal(s.p.threads.at(-1)!.state, 'queued')
 })
 
@@ -68,17 +68,17 @@ test('open_thread refuses what cannot become a thread', async () => {
   assert.equal(s.p.messages.length, 0)
 })
 
-test('one turn of a thread opens at most three; the next turn starts over', async () => {
+test('one turn of a thread opens at most four; the next turn starts over', async () => {
   const s = setup(1)
-  for (const title of ['A', 'B', 'C']) await s.open({ ...args, title })
-  await assert.rejects(s.open({ ...args, title: 'D' }), /3 threads/)
+  for (const title of ['A', 'B', 'C', 'D']) await s.open({ ...args, title })
+  await assert.rejects(s.open({ ...args, title: 'E' }), /4 threads/)
   s.author.runAt = '2026-01-01T01:00:00Z'
   await s.open({ ...args, title: 'D' })
 })
 
 test('the app gateway serves open_thread', async () => {
   const s = setup(1)
-  const call = appGateway({} as ApplyQueue, s.host, async (tasks) => tasks)
+  const call = appGateway({} as ApplyQueue, { ...s.host, sendToThread() {}, touch() {} }, async (tasks) => tasks)
   const out = await call({ projectId: 'p', threadId: 'a' }, { id: 1, token: '', op: 'app', tool: 'open_thread', args }, new AbortController().signal)
   assert.match(JSON.stringify(out), /Vozes/)
   assert.equal(s.p.threads.length, 2)

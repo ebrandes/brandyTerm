@@ -5,6 +5,8 @@ import { DEFAULT_REMOTE } from '../../../shared/remote/remote-settings.ts'
 import { failedText, portFailed, type RemoteStatus } from '../../../shared/remote/status.ts'
 import { RemotePairing } from './RemotePairing'
 import { RemoteDevices } from './RemoteDevices'
+import { RemoteGrants } from './RemoteGrants'
+import { RemoteOpenPath } from './RemoteOpenPath'
 import { api } from '../api'
 import { report } from '../notice'
 import { remoteLabel } from '../side-summary'
@@ -71,6 +73,8 @@ export function RemotePanel({ machine, settings }: { machine?: MachineInfo; sett
         <MachineName machine={machine} />
         <RemotePairing />
         <RemoteDevices />
+        <RemoteGrants />
+        <RemoteOpenPath />
       </div>
     </SideSection>
   )

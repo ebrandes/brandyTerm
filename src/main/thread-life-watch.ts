@@ -1,9 +1,9 @@
 import type { Project, Thread } from '../shared/types.ts'
 import type { RunHandle } from './adapters/types.ts'
-import { NO_PROGRESS_ACTIONS, NO_PROGRESS_MS } from '../shared/thread-watch.ts'
+import { isCycle, NO_PROGRESS_MS } from '../shared/thread-watch.ts'
 import { PROBE_AFTER_MS, type ThreadLife } from '../shared/thread-life.ts'
 import type { LifeProbe, LifeTarget } from './life-probe.ts'
-import { runProgressOf } from './run-tools.ts'
+import { runProgressOf, varietyOf } from './run-tools.ts'
 
 /**
  * Keeps `t.life` of the threads the watcher may be about to warn about. Only those are looked
@@ -27,7 +27,8 @@ function suspect(t: Thread, now: number): boolean {
   const seen = runProgressOf(t)
   if (seen.repeats >= REPEATS_TO_PROBE) return true
   const stuck = now - (seen.progressAt || Date.parse(t.runAt ?? t.updatedAt))
-  return stuck >= NO_PROGRESS_MS - PROGRESS_LEAD_MS && seen.actions >= NO_PROGRESS_ACTIONS
+  const { recent, distinct } = varietyOf(seen)
+  return stuck >= NO_PROGRESS_MS - PROGRESS_LEAD_MS && isCycle(recent, distinct.length)
 }
 
 /** One look per call, never two at once: while one is in flight the next is skipped. */

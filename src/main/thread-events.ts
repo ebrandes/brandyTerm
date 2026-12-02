@@ -2,6 +2,7 @@ import type { Project, Thread } from '../shared/types.ts'
 import type { AgentEvent } from './adapters/types.ts'
 import { addThreadFile } from './artifact-files.ts'
 import { findNewMedia } from './artifact-media.ts'
+import { addCited, addImage, addScanned, stepOf } from './thread-media.ts'
 import { trackReopens } from './plan-loop.ts'
 import { clearTools, closeTool, countAction, countResult, liveRun, markProgress, openTool, pushStep } from './run-tools.ts'
 import { clearUses, endUse, startUse } from './thread-usage.ts'
@@ -89,14 +90,21 @@ function apply(p: Project, t: Thread, e: AgentEvent, now: Date): boolean {
     clearUses(t)
     // media made by commands (ffmpeg, renders) never goes through Write/Edit
     if (!p.path || !t.runAt) return false
-    const before = t.files?.length ?? 0
-    for (const abs of findNewMedia(p.path, Date.parse(t.runAt))) t.files = addThreadFile(t.files ?? [], p.path, abs, 'write', now.toISOString())
-    return (t.files?.length ?? 0) !== before
+    return addScanned(t, p.path, findNewMedia(p.path, Date.parse(t.runAt)), now.toISOString(), stepOf(t))
   }
+  if (e.kind === 'media') {
+    // what a command or a tool printed counts only for files this run changed
+    const since = e.from === 'tool' ? Date.parse(t.runAt ?? '') : undefined
+    if (!p.path || Number.isNaN(since)) return false
+    let changed = false
+    for (const path of e.paths) changed = addCited(t, p.path, path, now.toISOString(), since) || changed
+    return changed
+  }
+  if (e.kind === 'image') return addImage(p, t, e.mime, e.data, now.toISOString())
   if (e.kind === 'file') {
     did()
     if (!p.path) return false
-    t.files = addThreadFile(t.files ?? [], p.path, e.path, e.op, now.toISOString())
+    t.files = addThreadFile(t.files ?? [], p.path, e.path, e.op, now.toISOString(), stepOf(t))
     return true
   }
   if (e.kind === 'activity') {

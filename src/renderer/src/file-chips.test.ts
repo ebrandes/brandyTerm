@@ -16,9 +16,14 @@ test('isBuildOutput catches out/, dist/ and node_modules/ at any depth', () => {
 })
 
 test('summaryFiles drops build output and lists the newest first', () => {
-  const files = [f('src/a.ts'), f('out/renderer/assets/mark.png'), f('src/b.ts', 'edit')]
+  const files = [f('src/a.ts'), f('out/renderer/assets/mark.js'), f('src/b.ts', 'edit')]
   assert.deepEqual(summaryFiles(files).map((x) => x.path), ['src/b.ts', 'src/a.ts'])
   assert.equal(files.length, 3, 'does not mutate the input')
+})
+
+test('summaryFiles keeps media written to out/ and dist/, never what is inside node_modules', () => {
+  const files = [f('out/videos/final.mp4'), f('dist/voz.mp3'), f('node_modules/x/logo.png'), f('dist\\node_modules\\a.png')]
+  assert.deepEqual(summaryFiles(files).map((x) => x.path), ['dist/voz.mp3', 'out/videos/final.mp4'])
 })
 
 test('fileName keeps only the last segment', () => {

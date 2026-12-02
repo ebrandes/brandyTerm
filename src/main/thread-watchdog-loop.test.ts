@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { checkThreads, type WatchHost } from './thread-watchdog.ts'
 import { applyThreadEvent } from './thread-events.ts'
 import { resetProgress, runProgressOf } from './run-tools.ts'
-import { LOOP_REPEATS, NO_PROGRESS_MS } from '../shared/thread-watch.ts'
+import { CYCLE_WINDOW, EXPLORING_MS, LOOP_REPEATS, NO_PROGRESS_MS } from '../shared/thread-watch.ts'
 import type { Message, Project, Thread } from '../shared/types.ts'
 import type { AgentEvent } from './adapters/types.ts'
 
@@ -23,7 +23,7 @@ function rig() {
     send({ kind: 'activity', text: signature, id, signature }, at)
     send({ kind: 'tool-end', id, result }, at + 1)
   }
-  return { t, host, send, call }
+  return { t, p, host, send, call }
 }
 
 test('polling a background job whose output changes is neither a loop nor lack of progress', () => {
@@ -82,4 +82,62 @@ test('a late result of an earlier, different call does not reset the current one
   r.send({ kind: 'tool-end', id: 'slow', result: 'z' }, T0 + 90)
   r.call('Read a.ts', 'x', T0 + 95)
   assert.equal(runProgressOf(r.t).repeats, LOOP_REPEATS)
+})
+
+/** a different file each time, 20 s apart, the agent signalling all along */
+function explore(r: ReturnType<typeof rig>, from: number, to: number) {
+  for (let i = from; i < to; i++) {
+    const at = T0 + (i + 1) * 20_000
+    r.t.aliveAt = iso(at)
+    r.call(`Read f${i}.ts`, `content ${i}`, at)
+  }
+}
+
+test('a long run of different reads with recent activity raises no warning', () => {
+  const r = rig()
+  explore(r, 0, 45)
+  checkThreads(r.host, T0 + 15 * 60_000 + 9_000)
+  assert.equal(r.t.watch, undefined)
+  assert.equal(r.p.messages.length, 0)
+})
+
+test('much longer only reading: a neutral note, nothing in the coordinator chat', () => {
+  const r = rig()
+  explore(r, 0, 93)
+  checkThreads(r.host, T0 + EXPLORING_MS + 60_000)
+  assert.equal(r.t.watch?.kind, 'explorando')
+  assert.equal(r.p.messages.length, 0)
+})
+
+const alternate = (r: ReturnType<typeof rig>, at: number) => {
+  for (let i = 0; i < CYCLE_WINDOW; i++) {
+    r.t.aliveAt = iso(at)
+    if (i % 2) r.call('Bash npm test', 'same failure', at + i * 10)
+    else r.call('Read a.ts', 'same content', at + i * 10)
+  }
+}
+
+test('two calls alternating with the same results are a loop, after long without progress', () => {
+  const r = rig()
+  alternate(r, T0)
+  checkThreads(r.host, T0 + 1_000)
+  assert.equal(r.t.watch, undefined)
+  r.t.aliveAt = iso(T0 + NO_PROGRESS_MS)
+  checkThreads(r.host, T0 + NO_PROGRESS_MS)
+  const watch = r.t.watch as Thread['watch']
+  assert.equal(watch?.kind, 'loop')
+  assert.ok(watch.detail.includes('(Read a.ts; Bash npm test)'))
+  assert.equal(r.p.messages.length, 1)
+})
+
+test('a neutral note turning into a loop is noted in the coordinator chat, counted from then', () => {
+  const r = rig()
+  explore(r, 0, 93)
+  const noted = T0 + EXPLORING_MS + 60_000
+  checkThreads(r.host, noted)
+  alternate(r, noted + 1_000)
+  checkThreads(r.host, noted + 2_000)
+  assert.equal(r.t.watch?.kind, 'loop')
+  assert.equal(r.t.watch?.since, iso(noted + 2_000))
+  assert.equal(r.p.messages.length, 1)
 })

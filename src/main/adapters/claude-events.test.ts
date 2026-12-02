@@ -56,3 +56,17 @@ test("a subagent's usage does not replace the thread's context", () => {
   )
   assert.deepEqual(events.filter((e) => e.kind === 'context'), [{ kind: 'context', used: 100 }])
 })
+
+// total_cost_usd adds up over the whole CLI process: a run with several results, or a kept-alive session
+test('each result reports only what its own turn cost', () => {
+  const events: AgentEvent[] = []
+  const spent = { usd: 0 }
+  const result = (total: number | undefined) => ({ type: 'result', subtype: 'success', result: 'ok', total_cost_usd: total })
+  const first = claudeStream((e) => events.push(e), 'acc', [], spent)
+  first.handle(result(0.25))
+  first.handle(result(0.75))
+  first.handle(result(0))
+  claudeStream((e) => events.push(e), 'acc', [], spent).handle(result(1))
+  claudeStream((e) => events.push(e), 'acc', [], spent).handle(result(undefined))
+  assert.deepEqual(events.flatMap((e) => (e.kind === 'usage' ? [e.costUsd] : [])), [0.25, 0.5, 0, 0.25, undefined])
+})

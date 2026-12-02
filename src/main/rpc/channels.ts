@@ -160,6 +160,10 @@ export const RULES = {
   'general:cancel': 'deny',
   'general:stop': 'deny',
   'general:archived': 'deny',
+  // viewing a file of another machine: paired computers ask, view-access decides per device and per call
+  'view:resolve': 'pass', 'view:locate': 'pass', 'view:grant': 'pass', 'view:stat': 'pass', 'view:read': 'pass',
+  // the granted folders are managed, and viewers opened, only on this machine
+  'view:grants': 'deny', 'view:revoke': 'deny', 'remote:view-open': 'deny',
   // paths named in chat: they look at, open and reveal files anywhere on this machine's disk
   'files:resolve': 'deny', 'files:open': 'deny', 'files:reveal': 'deny'
 } as const satisfies Record<string, RemoteRule>
@@ -169,7 +173,8 @@ export type Channel = keyof typeof RULES
 /** registered on the host but reached only through remote:call, so the preload never invokes them */
 export const REMOTE_ONLY: string[] = [
   'fs:browse', 'project:add-path', 'attach:read', 'artifact:bytes', 'remote:peers',
-  'browser:mirror-tabs', 'browser:mirror-start', 'browser:mirror-stop', 'browser:mirror-input', 'browser:mirror-activate', 'browser:mirror-nav', 'browser:mirror-navigate'
+  'browser:mirror-tabs', 'browser:mirror-start', 'browser:mirror-stop', 'browser:mirror-input', 'browser:mirror-activate', 'browser:mirror-nav', 'browser:mirror-navigate',
+  'view:resolve', 'view:locate', 'view:grant', 'view:stat', 'view:read'
 ]
 
 export const EXPECTED_CHANNELS: string[] = Object.keys(RULES)

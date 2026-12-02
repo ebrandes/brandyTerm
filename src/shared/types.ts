@@ -137,6 +137,7 @@ export interface ThreadFile {
   path: string
   op: 'write' | 'edit'
   at: string
+  step?: string
 }
 
 export type { ArtifactContent, ArtifactKind, MediaKind } from './artifact-types.ts'
@@ -158,6 +159,10 @@ export interface Thread {
   /** what this thread has used so far, with how many times */
   used?: UsageCount[]
   queued?: QueuedMessage[]
+  /** messages sent to other threads, by the id of the other (see thread-peer.ts) */
+  peers?: Record<string, { title: string; sent: number }>
+  /** starts only after this thread leaves running/queued/waiting */
+  after?: { id: string; title: string }
   tier?: Tier
   /** `pesado+`: a `pesado` thread that failed was replaced by this one */
   boost?: boolean
@@ -191,6 +196,7 @@ export interface Thread {
   runAt?: string
   /** files the thread created or edited, newest last (artifact cards) */
   files?: ThreadFile[]
+  cited?: import('./artifact-types.ts').CitedMedia[]
   summary?: string
   /** what the thread says is still open (its PENDENTE: line); a done thread without it is resolved */
   pending?: string
@@ -375,7 +381,7 @@ export interface AppState {
   general?: GeneralChatState
 }
 
-export const MAX_ACTIVE_THREADS = 2
+export const MAX_ACTIVE_THREADS = 4
 
 /** files per message */
 export const MAX_FILES = 12

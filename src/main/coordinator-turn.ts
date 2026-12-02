@@ -5,6 +5,7 @@ import type { Attachment, Message, Project, Thread } from '../shared/types.ts'
 import type { Plan, PlannedTask } from './coordinator.ts'
 import type { MemoryNote } from './memory.ts'
 import type { Override } from './router.ts'
+import { linkAfter } from './thread-peer.ts'
 import { dispatchReplies, retireReplaced, withNotes, type ThreadSender } from './plan-dispatch.ts'
 import { confirmsProposal, hasAction, unbacked } from './plan-check.ts'
 
@@ -68,7 +69,7 @@ export async function applyPlan(host: TurnHost, p: Project, answered: Plan, rout
   const sent = dispatchReplies(host, p, plan, atts)
   const tasks = await host.route(plan.tasks, route, p)
   const opened = tasks.map((task) => host.createThread(p, task, requestId, atts))
-  const unresolved = [...sent.notes, ...retireReplaced(p, tasks, opened)]
+  const unresolved = [...sent.notes, ...retireReplaced(p, tasks, opened), ...linkAfter(p, tasks, opened)]
   if (unresolved.length) console.warn('[coordinator] títulos não resolvidos:', unresolved)
   reply.text = withNotes(reply.text, warning ? [warning, ...unresolved] : unresolved)
   const shown = [...new Set([...opened.map((t) => t.id), ...sent.resumed, ...sent.forwarded])]

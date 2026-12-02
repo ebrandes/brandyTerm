@@ -124,17 +124,17 @@ test('the agent being busy by itself does not hide a loop', () => {
   assert.equal(r.t.watch?.kind, 'loop')
 })
 
-test('waiting on a working process is not lack of progress', () => {
+test('waiting on a working process is not a cycle', () => {
   const r = rig()
   r.t.life = { active: true, work: true }
   const late = T0 + NO_PROGRESS_MS
-  for (let i = 0; i < 8; i++) applyThreadEvent(r.p, r.t, { kind: 'activity', text: `Read ${i}` }, new Date(late))
+  for (let i = 0; i < 12; i++) applyThreadEvent(r.p, r.t, { kind: 'activity', text: i % 2 ? 'sleep' : 'tail' }, new Date(late))
   r.t.aliveAt = iso(late)
   checkThreads(r.host, late)
   assert.equal(r.t.watch, undefined)
   r.t.life = { active: false, work: false }
   checkThreads(r.host, late + 1)
-  assert.equal((r.t.watch as Thread['watch'])?.kind, 'sem-progresso')
+  assert.equal((r.t.watch as Thread['watch'])?.kind, 'loop')
 })
 
 test('a probe that takes long is never run twice at once, and a late answer for an ended run is dropped', async () => {
