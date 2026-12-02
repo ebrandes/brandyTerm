@@ -29,6 +29,8 @@ export interface AppSettings {
   codeMode?: boolean
   /** Claude threads reply in the app's concise output style (default off) */
   conciseOutput?: boolean
+  /** the thread manager links threads and unties their waits (default on) */
+  threadManager?: boolean
   /** LAN host server for other BrandyTerm machines (default off) */
   remote?: { enabled: boolean; port: number }
   /** skills library repo, `dono/repo` or an https URL (default 'ebrandes/claude-kit') */

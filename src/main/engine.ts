@@ -41,6 +41,8 @@ import {
 } from './coordinator.ts'
 import { createReporter } from './thread-report-host.ts'
 import { concludeThread } from './thread-conclude.ts'
+import { createManager, type ManageEvent } from './thread-manager.ts'
+import { askManager } from './thread-manager-model.ts'
 import { demoProjects } from './demo.ts'
 import { newThread } from './new-thread.ts'
 import { newProject } from './project-actions.ts'
@@ -66,6 +68,7 @@ export class Engine extends EventEmitter {
   readonly coord = new CoordinatorRuns()
   readonly approvals = new ThreadApprovals(() => this.touch())
   readonly reporter = createReporter(this, (path) => this.pluginsFor(path))
+  readonly manager = createManager(this, { enabled: () => appSettings().threadManager !== false, ask: askManager })
 
   private store: JsonStore
   private latest: LatestVersions = {}
@@ -313,10 +316,16 @@ export class Engine extends EventEmitter {
 
   /** a thread stopped: report it or synthesize its request */
   finished(p: Project, t: Thread, direct: boolean): void {
+    this.manage(p, { kind: 'finished', thread: t })
     // waiting: the question card is already in the main chat; synthesis waits for the answer
     if (t.state === 'waiting') return
     if (direct && t.state !== 'cancelled') reportDirect(this, p, t)
     else maybeSynthesize(this, p, t.requestId)
+  }
+
+  /** the thread manager hears of a thread that stopped, a watcher warning or a pair out of messages */
+  manage(p: Project, e: ManageEvent): void {
+    this.manager.manage(p, e)
   }
 
   /** `raw` sends the text as typed (slash commands must start the prompt); a running thread gets it later */
@@ -367,6 +376,7 @@ export class Engine extends EventEmitter {
     if (!p || !t) return
     const synthesize = (q: Project, requestId: string) => maybeSynthesize(this, q, requestId)
     concludeThread({ reporter: this.reporter, synthesize, pump: (q) => this.pump(q), touch: () => this.touch() }, p, t)
+    this.manage(p, { kind: 'finished', thread: t })
   }
 
   /** the user sets aside an interrupted or failed thread: it stops counting as pending */

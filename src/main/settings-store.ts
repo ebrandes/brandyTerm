@@ -54,6 +54,7 @@ function applyPatch(current: AppSettings, patch: SettingsPatch): AppSettings {
   if ('notifications' in patch) next.notifications = patch.notifications !== false
   if ('codeMode' in patch) next.codeMode = patch.codeMode !== false
   if ('conciseOutput' in patch) next.conciseOutput = patch.conciseOutput === true
+  if ('threadManager' in patch) next.threadManager = patch.threadManager !== false
   if ('remote' in patch && patch.remote) next.remote = mergeRemote(current.remote, patch.remote)
   if ('idleCompact' in patch && patch.idleCompact) next.idleCompact = { ...DEFAULT_IDLE_COMPACT, ...current.idleCompact, ...patch.idleCompact }
   return next

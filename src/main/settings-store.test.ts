@@ -44,7 +44,8 @@ test('the old file is split: flat preferences stay, state and machine things mov
     idleCompactMinutes: 7,
     idleCompactMinTokens: 55_000,
     codeMode: true,
-    conciseOutput: false
+    conciseOutput: false,
+    threadManager: true
   })
 })
 
@@ -55,7 +56,7 @@ test('migrating twice changes nothing', (t) => {
   const files = () => [paths.settingsFile, paths.localFile].map((f) => readFileSync(f, 'utf8'))
   const before = files()
   // the first read had no codeMode key; the written file says it is on
-  assert.deepEqual(open().load(projects), { ...first, codeMode: true, conciseOutput: false })
+  assert.deepEqual(open().load(projects), { ...first, codeMode: true, conciseOutput: false, threadManager: true })
   assert.deepEqual(files(), before)
 })
 

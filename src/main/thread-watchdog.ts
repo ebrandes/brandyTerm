@@ -5,6 +5,7 @@ import { createLifeProbe, type LifeProbe } from './life-probe.ts'
 import { nextQueued } from './message-queue.ts'
 import { runProgressOf, varietyOf } from './run-tools.ts'
 import { createLifeSampler, type LifeHost } from './thread-life-watch.ts'
+import type { ManageEvent } from './thread-manager.ts'
 
 /**
  * Looks at the running threads from time to time and marks the ones that seem stuck (or, with
@@ -17,6 +18,8 @@ export const WATCH_EVERY_MS = 30_000
 
 export interface WatchHost extends LifeHost {
   msg(author: Message['author'], text: string): Message
+  /** the thread manager hears of each new warning */
+  manage?(p: Project, e: ManageEvent): void
 }
 
 function check(t: Thread, now: number): ReturnType<typeof detectStall> {
@@ -64,7 +67,9 @@ export function checkThreads(host: WatchHost, now: number): boolean {
       t.watch = { ...found, since: (alert ? warned : t.watch)?.since ?? new Date(now).toISOString() }
       if (!alert) continue
       diagLog('runs', 'warn', 'watch', { project: p.id, thread: t.id, kind: found.kind, detail: found.detail, life: t.life })
-      if (!warned) p.messages.push(host.msg('system', `Olheiro: a thread “${t.title}” precisa de atenção. ${found.detail} Abra a thread para cancelar, redirecionar ou retomar.`))
+      if (warned) continue
+      p.messages.push(host.msg('system', `Olheiro: a thread “${t.title}” precisa de atenção. ${found.detail} Abra a thread para cancelar, redirecionar ou retomar.`))
+      host.manage?.(p, { kind: 'alert', thread: t })
     }
   }
   if (changed) host.touch()

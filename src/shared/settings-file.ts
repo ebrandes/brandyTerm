@@ -17,7 +17,7 @@ interface Key {
 const isBool = (v: unknown): boolean => typeof v === 'boolean'
 const isInt = (min: number, max: number) => (v: unknown): boolean => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
 
-type BoolName = 'allowAllThreads' | 'keepAwake' | 'notifications' | 'codeMode' | 'conciseOutput'
+type BoolName = 'allowAllThreads' | 'keepAwake' | 'notifications' | 'codeMode' | 'conciseOutput' | 'threadManager'
 
 const bool = (name: BoolName, fallback: boolean): Key => ({
   read: (s) => s[name] ?? fallback,
@@ -45,7 +45,8 @@ const KEYS: Record<string, Key> = {
   idleCompactMinutes: idle('minutes', isInt(1, 120)),
   idleCompactMinTokens: idle('minTokens', isInt(0, 2_000_000)),
   codeMode: bool('codeMode', true),
-  conciseOutput: bool('conciseOutput', false)
+  conciseOutput: bool('conciseOutput', false),
+  threadManager: bool('threadManager', true)
 }
 
 export function toFile(settings: AppSettings): Record<string, unknown> {

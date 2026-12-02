@@ -8,10 +8,13 @@ import type { PlannedTask } from './coordinator.ts'
 import { afterTurn } from './thread-queue.ts'
 import { matchThread } from './thread-match.ts'
 import type { OpenHost } from './thread-open.ts'
+import type { ManageEvent } from './thread-manager.ts'
 
 export interface PeerHost extends OpenHost {
   sendToThread(p: Project, threadId: string, text: string, atts: Attachment[]): void
   touch(): void
+  /** the thread manager hears of pairs out of messages */
+  manage?(p: Project, e: ManageEvent): void
 }
 
 /** messages one turn of a thread has sent (the turn is told apart by `runAt`) */
@@ -24,7 +27,6 @@ const SHOWN = 300
 function refusal(to: Thread): string | undefined {
   if (to.agent === 'antigravity') return `A thread “${to.title}” é só leitura e não recebe mensagens.`
   if (to.retired) return `A thread “${to.title}” foi ${to.retired.reason === 'superseded' ? 'substituída' : 'descartada'} e não recebe mensagens.`
-  if (to.state === 'waiting') return `A thread “${to.title}” espera uma resposta do usuário; uma mensagem apagaria a pergunta. Encerre e diga o que precisa dela com PENDENTE:.`
   if (to.state === 'done' && !to.sessionId) return `A thread “${to.title}” já terminou e não tem sessão para continuar.`
   if (to.state === 'failed' || to.state === 'cancelled' || to.state === 'interrupted') return `A thread “${to.title}” já terminou (${to.state}) e não recebe mensagens.`
   return undefined
@@ -49,6 +51,7 @@ export function messageThread(host: PeerHost, projectId: string, threadId: strin
   if (no) throw new Error(no)
   const used = pairCount(from, to)
   if (used >= MAX_PEER_MESSAGES) {
+    host.manage?.(p, { kind: 'limit', from, to })
     throw new Error(`Limite de ${MAX_PEER_MESSAGES} mensagens entre “${from.title}” e “${to.title}” atingido. Não envie mais: encerre o turno com PENDENTE: dizendo o que ficou sem acordo, para o usuário decidir.`)
   }
   const turn = sentInTurn.get(from)?.turn === from.runAt ? sentInTurn.get(from)!.count : 0
@@ -60,6 +63,12 @@ export function messageThread(host: PeerHost, projectId: string, threadId: strin
   const shown = text.replace(/\s+/g, ' ')
   p.messages.push(host.msg('system', `“${from.title}” → “${to.title}”: ${shown.length > SHOWN ? `${shown.slice(0, SHOWN)}…` : shown}`, { threads: [from.id, to.id] }))
   const body = peerText(from.title, text, left)
+  if (to.state === 'waiting') {
+    // a turn now would drop its question: the message waits for the user's answer and goes after it
+    enqueueMessage(to, { text: body })
+    host.touch()
+    return `“${to.title}” espera uma resposta do usuário: a mensagem fica guardada e chega a ela logo depois dessa resposta, sem o usuário precisar repassar (restam ${left} neste par). Não peça ao usuário para colar o texto; termine o que for seu e encerre o turno.`
+  }
   if (to.state === 'done') {
     // not sendToThread: it would start the turn now, past the parallelism ceiling; pump wakes it when there is room
     enqueueMessage(to, { text: body })

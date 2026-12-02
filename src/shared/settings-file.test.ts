@@ -11,7 +11,8 @@ const DEFAULTS = {
   idleCompactMinutes: 4,
   idleCompactMinTokens: 40_000,
   codeMode: true,
-  conciseOutput: false
+  conciseOutput: false,
+  threadManager: true
 }
 
 test('empty settings write every switch explicitly, Code Mode on; no theme until one is known', () => {
@@ -26,7 +27,8 @@ test('what is written reads back the same', () => {
     notifications: false,
     idleCompact: { enabled: false, minutes: 9, minTokens: 1000 },
     codeMode: false,
-    conciseOutput: true
+    conciseOutput: true,
+    threadManager: false
   }
   const r = parseSettingsText(JSON.stringify(toFile(mine)))
   assert.ok(r.ok)

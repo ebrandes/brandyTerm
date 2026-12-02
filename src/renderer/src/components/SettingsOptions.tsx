@@ -104,6 +104,12 @@ export function SettingsOptions({ project, settings, showRemote }: Props) {
           checked={!!settings?.conciseOutput}
           onChange={(on) => save({ conciseOutput: on })}
         />
+        <SettingsCheck
+          label="Gerente de threads"
+          hint="Quando threads ficam esperando umas às outras, o gerente repassa o que uma já tem para a outra, avisa a thread que esperava outra quando ela termina e junta numa pergunta só o que depende de você. Usa um modelo barato (haiku) só nesses impasses, no máximo 5 vezes por hora por projeto. Tudo o que ele faz aparece no chat do coordenador. Nunca cancela nem abre threads."
+          checked={settings?.threadManager !== false}
+          onChange={(on) => save({ threadManager: on })}
+        />
       </Section>
       {!project.machine?.remote && !project.demo && (
         <Section title={`Projeto atual: ${project.name}`}>

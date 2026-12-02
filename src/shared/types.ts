@@ -160,7 +160,7 @@ export interface Thread {
   used?: UsageCount[]
   queued?: QueuedMessage[]
   /** messages sent to other threads, by the id of the other (see thread-peer.ts) */
-  peers?: Record<string, { title: string; sent: number }>
+  peers?: Record<string, { title: string; sent: number; extra?: boolean }>
   /** starts only after this thread leaves running/queued/waiting */
   after?: { id: string; title: string }
   tier?: Tier

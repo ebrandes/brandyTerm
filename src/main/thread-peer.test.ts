@@ -122,7 +122,6 @@ test('refused targets change nothing', () => {
     ['cancelled', th('c', 'Cancelada', 'cancelled')],
     ['interrupted', th('i', 'Interrompida', 'interrupted')],
     ['retired', th('t', 'Aposentada', 'done', { retired: { reason: 'discarded', at: '' } })],
-    ['waiting', th('w', 'Esperando', 'waiting')],
     ['antigravity', th('g', 'Leitora', 'running', { agent: 'antigravity' })],
     ['sem sessão', th('n', 'Sem sessao', 'done', { sessionId: undefined })]
   ]
@@ -140,6 +139,30 @@ test('refused targets change nothing', () => {
   assert.throws(() => amb.send('r', 'Autora do'), /Mais de uma/)
   const ag = setup([th('g', 'Leitora', 'running', { agent: 'antigravity' }), th('a', 'Autora', 'running')])
   assert.throws(() => ag.send('g', 'Autora'), /só leitura/)
+})
+
+test('a thread waiting on the user keeps the message for after the answer', () => {
+  const r = th('r', 'Revisora', 'running')
+  const w = th('w', 'Esperando', 'waiting', { question: { text: 'Qual paleta?' } } as Partial<Thread>)
+  const s = setup([r, w])
+  const out = s.send('r', 'Esperando', 'leia qa/msg.txt')
+  assert.match(out, /chega a ela logo depois/)
+  assert.equal(w.state, 'waiting')
+  assert.equal(w.question?.text, 'Qual paleta?')
+  assert.equal(w.queued?.length, 1)
+  assert.match(w.queued![0].text, /leia qa\/msg\.txt/)
+  assert.equal(s.started.length, 0)
+  assert.equal(s.p.messages.length, 1)
+})
+
+test('a pair out of messages tells the manager', () => {
+  const a = th('a', 'Autora', 'running', { peers: { r: { title: 'Revisora', sent: 3 } } })
+  const r = th('r', 'Revisora', 'running', { peers: { a: { title: 'Autora', sent: 3 } } })
+  const s = setup([a, r])
+  const heard: string[] = []
+  s.host.manage = (_p, e) => heard.push(e.kind)
+  assert.throws(() => s.send('r', 'Autora'), /Limite/)
+  assert.deepEqual(heard, ['limit'])
 })
 
 test('the app gateway serves read_thread and message_thread', async () => {
