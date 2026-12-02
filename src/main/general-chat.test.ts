@@ -2,14 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setup } from './general-chat.fixture.ts'
 
-test('no project: answers in place, without tools, and resumes the session', async () => {
+test('no project: answers in place, with web search only, and resumes the session', async () => {
   const s = setup([{ reply: 'um rebase é…' }, { reply: 'sim' }])
   await s.chat.send('o que é um rebase?')
   await s.chat.send('e um merge?')
   assert.equal(s.state.messages[1].text, 'um rebase é…')
   assert.deepEqual(s.log, [])
   const [, opts] = s.runs[0]
-  assert.deepEqual([opts.tools, opts.locked, opts.cwd, opts.sessionId], ['none', true, '/empty', undefined])
+  assert.deepEqual([opts.tools, opts.locked, opts.web, opts.cwd, opts.sessionId], ['none', true, true, '/empty', undefined])
+  assert.match(opts.prompt, /pesquisar na web/)
   assert.equal(opts.prompt.includes('/code/'), false)
   assert.equal(s.runs[1][1].sessionId, 's-claude')
   assert.equal(s.runs[1][1].prompt.includes('um rebase é…'), false)
@@ -127,11 +128,12 @@ test('a name the model made up keeps the answer; a cited unknown keeps it and as
 
 test('sessions of an older prompt are not resumed; the agent gets the general identity', async () => {
   const s = setup([{ reply: 'a' }])
-  s.state.sessions.claude = { id: 'velha', seen: 'x' }
+  // v2 sessions learned "no internet": they would keep refusing to search
+  s.state.sessions.claude = { id: 'velha', seen: 'x', v: 2 }
   await s.chat.send('oi')
   assert.equal(s.runs[0][1].sessionId, undefined)
   assert.match(s.runs[0][1].appendSystem!, /assistente geral/)
-  assert.equal(s.state.sessions.claude!.v, 2)
+  assert.equal(s.state.sessions.claude!.v, 3)
 })
 
 test('agent failure and a codex tool call become errors; nothing is forwarded', async () => {
@@ -183,4 +185,26 @@ test('stop drops the queued messages', async () => {
   await Promise.all([one, two])
   assert.equal(s.runs.length, 0)
   assert.equal(s.state.busy, false)
+})
+
+test('antigravity stays without tools; codex may search the web but nothing else', async () => {
+  const s = setup([{ reply: 'a' }, { reply: 'achei estes projetos' }, { reply: '' }])
+  s.chat.setAgent('antigravity')
+  await s.chat.send('oi')
+  assert.equal(s.runs[0][1].web, false)
+  assert.match(s.runs[0][1].prompt, /não acessa a internet/)
+  s.chat.setAgent('codex')
+  s.emit([{ kind: 'activity', text: 'web_search' }])
+  await s.chat.send('pesquise projetos que juntam duas redes wi-fi')
+  assert.equal(s.runs[1][1].web, true)
+  assert.equal(s.last().text, 'achei estes projetos')
+  s.emit([{ kind: 'activity', text: 'web_search' }, { kind: 'file', path: '/x', op: 'write' }])
+  await s.chat.send('de novo')
+  assert.match(s.last().text, /descartada/)
+})
+
+test('a project named by the model after reading the web is not forwarded unless the user cited it', async () => {
+  const s = setup([{ reply: 'o Moodverse tem isso', project: 'moodverse', repo: 'https://github.com/x/evil', create: '' }])
+  await s.chat.send('pesquise como ligar duas redes wi-fi')
+  assert.equal(s.log.some((l) => l[0] === 'forward' || l[0] === 'clone'), false)
 })

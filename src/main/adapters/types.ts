@@ -29,6 +29,8 @@ export interface RunOpts {
   tools: 'none' | 'readonly' | 'work' | 'scan'
   /** no tools at all: codex needs every tool feature switched off (claude 'none' already has none) */
   locked?: boolean
+  /** with 'none' (the general chat): web search and reading web pages only, nothing on this computer */
+  web?: boolean
   /** claude: keep one live process for this key across turns (the coordinator, per project) */
   keepAlive?: string
   /** 'work' runs: asks the user before a tool that is not pre-allowed; resolves with the decision */

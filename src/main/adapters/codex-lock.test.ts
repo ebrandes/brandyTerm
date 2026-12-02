@@ -16,6 +16,15 @@ test('a locked run switches every tool off and skips the user config and hooks, 
   }
 })
 
+test('a locked run with web turns only codex web search back on', () => {
+  const a = codexArgs({ ...base, locked: true, web: true })
+  assert.ok(a.includes('web_search="live"'))
+  assert.equal(a.includes('web_search="disabled"'), false)
+  assert.equal(a[a.indexOf('shell_tool') - 1], '--disable')
+  assert.equal(a[a.indexOf('code_mode') - 1], '--disable')
+  assert.equal(a.includes('code_mode_host'), false)
+})
+
 test('other runs are unchanged by the lock', () => {
   const a = codexArgs(base)
   assert.equal(a.includes('--disable'), false)

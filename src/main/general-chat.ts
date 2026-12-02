@@ -1,5 +1,6 @@
 // The general chat's turns and proposals. The agent only answers with a decision; anything that
 // creates, clones, registers or opens a folder waits for the user's click, with values kept here.
+// Its only tools are web search and reading pages (Claude and Codex): nothing on this computer.
 import { randomUUID } from 'node:crypto'
 import type { GeneralChatState, GeneralMessage, GeneralOption, GeneralProposal } from '../shared/general-chat.ts'
 import { AUTOCOMPACT } from '../shared/context-limit.ts'
@@ -37,10 +38,17 @@ export interface GeneralHost {
   blocked(agent: AgentId, path: string): string | undefined
 }
 
-/** the single place that says how the general chat runs an agent: no tools, no project folder */
-export function generalRunOpts(cwd: string, prompt: string, sessionId?: string): RunOpts {
-  return { cwd, prompt, sessionId, tools: 'none', locked: true, schema: DECISION_SCHEMA, appendSystem: GENERAL_SYSTEM, autocompact: AUTOCOMPACT, tag: { kind: 'general' } }
+/** agents whose general chat may search the web; antigravity stays without tools */
+export const webAgent = (agent: AgentId): boolean => agent === 'claude' || agent === 'codex'
+
+/** the single place that says how the general chat runs an agent: web only, no project folder */
+export function generalRunOpts(cwd: string, prompt: string, sessionId?: string, web = false): RunOpts {
+  return { cwd, prompt, sessionId, tools: 'none', locked: true, web, schema: DECISION_SCHEMA, appendSystem: GENERAL_SYSTEM, autocompact: AUTOCOMPACT, tag: { kind: 'general' } }
 }
+
+/** codex reports every tool call as activity; only its web search is allowed here */
+const leaks = (e: AgentEvent, web: boolean): boolean =>
+  e.kind === 'file' || (e.kind === 'activity' && !(web && e.text === 'web_search'))
 
 export function createGeneralChat(host: GeneralHost) {
   let queue: Promise<void> = Promise.resolve()
@@ -154,14 +162,15 @@ export function createGeneralChat(host: GeneralHost) {
     const session = saved?.v === PROMPT_VERSION ? saved : undefined
     const past = g.messages.filter((m) => m !== msg && !unanswered.has(m.id))
     const seen = session ? past.findIndex((m) => m.id === session.seen) : -1
-    const prompt = decisionPrompt(msg.text, past.slice(seen + 1), eligible(host.projects()).map((p) => p.name))
+    const web = webAgent(agent)
+    const prompt = decisionPrompt(msg.text, past.slice(seen + 1), eligible(host.projects()).map((p) => p.name), web)
     const upTo = g.messages.indexOf(msg)
     const userTexts = g.messages.filter((m, i) => m.author === 'user' && i <= upTo).map((m) => m.text)
 
     let leaked = false
-    const run = host.run(agent, generalRunOpts(host.cwd(), prompt, session?.id), (e) => {
+    const run = host.run(agent, generalRunOpts(host.cwd(), prompt, session?.id, web), (e) => {
       // codex only reports activity for tool calls: if the lock ever fails, the answer is thrown away
-      if (agent !== 'codex' || (e.kind !== 'activity' && e.kind !== 'file')) return
+      if (agent !== 'codex' || !leaks(e, web)) return
       leaked = true
       queueMicrotask(() => current?.cancel())
     })
@@ -178,7 +187,7 @@ export function createGeneralChat(host: GeneralHost) {
     if (mine !== generation) return
     if (leaked || !r.done?.ok) {
       delete g.sessions[agent]
-      fail(leaked ? 'O agente tentou usar uma ferramenta no chat geral; a resposta foi descartada.' : r.done?.error || 'O agente terminou sem responder.')
+      fail(leaked ? 'O agente tentou usar uma ferramenta além da pesquisa na web no chat geral; a resposta foi descartada.' : r.done?.error || 'O agente terminou sem responder.')
       return
     }
     const asked = g.asked

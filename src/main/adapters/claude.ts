@@ -19,6 +19,10 @@ function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
   })
 }
 
+/** the general chat's only tools: searching the web and reading pages */
+export const WEB_TOOLS = 'WebSearch,WebFetch'
+const noneTools = (opts: RunOpts): string => (opts.web ? WEB_TOOLS : '')
+
 export const claudeAdapter: AgentAdapter = {
   id: 'claude',
   models: ['haiku', 'sonnet', 'opus', 'fable'],
@@ -48,13 +52,15 @@ export const claudeAdapter: AgentAdapter = {
       '--setting-sources',
       'project',
       // a scan runs claude-security's workflow and agents, so it keeps Claude Code's default tools
-      ...(opts.tools === 'scan' ? [] : ['--tools', opts.tools === 'none' ? '' : 'Read,Grep,Glob,Bash,Skill,TaskCreate,TaskUpdate,TaskList,TodoWrite']),
+      ...(opts.tools === 'scan' ? [] : ['--tools', opts.tools === 'none' ? noneTools(opts) : 'Read,Grep,Glob,Bash,Skill,TaskCreate,TaskUpdate,TaskList,TodoWrite']),
       // do not load the user's MCP connectors in headless runs: noise and tokens
       '--strict-mcp-config'
     ]
     // Bash only for read-only commands (headless mode denies the rest), compressed by RTK when installed
     // Skill loads plugin skills (superpowers…) on demand; without it threads cannot use them
     if (opts.tools === 'readonly') args.push('--allowedTools', ['Skill', ...readOnlyBashRules(!!rtk)].join(','))
+    // web only: headless mode denies whatever is not pre-allowed
+    if (opts.tools === 'none' && opts.web) args.push('--allowedTools', WEB_TOOLS)
     // scan: edits only inside its throwaway folder, every Bash call inside Claude Code's sandbox
     if (opts.tools === 'scan') args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'Workflow,Read,Glob,Grep')
     if (opts.sessionId) args.push('--resume', opts.sessionId)

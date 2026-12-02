@@ -8,7 +8,7 @@ import { codexCleared } from './codex-approval.ts'
 import { codexItem } from './codex-events.ts'
 import { gatewayFor } from './gateway-launch.ts'
 import { LOCAL_NET, OPEN_NET } from './codex-net.ts'
-import { CODEX_LOCK_ARGS } from './codex-lock.ts'
+import { codexLockArgs } from './codex-lock.ts'
 
 function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
   return new Promise((resolve) => {
@@ -46,7 +46,7 @@ export function codexArgs(opts: RunOpts, hookArgs: string[] = []): string[] {
     args.push('-c', 'mcp_servers.brandy.tool_timeout_sec=960')
     for (const name of codexCleared(!!opts.allowAll)) args.push('-c', `mcp_servers.brandy.tools.${name}.approval_mode="approve"`)
   }
-  args.push(...(opts.locked ? CODEX_LOCK_ARGS : hookArgs), '-')
+  args.push(...(opts.locked ? codexLockArgs(!!opts.web) : hookArgs), '-')
   return args
 }
 
