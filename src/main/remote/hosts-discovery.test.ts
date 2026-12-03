@@ -6,8 +6,9 @@ import { join } from 'node:path'
 import { toB64 } from '../../shared/remote/crypto.ts'
 import type { DiscoveredHost, MachineInfo } from '../../shared/remote/machine.ts'
 import type { Socket } from '../../shared/remote/protocol.ts'
+import { SEARCH_DELAY_MS } from './address-search.ts'
 import type { Browse } from './browse.ts'
-import { DISCOVER_MS, RemoteHosts } from './hosts.ts'
+import { DISCOVER_MS, RemoteHosts, RETRY_MS } from './hosts.ts'
 import { TrustStore } from './trust.ts'
 
 const dirs: string[] = []
@@ -113,7 +114,7 @@ test('dialing starts with the first trusted host and stops when the last one is 
   hosts['addresses'].set('m1', '10.0.0.5:7000') // what pair() remembers before trusting the host
   trust.add({ pub: toB64(new Uint8Array(32).fill(7)), role: 'host', machineId: 'm1', name: 'Mac', os: 'mac' })
   assert.deepEqual(spy.dials, ['10.0.0.5:7000'])
-  assert.equal(timers.items.length, 1, 'retry scheduled')
+  assert.deepEqual(timers.items.map(t => t.ms), [RETRY_MS[0], SEARCH_DELAY_MS], 'retry and search scheduled')
   trust.revoke(trust.list('host')[0].pub, 'host')
   assert.deepEqual(hosts.list(), [])
   assert.deepEqual(timers.items, [], 'no retry left')

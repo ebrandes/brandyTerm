@@ -37,24 +37,64 @@ export function lanBonjour(): Bonjour | null {
   return bonjour
 }
 
-/** Announces the host on the LAN as `_brandyterm._tcp`. Never throws; failures only disable discovery. */
-export const publishMdns: NonNullable<HostDeps['publish']> = info => {
-  let bonjour: Bonjour | null = null
-  try {
-    bonjour = lanBonjour()
-    if (!bonjour) return { stop() {} }
-    const svc = bonjour.publish({ name: info.name, type: 'brandyterm', port: info.port, txt: info.txt })
-    // records() runs after the probe, so this override is in place before anything is announced
-    const original = svc.records.bind(svc) as () => Rec[]
-    ;(svc as unknown as { records: () => Rec[] }).records = () =>
-      lanOnlyRecords(original(), svc.host, lan())
-  } catch (e) {
-    log(e)
-  }
-  return {
-    stop() {
+/** how often an announcement checks that the machine still has the address it was opened on */
+export const ADDRESS_CHECK_MS = 10_000
+
+interface Announced { host: string; records: () => unknown[] }
+interface Announcer {
+  publish(opts: { name: string; type: string; port: number; txt: Record<string, string> }): unknown
+  unpublishAll(): void
+  destroy(): void
+}
+export interface CheckTimers {
+  setInterval(fn: () => void, ms: number): unknown
+  clearInterval(handle: unknown): void
+}
+
+const realTimers: CheckTimers = {
+  setInterval: (fn, ms) => setInterval(fn, ms).unref(),
+  clearInterval: h => clearInterval(h as ReturnType<typeof setInterval>)
+}
+
+/** The announcement over the Bonjour `open` gives. Its socket stays on the address it was opened with,
+ * so when the router hands out another one it is closed and opened again. */
+export function publishWith(
+  open: () => Announcer | null, addrs: () => string[], timers: CheckTimers = realTimers
+): NonNullable<HostDeps['publish']> {
+  return info => {
+    let bonjour: Announcer | null = null
+    let at = ''
+    const close = (): void => {
       try { bonjour?.unpublishAll(); bonjour?.destroy() } catch (e) { log(e) }
       bonjour = null
     }
+    const announce = (): void => {
+      at = addrs()[0] ?? ''
+      try {
+        bonjour = open()
+        if (!bonjour) return
+        const svc = bonjour.publish({ name: info.name, type: 'brandyterm', port: info.port, txt: info.txt }) as Announced
+        // records() runs after the probe, so this override is in place before anything is announced
+        const original = svc.records.bind(svc) as () => Rec[]
+        svc.records = () => lanOnlyRecords(original(), svc.host, addrs())
+      } catch (e) {
+        log(e)
+      }
+    }
+    announce()
+    const check = timers.setInterval(() => {
+      if ((addrs()[0] ?? '') === at) return
+      close()
+      announce()
+    }, ADDRESS_CHECK_MS)
+    return {
+      stop() {
+        timers.clearInterval(check)
+        close()
+      }
+    }
   }
 }
+
+/** Announces the host on the LAN as `_brandyterm._tcp`. Never throws; failures only disable discovery. */
+export const publishMdns: NonNullable<HostDeps['publish']> = publishWith(() => lanBonjour() as Announcer | null, lan)

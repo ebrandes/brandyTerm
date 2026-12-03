@@ -1,5 +1,3 @@
-import type { EventEmitter } from 'node:events'
-import type { Bonjour } from 'bonjour-service'
 import type { DiscoveredHost, MachineOs } from '../../shared/remote/machine.ts'
 import { isPrivateIPv4 } from './lan.ts'
 import { lanBonjour, log } from './mdns.ts'
@@ -22,26 +20,51 @@ export function toDiscovered(s: Svc): DiscoveredHost | null {
 export interface BrowseHandle { stop(): void }
 export type Browse = (onUp: (h: DiscoveredHost) => void, onDown: (machineId: string) => void) => BrowseHandle
 
-/** Browses `_brandyterm._tcp` on the LAN interface only. Never throws; failures only disable discovery. */
-export const browseMdns: Browse = (onUp, onDown) => {
-  let bonjour: Bonjour | null = null
-  try {
-    bonjour = lanBonjour()
-    if (!bonjour) return { stop() {} }
-    const browser = bonjour.find({ type: 'brandyterm' })
-    ;(browser as unknown as EventEmitter).on('error', log)
-    browser.on('up', (s: Svc) => { const h = toDiscovered(s); if (h) onUp(h) })
-    browser.on('down', (s: Svc) => {
-      const id = (s.txt as { id?: unknown } | undefined)?.id
-      if (typeof id === 'string') onDown(id)
-    })
-  } catch (e) {
-    log(e)
-  }
-  return {
-    stop() {
-      try { bonjour?.destroy() } catch (e) { log(e) }
-      bonjour = null
+/** how often the question is asked again while browsing */
+export const BROWSE_ASK_MS = 5_000
+
+interface Browser { on(event: string, fn: (s: Svc) => void): unknown; update(): void }
+interface Finder { find(opts: { type: string }): unknown; destroy(): void }
+export interface AskTimers {
+  setInterval(fn: () => void, ms: number): unknown
+  clearInterval(handle: unknown): void
+}
+
+const realTimers: AskTimers = {
+  setInterval: (fn, ms) => setInterval(fn, ms),
+  clearInterval: h => clearInterval(h as ReturnType<typeof setInterval>)
+}
+
+/** The browser over the Bonjour `open` gives. bonjour-service asks only once, and an announcer goes
+ * quiet for minutes between announcements, so the question is repeated: multicast gets lost on Wi-Fi. */
+export function browseWith(open: () => Finder | null, timers: AskTimers = realTimers): Browse {
+  return (onUp, onDown) => {
+    let bonjour: Finder | null = null
+    let asking: unknown
+    try {
+      bonjour = open()
+      if (!bonjour) return { stop() {} }
+      const browser = bonjour.find({ type: 'brandyterm' }) as Browser
+      browser.on('error', log)
+      browser.on('up', s => { const h = toDiscovered(s); if (h) onUp(h) })
+      browser.on('down', s => {
+        const id = (s.txt as { id?: unknown } | undefined)?.id
+        if (typeof id === 'string') onDown(id)
+      })
+      asking = timers.setInterval(() => { try { browser.update() } catch (e) { log(e) } }, BROWSE_ASK_MS)
+    } catch (e) {
+      log(e)
+    }
+    return {
+      stop() {
+        if (asking !== undefined) timers.clearInterval(asking)
+        asking = undefined
+        try { bonjour?.destroy() } catch (e) { log(e) }
+        bonjour = null
+      }
     }
   }
 }
+
+/** Browses `_brandyterm._tcp` on the LAN interface only. Never throws; failures only disable discovery. */
+export const browseMdns: Browse = browseWith(() => lanBonjour() as Finder | null)

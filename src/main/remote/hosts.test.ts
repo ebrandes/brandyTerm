@@ -8,7 +8,7 @@ import type { DiscoveredHost, MachineInfo, RemoteHostInfo } from '../../shared/r
 import type { AppState } from '../../shared/types.ts'
 import type { Browse } from './browse.ts'
 import { FakeHost } from './fake-host.ts'
-import { DISCOVER_MS, RemoteHosts } from './hosts.ts'
+import { RemoteHosts, RETRY_MS } from './hosts.ts'
 import { TrustStore } from './trust.ts'
 
 const dirs: string[] = []
@@ -64,8 +64,8 @@ function rig(opts: { trusted?: boolean; staleHost?: boolean; claim?: string; bro
 }
 
 const online = (h: RemoteHosts): boolean => h.list()[0]?.online === true
-/** reconnect timers, without the mDNS lease */
-const retries = (t: Timers): number => t.items.filter(i => i.ms !== DISCOVER_MS).length
+/** reconnect timers, without the mDNS lease and search */
+const retries = (t: Timers): number => t.items.filter(i => RETRY_MS.includes(i.ms)).length
 
 test('a trusted host with an address comes online; its state push is re-emitted with its machineId', async () => {
   const { hosts, host } = rig()

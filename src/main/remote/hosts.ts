@@ -6,6 +6,7 @@ import type { DiscoveredHost, MachineInfo, RemoteHostInfo, TrustedDevice } from 
 import type { Socket } from '../../shared/remote/protocol.ts'
 import type { AppState } from '../../shared/types.ts'
 import { diagLog } from '../diag-log.ts'
+import { AddressSearch } from './address-search.ts'
 import type { Browse, BrowseHandle } from './browse.ts'
 import { HostAddresses } from './host-addresses.ts'
 import { pairWithHost } from './host-pair-client.ts'
@@ -62,6 +63,7 @@ export class RemoteHosts extends EventEmitter {
   private readonly pairing = new Set<Socket>()
   private browser: BrowseHandle | null = null
   private lease: unknown = null
+  private search: AddressSearch | null = null
   private started = false
   private readonly setT: (fn: () => void, ms: number) => unknown
   private readonly clearT: (h: unknown) => void
@@ -73,12 +75,20 @@ export class RemoteHosts extends EventEmitter {
     this.addresses = new HostAddresses(deps.dir)
     this.setT = deps.setTimeout ?? ((fn, ms) => setTimeout(fn, ms))
     this.clearT = deps.clearTimeout ?? (h => clearTimeout(h as ReturnType<typeof setTimeout>))
+    if (!deps.browse) return
+    this.search = new AddressSearch({
+      browse: deps.browse, setTimeout: this.setT, clearTimeout: this.clearT,
+      offline: () => this.started && [...this.entries.values()].some(e => !e.online),
+      found: h => this.moved(h)
+    })
+    this.on('hosts', () => this.search?.check())
   }
 
   private me(): MachineInfo { return typeof this.deps.me === 'function' ? this.deps.me() : this.deps.me }
   private own(): KeyPair { return typeof this.deps.own === 'function' ? this.deps.own() : this.deps.own }
 
-  /** Dials only the trusted hosts (none until the first pairing). No mDNS here: see discover(). */
+  /** Dials only the trusted hosts (none until the first pairing). mDNS only while the pairing list is
+   * open (discover) or while one of those hosts is offline (AddressSearch). */
   start(): void {
     if (this.started) return
     this.started = true
@@ -91,6 +101,7 @@ export class RemoteHosts extends EventEmitter {
     this.started = false
     this.deps.trust.off('change', this.onTrust)
     this.stopBrowse()
+    this.search?.stop()
     for (const id of [...this.entries.keys()]) this.drop(id)
     for (const s of this.pairing) { try { s.close() } catch { /* already closed */ } }
     this.pairing.clear()
@@ -272,8 +283,12 @@ export class RemoteHosts extends EventEmitter {
   private onSeen(h: DiscoveredHost): void {
     this.seen.set(h.machineId, h)
     this.emit('discovered', this.unpaired())
-    const e = this.entries.get(h.machineId)
-    if (e) this.retryNow(h.machineId, h.address)
+    this.moved(h)
+  }
+
+  /** A paired host announced itself: dial it where it says it is now. */
+  private moved(h: DiscoveredHost): void {
+    if (this.entries.has(h.machineId)) this.retryNow(h.machineId, h.address)
   }
 
   /** Remembers the (possibly new) address and retries at once unless already connected. */
