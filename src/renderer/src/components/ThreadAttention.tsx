@@ -97,6 +97,9 @@ function SetAside({ t, projectId, onOpenThread }: AttentionProps) {
   )
 }
 
+/** takes the focus when the request shows up, without pulling the conversation to it */
+const focusInPlace = (button: HTMLButtonElement | null) => button?.focus({ preventScroll: true })
+
 function Attention({ t, projectId, onOpenThread }: AttentionProps) {
   const a = t.approval
   if (a) {
@@ -110,7 +113,7 @@ function Attention({ t, projectId, onOpenThread }: AttentionProps) {
         </div>
         {a.detail && <pre className="attn-detail">{a.detail}</pre>}
         <div className="attn-actions">
-          <button className="primary" onClick={() => answer('allow')} autoFocus>
+          <button className="primary" onClick={() => answer('allow')} ref={focusInPlace}>
             Permitir
           </button>
           <button onClick={() => answer('always')}>{head}</button>

@@ -1,0 +1,9 @@
+/* The conversation's content, measured as one box to follow what arrives (ChatScroll.tsx) */
+.chat-content { flex: 1 0 auto; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+
+/* takes no height: the button floats over the end of the conversation without moving anything */
+.jump-anchor { position: relative; height: 0; z-index: 5; display: flex; justify-content: center; align-items: flex-end; align-self: stretch; }
+.jump-end { position: absolute; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-size: 12.5px; border-radius: 999px; border: 1px solid var(--line-hi); background: var(--card); color: var(--text-soft); box-shadow: 0 8px 22px color-mix(in srgb, var(--shadow) 40%, transparent); }
+.jump-end:hover { background: var(--card-hi); color: var(--text); }
+.jump-end.fresh { border-color: var(--accent-line); color: var(--text); }
+.jump-end.fresh svg { color: var(--accent); }

@@ -8,6 +8,9 @@ import { AgentBadge } from './AgentBadge'
 import { GeneralCards } from './GeneralCards'
 import { GeneralComposer } from './GeneralComposer'
 import { GeneralMessageView } from './GeneralMessageView'
+import { useFollowScroll } from '../useFollowScroll'
+import { conversationNews } from '../conversation-news'
+import { ChatScroll } from './ChatScroll'
 import './general-chat.css'
 
 interface Props {
@@ -20,7 +23,6 @@ interface Props {
 }
 
 export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProject }: Props) {
-  const endRef = useRef<HTMLDivElement>(null)
   const messages = chat?.messages ?? []
   const archivedCount = chat?.archived ?? 0
   const [showOld, setShowOld] = useState(false)
@@ -48,9 +50,7 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
   }, [messages, projects, onOpenProject])
 
   const last = messages.at(-1)
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' })
-  }, [last?.id, last?.proposal?.state, chat?.busy])
+  const follow = useFollowScroll('general', `${conversationNews(messages)}|${last?.proposal?.state}`)
 
   const installed = agents.filter((a) => a.installed)
   const ready = installed.some((a) => a.id === chat?.agent)
@@ -94,7 +94,7 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
         </div>
       </header>
 
-      <div className="chat-scroll">
+      <ChatScroll follow={follow}>
         {archivedCount > 0 && (
           <button className="gen-secondary gen-older" onClick={() => setShowOld((v) => !v)}>
             {showOld ? 'Ocultar antigas' : `Mostrar antigas (${archivedCount})`}
@@ -108,8 +108,7 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
         {chat?.busy && (
           <div className="working pad"><Loader2 size={14} className="spin" /> Pensando…</div>
         )}
-        <div ref={endRef} />
-      </div>
+      </ChatScroll>
 
       {!installed.length && <p className="gen-status">Nenhum agente instalado nesta máquina.</p>}
       <GeneralComposer
@@ -118,6 +117,7 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
         disabled={!ready}
         onStop={running ? () => void api.general.stop().catch(report) : undefined}
         onSend={(text) => {
+          follow.toEnd()
           onDraft('')
           // a failed send gives the text back
           void api.general.send(text).catch((e) => { onDraft(text); report(e) })

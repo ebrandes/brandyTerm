@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { ArrowLeft, Loader2, Paperclip, SquareTerminal } from 'lucide-react'
 import type { Project, Thread } from '../types'
 import { MessageView } from './MessageView'
@@ -20,6 +20,9 @@ import { panelAnchor } from '../run-progress'
 import { api } from '../api'
 import { report } from '../notice'
 import { useMessageWindow } from '../useMessageWindow'
+import { useFollowScroll } from '../useFollowScroll'
+import { conversationNews } from '../conversation-news'
+import { ChatScroll } from './ChatScroll'
 import type { LoadoutSource } from '../../../shared/thread-loadout'
 
 interface Props {
@@ -54,15 +57,10 @@ export function Chat(props: Props) {
   const canTerminal = term === 'local'
   const [dropping, setDropping] = useState(false)
   const [openSteps, setOpenSteps] = useState<Record<string, boolean>>({})
-  const endRef = useRef<HTMLDivElement>(null)
   const messages = thread ? thread.messages : project.messages
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const { hidden, more } = useMessageWindow(`${project.id}:${thread?.id ?? 'main'}`, messages.length, scrollRef)
-
-  // the thread object changes only when something in it changes (reuse-state)
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' })
-  }, [project.id, thread, messages.length, project.busy])
+  const conversation = `${project.id}:${thread?.id ?? 'main'}`
+  const follow = useFollowScroll(conversation, conversationNews(messages, thread))
+  const { hidden, more } = useMessageWindow(conversation, messages.length, follow.box)
 
   const media = thread && !project.demo ? threadMedia(project.id, thread) : []
 
@@ -147,7 +145,7 @@ export function Chat(props: Props) {
         )}
       </header>
 
-      <div className="chat-scroll" ref={scrollRef}>
+      <ChatScroll follow={follow}>
         {messages.length === 0 && (
           <p className="empty">Nenhum pedido ainda. Descreva o que o coordenador deve fazer em {project.name}.</p>
         )}
@@ -181,8 +179,7 @@ export function Chat(props: Props) {
             <Loader2 size={14} className="spin" /> O coordenador está pensando…
           </div>
         )}
-        <div ref={endRef} />
-      </div>
+      </ChatScroll>
 
       <QueuedMessages projectId={project.id} threadId={thread?.id} items={thread ? thread.queued : project.queued} running={thread?.state === 'running'} />
       <Composer
@@ -196,7 +193,10 @@ export function Chat(props: Props) {
         onMarked={props.onMarked}
         sending={props.sending}
         error={props.sendError}
-        onSend={props.onSend}
+        onSend={() => {
+          follow.toEnd()
+          props.onSend()
+        }}
         offline={offline}
         stop={offline ? undefined : stop}
         panels={props.loadout && { source: props.loadout, project, agent: thread?.agent ?? project.coordinator.agent, threadId: thread?.id }}
