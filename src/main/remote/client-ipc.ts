@@ -45,6 +45,7 @@ export function startClient({ engine, remote, getWin }: ClientIpcDeps): RemoteHo
     }
   })
   remote.onPaired(peer => hosts.adopt(peer, peer.address))
+  remote.onCalled((pub, ip) => hosts.calledFrom(pub, ip))
   const toWin = (channel: string, payload: unknown): void => {
     const win = getWin()
     if (win && !win.isDestroyed()) win.webContents.send(channel, payload)

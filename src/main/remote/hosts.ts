@@ -10,6 +10,7 @@ import { AddressSearch } from './address-search.ts'
 import type { Browse, BrowseHandle } from './browse.ts'
 import { HostAddresses } from './host-addresses.ts'
 import { pairWithHost } from './host-pair-client.ts'
+import { mutualDialAddress } from './mutual-peer.ts'
 import type { TrustStore } from './trust.ts'
 
 export const RETRY_MS = [1000, 2000, 4000, 8000, 16000, 30000]
@@ -289,6 +290,15 @@ export class RemoteHosts extends EventEmitter {
   /** A paired host announced itself: dial it where it says it is now. */
   private moved(h: DiscoveredHost): void {
     if (this.entries.has(h.machineId)) this.retryNow(h.machineId, h.address)
+  }
+
+  /** A paired host connected here: offline, it is dialed at that IP (LAN only); its key is still pinned. */
+  calledFrom(pub: string, remote: string): void {
+    for (const [id, e] of this.entries) {
+      if (e.device.pub !== pub || e.online) continue
+      const address = mutualDialAddress(remote, Number(e.address.split(':')[1]))
+      if (address) this.retryNow(id, address)
+    }
   }
 
   /** Remembers the (possibly new) address and retries at once unless already connected. */

@@ -24,6 +24,8 @@ export interface Remote {
   onGone(cb: (deviceId: string) => void): void
   /** called when a computer pairs with this machine's code both ways: it is to be dialed back */
   onPaired(cb: (peer: MutualPeer) => void): void
+  /** called when a trusted device authenticates, with the IP it connected from */
+  onCalled(cb: (pub: string, ip: string) => void): void
   stop(): Promise<void>
 }
 
@@ -33,6 +35,7 @@ export function startRemote(engine: Engine): Remote {
   const guard = readGuard({ userData: () => app.getPath('userData'), attachmentsRoot })
   const gone: ((deviceId: string) => void)[] = []
   const paired: ((peer: MutualPeer) => void)[] = []
+  const called: ((pub: string, ip: string) => void)[] = []
   const runner = hostRunner({
     desired: () => {
       const r = { ...DEFAULT_REMOTE, ...appSettings().remote }
@@ -51,6 +54,7 @@ export function startRemote(engine: Engine): Remote {
       guard,
       webRoot: () => phoneWebRoot(__dirname, !!process.env.ELECTRON_RENDERER_URL),
       onGone: id => { for (const cb of gone) cb(id) },
+      onClient: (pub, ip) => { for (const cb of called) cb(pub, ip) },
       onMutual: peer => { for (const cb of paired) cb(peer) }
     })
   })
@@ -64,6 +68,7 @@ export function startRemote(engine: Engine): Remote {
     status: runner.status,
     onGone: cb => { gone.push(cb) },
     onPaired: cb => { paired.push(cb) },
+    onCalled: cb => { called.push(cb) },
     async stop() {
       engine.off('change', sync)
       await runner.stop()

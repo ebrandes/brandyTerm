@@ -42,6 +42,8 @@ export interface HostDeps {
   webRoot?: WebRoot
   /** a device's last connection ended or it was revoked */
   onGone?: (deviceId: string) => void
+  /** a trusted device authenticated: its key and the IP it connected from */
+  onClient?: (pub: string, remote: string) => void
   /** a computer paired both ways: trust it as a host and dial it; absent: pairing is one way only */
   onMutual?: (peer: MutualPeer) => void
   /** where to dial the peer back, or null (default: a private IPv4 only, see mutualDialAddress) */
@@ -204,7 +206,7 @@ export class HostServer extends EventEmitter {
       if (first === null) {
         first = d
         if (isPair(d)) { pairing = true; this.pair(ws, sock, d as string, remote) }
-        else this.channel(ws, replaying(sock, d, cb => { forward = cb; for (const b of buffered.splice(0)) cb(b) }), idle)
+        else this.channel(ws, replaying(sock, d, cb => { forward = cb; for (const b of buffered.splice(0)) cb(b) }), idle, remote)
       } else if (forward) forward(d)
       else buffered.push(d)
     })
@@ -227,7 +229,7 @@ export class HostServer extends EventEmitter {
     if (res.paired) this.emit('change')
   }
 
-  private channel(ws: WebSocket, sock: Socket, idle: ReturnType<typeof setTimeout>): void {
+  private channel(ws: WebSocket, sock: Socket, idle: ReturnType<typeof setTimeout>, remote: string): void {
     const trust = this.deps.trust
     clearTimeout(idle) // acceptChannel has its own handshake timeout
     const trusted = (pub: Uint8Array): boolean => !!trust.get(toB64(pub), 'client')
@@ -253,6 +255,7 @@ export class HostServer extends EventEmitter {
         this.emit('change')
       })
       trust.touch(ch.peerPub, entry.since)
+      this.deps.onClient?.(ch.peerPub, remote)
       // the client starts from the current state, not from the next change
       ch.push('state', filterState(this.deps.state()))
       this.emit('change')
