@@ -1,0 +1,10 @@
+/* Cores dos ícones de projeto (components/ProjectIcon.tsx): uma versão para fundo escuro, outra para claro. */
+:root {
+  --proj-1: #8fb4ff; --proj-2: #b9a3ff; --proj-3: #f29ac6; --proj-4: #ff9d8a;
+  --proj-5: #f2b866; --proj-6: #a9d46f; --proj-7: #5fd3a8; --proj-8: #62cbe6;
+}
+
+:root[data-theme='papel'], :root[data-theme='claro'] {
+  --proj-1: #2f62c4; --proj-2: #6b4bc4; --proj-3: #b03a7a; --proj-4: #bc4230;
+  --proj-5: #935800; --proj-6: #4d7314; --proj-7: #0f7655; --proj-8: #0d6f89;
+}

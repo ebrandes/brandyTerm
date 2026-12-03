@@ -1,7 +1,8 @@
 import { memo, useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { Archive, Copy, Eraser, Folder, FolderOpen, Pencil, ShieldCheck, Trash2, X } from 'lucide-react'
+import { Archive, Copy, Eraser, FolderOpen, Pencil, ShieldCheck, Trash2, X } from 'lucide-react'
 import type { Project } from '../types'
 import { ProjectStatusDot } from './ProjectStatusDot'
+import { ProjectIcon } from './ProjectIcon'
 import { ProjectContextMenu, type MenuItem } from './ProjectContextMenu'
 import { busyReason } from '../../../shared/project-busy.ts'
 import { copyablePath, folderOs, revealLabel } from '../../../shared/project-menu-labels.ts'
@@ -113,7 +114,7 @@ function Row({ project: p, active, lastSeen, onSelect, onAsk }: Props) {
     <div className={`project-item${active ? ' active' : ''}${menu ? ' menu-open' : ''}`} onContextMenu={editing ? undefined : onContextMenu}>
       {editing ? (
         <div className="project-main project-rename">
-          <Folder size={15} />
+          <ProjectIcon id={p.id} />
           <input
             className={invalid ? 'invalid' : undefined}
             value={draft}
@@ -145,7 +146,7 @@ function Row({ project: p, active, lastSeen, onSelect, onAsk }: Props) {
           aria-expanded={!!menu}
           title={p.path ?? 'Projeto de demonstração'}
         >
-          <Folder size={15} />
+          <ProjectIcon id={p.id} />
           <span className="project-name">{p.name}</span>
           {p.demo && <span className="tag">demo</span>}
           {p.allowAll && (

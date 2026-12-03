@@ -33,6 +33,7 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 .project-allow { display: flex; color: var(--yellow); }
 .project-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); opacity: 0; background: var(--card-hi); }
+.project-main svg.project-icon { opacity: 1; }
 .project-item:hover .project-x, .project-x:focus-visible { opacity: 1; }
 .project-x:hover { color: var(--text); }
 .tag { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; padding: 1px 6px; border-radius: 5px; background: var(--card-hi); color: var(--faint); }
