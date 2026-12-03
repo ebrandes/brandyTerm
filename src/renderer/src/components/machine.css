@@ -1,4 +1,4 @@
-/* Machine groups, chip and "Acesso remoto" panel */
+/* Machine groups and chip */
 .machine-chip { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; margin-left: 10px; padding: 2px 8px; border: 1px solid var(--line-hi); border-radius: 999px; font-size: 11.5px; font-weight: 500; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
 .machine-chip.remote { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
 
@@ -13,41 +13,3 @@
 .composer.offline textarea { cursor: not-allowed; }
 
 .dot-err { background: var(--red); }
-.rp-body { display: flex; flex-direction: column; gap: 10px; }
-.rp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
-.rp-row input, .rp-check input { accent-color: var(--accent); }
-.rp-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
-.rp-field input, .rp-found input { background: var(--card); border: 1px solid var(--line-hi); border-radius: 7px; padding: 6px 8px; color: var(--text); font-size: 12.5px; min-width: 0; }
-.rp-section { display: flex; flex-direction: column; gap: 6px; }
-.rp-section h4 { font-size: 11px; color: var(--faint); font-weight: 600; letter-spacing: .04em; }
-.rp-hint { font-size: 11px; line-height: 1.4; color: var(--faint); }
-.rp-error { font-size: 11.5px; color: var(--red); line-height: 1.35; }
-.rp-warn { font-size: 11px; line-height: 1.4; color: var(--amber); }
-.rp-btn { align-self: flex-start; padding: 6px 12px; border-radius: 8px; background: var(--card-hi); color: var(--text); font-size: 12.5px; }
-.rp-btn:hover:not(:disabled) { background: var(--accent-soft); }
-.rp-btn:disabled { opacity: .4; }
-.rp-btn.sm { padding: 5px 9px; }
-.rp-link { font-size: 11.5px; color: var(--muted); padding: 2px 4px; }
-.rp-link:hover { color: var(--text); }
-.rp-link.danger:hover { color: var(--red); }
-
-.rp-code-box { display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid var(--accent-line); border-radius: 10px; background: var(--accent-soft); }
-.rp-code { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; gap: 2px 14px; font-size: 20px; font-weight: 650; letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--text); }
-.rp-code span { white-space: nowrap; }
-.rp-code-box .rp-hint { text-align: center; color: var(--muted); }
-.rp-code-foot { display: flex; align-items: center; justify-content: space-between; }
-.rp-count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
-
-.rp-found { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.rp-found-name { flex: 1 1 100%; display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text); }
-.rp-found input { flex: 1; width: 0; }
-.rp-found .rp-error, .rp-found .rp-warn { flex: 1 1 100%; }
-
-.rp-device { display: flex; align-items: flex-start; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
-.rp-device-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.rp-device-name { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rp-qr { width: 100%; max-width: 240px; align-self: center; border-radius: 8px; }
-.rp-typed { grid-template-columns: auto; font-size: 24px; letter-spacing: .2em; }
-.rp-device-sub { font-size: 11px; color: var(--faint); }
-.rp-check { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--faint); margin-top: 2px; }
-.rp-check input:disabled { cursor: not-allowed; }

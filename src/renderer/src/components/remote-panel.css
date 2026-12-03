@@ -1,0 +1,89 @@
+/* "Acesso remoto" in the sidebar: header switch, machine line, pairing and one-line lists */
+.rp-switch { appearance: none; position: relative; flex: none; width: 26px; height: 15px; margin: 0 2px; border-radius: 999px; background: var(--card-hi); border: 1px solid var(--line-hi); cursor: pointer; }
+.rp-switch::after { content: ''; position: absolute; top: 1px; left: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+.rp-switch:checked { background: var(--accent); border-color: var(--accent); }
+.rp-switch:checked::after { transform: translateX(11px); background: var(--on-accent); }
+
+/* a narrow sidebar keeps the whole title: the dot and the switch already tell the state */
+.side-sec-head:has(.rp-switch) { container-type: inline-size; }
+@container (max-width: 235px) { .rp-state { display: none; } }
+
+.rp-body { display: flex; flex-direction: column; gap: 8px; }
+.rp-error { font-size: 11.5px; color: var(--red); line-height: 1.35; overflow-wrap: anywhere; }
+.rp-warn { font-size: 11px; line-height: 1.4; color: var(--amber); }
+.rp-hint { font-size: 11px; line-height: 1.4; color: var(--faint); }
+
+.rp-machine { display: flex; align-items: center; gap: 7px; height: 28px; color: var(--faint); }
+.rp-machine svg { flex: none; }
+.rp-name { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text); text-align: left; }
+.rp-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-name svg { color: var(--faint); opacity: 0; }
+.rp-name:hover svg, .rp-name:focus-visible svg { opacity: 1; }
+.rp-machine input, .rp-found input, .rp-field { min-width: 0; background: var(--card); border: 1px solid var(--line-hi); border-radius: 7px; padding: 4px 8px; color: var(--text); font-size: 12.5px; }
+.rp-machine input { flex: 1; margin-right: 3px; padding-left: 6px; }
+
+.rp-pair { display: flex; flex-direction: column; gap: 6px; }
+.rp-pair-bar { position: relative; display: flex; align-items: center; gap: 6px; }
+.rp-btn { flex: none; padding: 5px 10px; border-radius: 8px; background: var(--card-hi); color: var(--text); font-size: 12.5px; }
+.rp-btn:hover:not(:disabled) { background: var(--accent-soft); }
+.rp-btn:disabled { opacity: .4; }
+.rp-pair-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.rp-flip { transform: rotate(180deg); }
+.rp-help { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; color: var(--faint); cursor: help; }
+.rp-help:hover, .rp-help:focus-visible { color: var(--text); background: var(--card); }
+.rp-tip { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; padding: 8px 10px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line-hi); box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 35%, transparent); font-size: 11.5px; line-height: 1.45; color: var(--text-soft); visibility: hidden; pointer-events: none; }
+.rp-help:hover + .rp-tip, .rp-help:focus + .rp-tip { visibility: visible; }
+.rp-menu { display: flex; flex-direction: column; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+.rp-menu button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; color: var(--text); text-align: left; }
+.rp-menu button:hover { background: var(--card-hi); }
+.rp-menu svg { flex: none; color: var(--muted); }
+.rp-menu small { margin-left: auto; font-size: 11px; color: var(--faint); }
+
+.rp-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: 6px; }
+.rp-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.rp-list-head h4 { margin: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.rp-badge { min-width: 17px; padding: 0 5px; border-radius: 999px; background: var(--card-hi); font-size: 10.5px; line-height: 17px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rp-empty { font-size: 11px; color: var(--faint); }
+.rp-group { margin: 4px 0 1px; font-size: 10.5px; font-weight: 400; color: var(--faint); }
+
+.rp-item { border-radius: 7px; }
+.rp-line { width: 100%; height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 6px; margin: 0; border-radius: 7px; color: var(--faint); text-align: left; }
+.rp-line > svg { flex: none; }
+.rp-item:hover > .rp-line, .rp-item:focus-within > .rp-line, .rp-item.open > .rp-line { background: var(--card); }
+.rp-line-btn { cursor: pointer; }
+.rp-item-name { flex: 1; min-width: 40px; font-size: 12.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-meta { flex: 0 1 auto; max-width: 45%; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-hover-word { flex: none; font-size: 11.5px; color: var(--accent); opacity: 0; }
+.rp-item:hover .rp-hover-word, .rp-item:focus-within .rp-hover-word, .rp-item.open .rp-hover-word { opacity: 1; }
+.rp-dot-hollow { border: 1px solid var(--faint); }
+
+/* collapsed to nothing rather than removed, so the keyboard still reaches them */
+.rp-acts { flex: none; display: flex; align-items: center; margin-right: -4px; }
+.rp-act { width: 0; height: 22px; display: grid; place-items: center; overflow: hidden; opacity: 0; border-radius: 6px; color: var(--muted); }
+.rp-act[aria-pressed='true'] { width: 22px; opacity: 1; color: var(--accent); }
+.rp-item:hover .rp-act, .rp-item:focus-within .rp-act { width: 22px; opacity: 1; }
+.rp-item:hover .rp-act:disabled, .rp-item:focus-within .rp-act:disabled { opacity: .35; cursor: not-allowed; }
+.rp-act:hover:not(:disabled) { background: var(--card-hi); color: var(--text); }
+.rp-act[aria-pressed='true']:hover:not(:disabled) { color: var(--accent); }
+.rp-act.danger:hover { color: var(--red); }
+.rp-item:hover .rp-meta, .rp-item:focus-within .rp-meta { display: none; }
+
+.rp-found { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.rp-item .rp-found { padding: 4px 0 6px; }
+.rp-found input { flex: 1; width: 0; }
+.rp-found .rp-error, .rp-found .rp-warn { flex: 1 1 100%; }
+.rp-disclose { width: 100%; text-align: left; color: var(--faint); }
+.rp-disclose:hover h4 { color: var(--text); }
+.rp-turn { transform: rotate(90deg); }
+.rp-open { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+
+.rp-code-box { display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid var(--accent-line); border-radius: 10px; background: var(--accent-soft); }
+.rp-code { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; gap: 2px 14px; font-size: 20px; font-weight: 650; letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--text); }
+.rp-code span { white-space: nowrap; }
+.rp-code-box .rp-hint { text-align: center; color: var(--muted); }
+.rp-code-foot { display: flex; align-items: center; justify-content: space-between; }
+.rp-count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.rp-link { font-size: 11.5px; color: var(--muted); padding: 2px 4px; }
+.rp-link:hover { color: var(--text); }
+.rp-qr { width: 100%; max-width: 240px; align-self: center; border-radius: 8px; }
+.rp-typed { grid-template-columns: auto; font-size: 24px; letter-spacing: .2em; }

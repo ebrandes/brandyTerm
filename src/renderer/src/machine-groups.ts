@@ -81,5 +81,32 @@ export function lastSeenLabel(iso: string | undefined, now: Date = new Date()): 
   return `${day} ${hhmm(d)}`
 }
 
+/** The same on a device row, where the name needs the room: "14:05", "03/11" or "nunca" */
+export function lastSeenShort(iso: string | undefined, now: Date = new Date()): string {
+  const full = lastSeenLabel(iso, now)
+  if (full === 'nunca conectou') return 'nunca'
+  const [day, time] = full.split(' ')
+  return day === 'hoje' ? time : day
+}
+
+export interface DeviceLink {
+  state: 'online' | 'offline' | 'unknown'
+  title: string
+}
+
+/** The dot of a paired device: only a machine this one dials has a live state; the rest, when it last connected. */
+export function deviceLink(d: { machineId: string; lastSeen?: string }, hosts: RemoteHostInfo[]): DeviceLink {
+  const h = hosts.find((x) => x.machine.id === d.machineId)
+  if (!h) return { state: 'unknown', title: `última conexão: ${lastSeenLabel(d.lastSeen)}` }
+  return h.online ? { state: 'online', title: 'online' } : { state: 'offline', title: offlineLabel(h.since) }
+}
+
+/** The last folder of a path, enough to tell it apart on one line (the whole path stays in the tooltip). */
+export function shortDir(dir: string): string {
+  const sep = dir.includes('\\') ? '\\' : '/'
+  const parts = dir.split(sep).filter(Boolean)
+  return parts.length > 2 ? `…${sep}${parts[parts.length - 1]}` : dir
+}
+
 /** Trust is directional: client controls this machine, host is controlled by it. */
 export const roleLabel = (role: TrustRole): string => (role === 'client' ? 'Controla esta máquina' : 'Esta máquina controla')

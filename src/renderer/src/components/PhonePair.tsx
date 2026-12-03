@@ -1,10 +1,8 @@
-// "Parear celular": the QR with the page address, plus the characters typed on the phone.
+// The phone's pairing code: the QR with the page address, plus the characters typed on the phone.
 import { useMemo } from 'react'
 import qrcode from 'qrcode-generator'
 import type { PhonePairing } from '../../../shared/remote/machine.ts'
 import { clock } from '../machine-groups'
-import { api } from '../api'
-import { usePairingWindow } from './use-pairing-window'
 
 const PHONE_WARNING =
   'O celular pareado vê os projetos desta máquina, manda mensagens às threads e aprova comandos. A página vai por HTTP: use só numa rede em que você confia.'
@@ -32,25 +30,17 @@ function Qr({ text }: { text: string }) {
   )
 }
 
-export function PhonePair() {
-  const { shown, left, error, start, cancel } = usePairingWindow<PhonePairing>(() => api.remote.openPhonePairing())
+export function PhoneCode({ shown, left, onClose }: { shown: PhonePairing; left: number; onClose: () => void }) {
   return (
-    <div className="rp-section">
-      {shown ? (
-        <div className="rp-code-box">
-          <Qr text={shown.url} />
-          <p className="rp-hint">Leia o QR com a câmera do celular, na mesma rede ({shown.address}), e digite:</p>
-          <div className="rp-code rp-typed" aria-label="Código a digitar no celular"><span>{shown.typed}</span></div>
-          <p className="rp-warn" role="note">{PHONE_WARNING}</p>
-          <div className="rp-code-foot">
-            <span className="rp-count">{clock(left)}</span>
-            <button className="rp-link" onClick={cancel}>Fechar</button>
-          </div>
-        </div>
-      ) : (
-        <button className="rp-btn" onClick={() => void start()}>Parear celular</button>
-      )}
-      {error && <p className="rp-error">{error}</p>}
+    <div className="rp-code-box">
+      <Qr text={shown.url} />
+      <p className="rp-hint">Leia o QR com a câmera do celular, na mesma rede ({shown.address}), e digite:</p>
+      <div className="rp-code rp-typed" aria-label="Código a digitar no celular"><span>{shown.typed}</span></div>
+      <p className="rp-warn" role="note">{PHONE_WARNING}</p>
+      <div className="rp-code-foot">
+        <span className="rp-count">{clock(left)}</span>
+        <button className="rp-link" onClick={onClose}>Fechar</button>
+      </div>
     </div>
   )
 }

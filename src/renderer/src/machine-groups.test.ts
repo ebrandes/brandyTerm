@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   clock, groupProjects, groupTitle, lastSeenLabel, offlineLabel, roleLabel, secondsLeft, showGroups, showRemoteToggle,
-  terminalAccess
+  terminalAccess, deviceLink, shortDir, lastSeenShort
 } from './machine-groups.ts'
 import type { Project } from '../../shared/types.ts'
 import type { RemoteHostInfo } from '../../shared/remote/machine.ts'
@@ -62,6 +62,27 @@ test('lastSeenLabel', () => {
   assert.equal(lastSeenLabel(new Date(2026, 10, 25, 8, 7).toISOString(), now), 'hoje 08:07')
   assert.equal(lastSeenLabel(new Date(2026, 10, 3, 8, 7).toISOString(), now), '03/11 08:07')
   assert.equal(lastSeenLabel(undefined, now), 'nunca conectou')
+})
+
+test('deviceLink: a machine this one dials shows its state; the others only the last connection', () => {
+  const since = new Date(2026, 10, 25, 9, 5).toISOString()
+  assert.deepEqual(deviceLink({ machineId: 'a' }, [host('a')]), { state: 'online', title: 'online' })
+  assert.deepEqual(deviceLink({ machineId: 'a' }, [host('a', false, since)]), { state: 'offline', title: 'offline desde 09:05' })
+  assert.deepEqual(deviceLink({ machineId: 'b' }, [host('a')]), { state: 'unknown', title: 'última conexão: nunca conectou' })
+})
+
+test('lastSeenShort fits a row: the hour today, the day before that', () => {
+  const now = new Date(2026, 11, 3, 15, 0)
+  assert.equal(lastSeenShort(new Date(2026, 11, 3, 9, 5).toISOString(), now), '09:05')
+  assert.equal(lastSeenShort(new Date(2026, 10, 28, 15, 40).toISOString(), now), '28/11')
+  assert.equal(lastSeenShort(undefined, now), 'nunca')
+})
+
+test('shortDir keeps the last folder, in the owner spelling', () => {
+  assert.equal(shortDir('/Users/ana/Documentos/relatorios'), '…/relatorios')
+  assert.equal(shortDir('C:\\Users\\ana\\fotos'), '…\\fotos')
+  assert.equal(shortDir('/srv/dados'), '/srv/dados')
+  assert.equal(shortDir('/'), '/')
 })
 
 test('roleLabel', () => {

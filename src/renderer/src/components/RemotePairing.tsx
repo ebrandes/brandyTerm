@@ -1,108 +1,71 @@
-import { useEffect, useState } from 'react'
-import type { DiscoveredHost } from '../../../shared/remote/machine.ts'
-import { OsIcon } from './MachineChip'
+import { useState } from 'react'
+import { ChevronDown, CircleHelp, Monitor, Plus, Smartphone } from 'lucide-react'
+import type { PhonePairing } from '../../../shared/remote/machine.ts'
 import { clock } from '../machine-groups'
 import { api } from '../api'
-import { errorText } from '../notice'
-import { PhonePair } from './PhonePair'
+import { PhoneCode } from './PhonePair'
+import { PairWarning } from './PairWarning'
 import { usePairingWindow } from './use-pairing-window'
 
-/** what pairing gives away, shown wherever a code is shown or typed */
-const PAIR_WARNING =
-  'O aparelho pareado pode mandar mensagens, rodar comandos e ler arquivos dos projetos visíveis desta máquina. Pareie só computadores seus.'
+const HELP =
+  'Parear dois computadores vale nos dois sentidos: cada um vê e comanda os projetos visíveis do outro, e o Acesso remoto fica ligado nos dois. O celular só controla.'
 
-function PairWarning() {
-  return <p className="rp-warn" role="note">{PAIR_WARNING}</p>
-}
-
-/** This machine's pairing code (2 minutes), closed when it runs out or the panel goes away. */
-function NewPairing() {
-  const { shown: code, left, error, start, cancel } = usePairingWindow(() => api.remote.openPairing())
-
+function ComputerCode({ code, left, onClose }: { code: string; left: number; onClose: () => void }) {
   return (
-    <div className="rp-section">
-      {code ? (
-        <div className="rp-code-box">
-          <div className="rp-code" aria-label="Código de pareamento">
-            {code.split('-').map((g, i) => <span key={i}>{g}</span>)}
-          </div>
-          <p className="rp-hint">Digite este código no outro computador</p>
-          <PairWarning />
-          <div className="rp-code-foot">
-            <span className="rp-count">{clock(left)}</span>
-            <button className="rp-link" onClick={cancel}>Cancelar</button>
-          </div>
-        </div>
-      ) : (
-        <button className="rp-btn" onClick={() => void start()}>Parear novo aparelho</button>
-      )}
-      {error && <p className="rp-error">{error}</p>}
+    <div className="rp-code-box">
+      <div className="rp-code" aria-label="Código de pareamento">
+        {code.split('-').map((g, i) => <span key={i}>{g}</span>)}
+      </div>
+      <p className="rp-hint">Digite este código no outro computador</p>
+      <PairWarning />
+      <div className="rp-code-foot">
+        <span className="rp-count">{clock(left)}</span>
+        <button className="rp-link" onClick={onClose}>Cancelar</button>
+      </div>
     </div>
   )
 }
 
-function Discovered({ h }: { h: DiscoveredHost }) {
-  const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  const pair = async () => {
-    setBusy(true)
-    setError(undefined)
-    try {
-      await api.remote.pair({ address: h.address, code: code.trim() })
-      setCode('')
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <form className="rp-found" onSubmit={(e) => { e.preventDefault(); if (code.trim() && !busy) void pair() }}>
-      <span className="rp-found-name"><OsIcon os={h.os} /> {h.name}</span>
-      <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Código" aria-label={`Código de ${h.name}`} autoCapitalize="characters" spellCheck={false} autoComplete="off" maxLength={19} />
-      <button type="submit" className="rp-btn sm" disabled={busy || !code.trim()}>Parear</button>
-      {code.trim() && <PairWarning />}
-      {error && <p className="rp-error">{error}</p>}
-    </form>
-  )
-}
-
-/** Both ends of pairing: this machine's code, and the computers on the network that are waiting for one. */
+/** One "Parear" button for both kinds of device, with the explanation behind the "?". */
 export function RemotePairing() {
-  const [found, setFound] = useState<DiscoveredHost[]>([])
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let alive = true
-    // mDNS runs only while this list is open (the polling below keeps it alive; the main stops it if it stops)
-    void api.remote.discover(true).catch(() => alive && setFailed(true))
-    const load = () =>
-      void api.remote.discovered().then((d) => {
-        if (!alive) return
-        setFound(d)
-        setFailed(false)
-      }).catch(() => alive && setFailed(true))
-    load()
-    const t = setInterval(load, 3000)
-    return () => {
-      alive = false
-      clearInterval(t)
-      void api.remote.discover(false).catch(() => {})
-    }
-  }, [])
+  const phone = usePairingWindow<PhonePairing>(() => api.remote.openPhonePairing())
+  const computer = usePairingWindow(() => api.remote.openPairing())
+  const [choosing, setChoosing] = useState(false)
+  const pick = (start: () => Promise<void>) => {
+    setChoosing(false)
+    void start()
+  }
+  const error = phone.error ?? computer.error
   return (
-    <>
-      <p className="rp-hint">
-        Parear dois computadores vale nos dois sentidos: cada um vê e comanda os projetos visíveis do outro, e o Acesso remoto fica ligado nos dois. O celular só controla.
-      </p>
-      <PhonePair />
-      <NewPairing />
-      <div className="rp-section">
-        <h4>Computadores na rede</h4>
-        {failed && <p className="rp-error">Não foi possível procurar computadores na rede.</p>}
-        {!failed && found.length === 0 && <p className="rp-hint">Nenhum computador encontrado.</p>}
-        {found.map((h) => <Discovered key={h.machineId} h={h} />)}
+    <div className="rp-pair" onKeyDown={(e) => e.key === 'Escape' && setChoosing(false)}>
+      <div className="rp-pair-bar">
+        <button className="rp-btn rp-pair-btn" onClick={() => setChoosing((v) => !v)} aria-expanded={choosing}>
+          <Plus size={13} />
+          Parear
+          <ChevronDown size={12} className={choosing ? 'rp-flip' : undefined} />
+        </button>
+        <button className="rp-help" aria-label="Como funciona o pareamento" aria-describedby="rp-help-tip">
+          <CircleHelp size={14} />
+        </button>
+        <span className="rp-tip" role="tooltip" id="rp-help-tip">{HELP}</span>
       </div>
-    </>
+      {choosing && (
+        <div className="rp-menu">
+          <button onClick={() => pick(phone.start)}>
+            <Smartphone size={13} />
+            <span>Celular</span>
+            <small>QR code</small>
+          </button>
+          <button onClick={() => pick(computer.start)}>
+            <Monitor size={13} />
+            <span>Computador</span>
+            <small>código</small>
+          </button>
+        </div>
+      )}
+      {phone.shown && <PhoneCode shown={phone.shown} left={phone.left} onClose={phone.cancel} />}
+      {computer.shown && <ComputerCode code={computer.shown} left={computer.left} onClose={computer.cancel} />}
+      {error && <p className="rp-error">{error}</p>}
+    </div>
   )
 }

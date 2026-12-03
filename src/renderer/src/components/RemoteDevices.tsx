@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { TrustedDevice } from '../../../shared/remote/machine.ts'
-import { lastSeenLabel, roleLabel } from '../machine-groups'
+import { deviceLink } from '../machine-groups'
 import { api } from '../api'
 import { report } from '../notice'
-import { OsIcon } from './MachineChip'
+import { RemoteDeviceRow } from './RemoteDeviceRow'
+import { RemoteList } from './RemoteList'
+import { useRemoteHosts } from './use-remote-hosts'
 
 const TERMINAL_WARNING =
   'Liberar o terminal dá a este celular um shell completo neste computador, sem pedir aprovação a cada comando. Ele alcança qualquer arquivo seu, inclusive pastas escondidas do acesso remoto. Liberar?'
@@ -12,6 +14,7 @@ const TERMINAL_WARNING =
 export function RemoteDevices() {
   const [devices, setDevices] = useState<TrustedDevice[]>([])
   const [failed, setFailed] = useState(false)
+  const hosts = useRemoteHosts()
   useEffect(() => {
     let alive = true
     const load = () =>
@@ -48,45 +51,19 @@ export function RemoteDevices() {
     }
   }
 
+  const groups = (['client', 'host'] as const)
+    .map((role) => ({ role, list: devices.filter((d) => d.role === role) }))
+    .filter((g) => g.list.length)
   return (
-    <div className="rp-section">
-      <h4>Aparelhos pareados</h4>
-      {failed && <p className="rp-error">Não foi possível ler os aparelhos pareados.</p>}
-      {!failed && devices.length === 0 && <p className="rp-hint">Nenhum aparelho pareado.</p>}
-      {devices.map((d) => (
-        <div key={`${d.role}:${d.pub}`} className="rp-device">
-          <div className="rp-device-main">
-            <span className="rp-device-name">
-              {d.os === 'phone' && <><OsIcon os="phone" /> </>}
-              {d.name}
-            </span>
-            <span className="rp-device-sub">
-              {roleLabel(d.role)} · {lastSeenLabel(d.lastSeen)}
-            </span>
-            {d.role === 'client' && d.os === 'phone' && (
-              <>
-                <label className="rp-check" title="Ver e controlar o navegador interno, com as sessões logadas nele">
-                  <input type="checkbox" checked={d.browser} onChange={(e) => void allow('setBrowser', d.pub, e.target.checked)} />
-                  Navegador
-                </label>
-                <label className="rp-check" title="Um shell completo nas pastas dos projetos">
-                  <input type="checkbox" checked={d.terminal} onChange={(e) => void allow('setTerminal', d.pub, e.target.checked)} />
-                  Terminal
-                </label>
-              </>
-            )}
-            {d.role === 'client' && d.os !== 'phone' && (
-              <label className="rp-check" title="Disponível numa próxima fase">
-                <input type="checkbox" checked={d.terminal} disabled />
-                Terminal remoto (em breve)
-              </label>
-            )}
-          </div>
-          <button className="rp-link danger" onClick={() => void remove(d)}>
-            Remover
-          </button>
+    <RemoteList title="Pareados" tip="Aparelhos pareados" count={devices.length} error={failed ? 'Não foi possível ler os aparelhos pareados.' : undefined}>
+      {groups.map((g) => (
+        <div key={g.role}>
+          <h5 className="rp-group">{g.role === 'client' ? 'Controlam esta máquina' : 'Esta máquina controla'}</h5>
+          {g.list.map((d) => (
+            <RemoteDeviceRow key={d.pub} device={d} link={deviceLink(d, hosts)} onAllow={(set, on) => void allow(set, d.pub, on)} onRemove={() => void remove(d)} />
+          ))}
         </div>
       ))}
-    </div>
+    </RemoteList>
   )
 }
