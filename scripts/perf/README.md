@@ -2,7 +2,11 @@
 
 Mede o app desta pasta (build de produção) numa instância separada, com `BRANDY_USER_DATA`
 temporário e dados sintéticos. Não lê os dados reais, não chama agentes e não toca no app aberto.
-Uma janela de teste aparece sem roubar o foco; não cubra nem minimize durante a execução.
+A instância roda escondida: nenhuma janela, nenhum foco tomado e, no macOS, nenhum ícone no Dock.
+Com `--show` a janela aparece (sem roubar o foco); aí não cubra nem minimize durante a execução.
+
+Tempos do modo escondido só se comparam entre si, nunca com medições feitas com janela (inclusive
+as antigas, sem o campo `hidden` no JSON). Um mesmo `--label` não mistura os dois modos.
 
 ```sh
 npm run perf -- --label antes                      # todos os cenários, 3 repetições (~17 min)
@@ -16,6 +20,22 @@ node scripts/perf-bench.ts /tmp/estado.json        # custo de stringify, clone e
 Resultados em `docs/analise/perf-data/<label>.json`: `median` (mediana das repetições),
 `p95` (de todas as amostras) e `runs` (mediana de cada repetição, que mostra o ruído).
 Na comparação, `melhor`/`pior` exige mais de 10% e repetições sem sobreposição.
+
+## Capturas de tela sem janela
+
+`BRANDY_HIDDEN=1` só vale junto com `BRANDY_USER_DATA` (o app do usuário não é afetado):
+
+```sh
+npm run build
+BRANDY_HIDDEN=1 BRANDY_USER_DATA=/tmp/brandy-shot \
+  "$(node scripts/perf/electron-bin.ts)" . --remote-debugging-port=9333
+```
+
+No macOS, `electron-bin.ts` devolve uma cópia do Electron que nunca aparece no Dock (com o binário
+normal o ícone pisca na abertura).
+
+A captura sai por `Page.captureScreenshot` na porta escolhida (ou por `BRANDY_PERF_SHOTS`, com
+`BRANDY_PERF=1`). Encerre só o processo que você abriu.
 
 ## Cenários
 

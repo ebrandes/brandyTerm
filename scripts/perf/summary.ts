@@ -47,7 +47,7 @@ export function verdict(a: Summary, b: Summary): 'melhor' | 'pior' | '~' {
   return Math.min(...b.runs) > Math.max(...a.runs) ? 'pior' : '~'
 }
 
-type Result = { label: string; scenarios: Record<string, Record<string, Summary>> }
+type Result = { label: string; hidden?: boolean; scenarios: Record<string, Record<string, Summary>> }
 
 const show = (n: number) => (Math.abs(n) >= 100 ? n.toFixed(0) : Math.abs(n) >= 10 ? n.toFixed(1) : n.toFixed(2))
 
@@ -73,5 +73,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const [a, b] = args.filter((x) => !x.startsWith('--'))
   if (!a || !b) throw new Error('uso: npm run perf:compare -- <antes> <depois> [--changed]')
   const read = (label: string) => JSON.parse(readFileSync(join(dir, `${label}.json`), 'utf8')) as Result
-  console.log(compare(read(a), read(b), only))
+  const [before, after] = [read(a), read(b)]
+  if (!!before.hidden !== !!after.hidden) console.warn('aviso: uma medição foi escondida e a outra com janela; os tempos não se comparam')
+  console.log(compare(before, after, only))
 }

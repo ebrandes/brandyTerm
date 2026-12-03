@@ -2,6 +2,7 @@
 // the largest history and N threads that stream events like running ones. No agent is started.
 // BRANDY_PERF_LOAD=<threads>, BRANDY_PERF_LOAD_AFTER=<s>, BRANDY_PERF_HIDE_AFTER=<s> (hides for 30s),
 // BRANDY_PERF_SHOTS=<s,s,...> (window screenshots into userData), BRANDY_PERF_QUIT_AFTER=<s>.
+// With BRANDY_HIDDEN=1 (hidden.ts) the window never shows; hiding it then only holds the state pushes.
 import { app, type BrowserWindow } from 'electron'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

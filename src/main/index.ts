@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeImage, protocol, shell } from 'electron'
+import { app, BrowserWindow, nativeImage, powerSaveBlocker, protocol, shell } from 'electron'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Engine } from './engine.ts'
@@ -52,6 +52,7 @@ import { registerLogsIpc } from './logs-ipc.ts'
 import { startNotifications } from './notify/index.ts'
 import { perfFlush, perfMark, perfOn, perfPush, perfScenario, perfSwitches, perfWindow, startPerf } from './perf.ts'
 import { startPerfLoad } from './perf-load.ts'
+import { hiddenOn, hideApp, keepHidden } from './hidden.ts'
 import { createStatePush } from './state-push.ts'
 import { loadWindowTheme } from './window-theme.ts'
 import { registerWindowThemeIpc } from './window-theme-ipc.ts'
@@ -84,6 +85,7 @@ const pushState = statePush.push
 // paints no frames then. It has to be set before the app is ready, so it can't wait for remote access to be turned on
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 perfSwitches()
+hideApp(app, powerSaveBlocker)
 
 /** the renderer's theme, kept for the colors the window has before the page paints */
 const themeFile = (): string => join(app.getPath('userData'), 'window-theme.json')
@@ -107,10 +109,12 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      ...(hiddenOn ? { backgroundThrottling: false } : {})
     }
   })
 
+  if (hiddenOn) keepHidden(win)
   perfWindow(win)
   win.once('ready-to-show', () => {
     perfMark('ready-to-show')
@@ -256,7 +260,7 @@ app.whenReady().then(async () => {
   const icon = iconPath()
   startNotifications({ engine, hosts, getWin: () => win, createWindow, icon })
   bindIpc(registry)
-  if (isMac && icon) app.dock?.setIcon(nativeImage.createFromPath(icon))
+  if (isMac && icon && !hiddenOn) app.dock?.setIcon(nativeImage.createFromPath(icon))
   createWindow()
   perfMark('createWindow')
   app.on('activate', () => {

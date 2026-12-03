@@ -10,6 +10,7 @@ import { ruleOf } from '../rpc/channels.ts'
 import { diagLog } from '../diag-log.ts'
 import { createNotifications } from './service.ts'
 import { setUpWindowsToasts } from './windows.ts'
+import { hiddenOn } from '../hidden.ts'
 
 export interface NotifyWiring {
   engine: Engine
@@ -41,7 +42,7 @@ export function startNotifications({ engine, hosts, getWin, createWindow, icon }
   // a collected Notification loses its click handler; the latest ones stay referenced (Action Center)
   const kept: Notification[] = []
   const service = createNotifications({
-    enabled: () => appSettings().notifications !== false && Notification.isSupported(),
+    enabled: () => !hiddenOn && appSettings().notifications !== false && Notification.isSupported(),
     focused: () => {
       const win = getWin()
       return !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused()
