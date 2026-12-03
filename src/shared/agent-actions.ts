@@ -15,6 +15,19 @@ export interface AgentAction {
   hint?: string
 }
 
+/** what the machine that owns the CLIs tells the computers paired with it */
+export interface AgentActionReport {
+  /** the action running there, or the last one; null when there is none */
+  status: ActionStatus | null
+}
+
+/** `expect`: the command the user confirmed; the machine that runs refuses another one */
+export interface AgentActionRequest {
+  agent: string
+  kind: AgentActionKind
+  expect?: string
+}
+
 export interface AgentCommand {
   program: string
   args: string[]
@@ -32,10 +45,12 @@ export interface ActionStatus {
   /** last lines of the command's output */
   lines: string[]
   error?: string
+  /** set in the report to paired machines: tells one run from the next */
+  run?: number
 }
 
 export interface AgentActionsApi {
-  run(agent: string, kind: AgentActionKind): Promise<{ ok: boolean; error?: string }>
+  run(agent: string, kind: AgentActionKind, expect?: string): Promise<{ ok: boolean; error?: string }>
   cancel(): Promise<void>
   /** detects the agents again */
   recheck(): Promise<void>
@@ -83,14 +98,21 @@ const script = (program: string, flags: string[], text: string, note: string): A
 })
 
 const NPM = 'Precisa do Node.js e do npm. Instala o pacote oficial para o seu usuário.'
+const NPM_CLAUDE = 'Precisa do Node.js 22 ou mais novo e do npm. Instala o pacote oficial para o seu usuário.'
 const SELF = 'Usa o atualizador do próprio CLI. Threads abertas seguem na versão antiga.'
 const AGY = 'Baixa e executa o script oficial do Google, que também pode alterar o perfil do seu shell.'
 
 type Table = Partial<Record<AgentActionKind, (win: boolean) => AgentCommand>>
 
+/**
+ * Sources, checked on 2026-12-03 (each `update` also against the CLI's own `--help`):
+ * - Claude Code: https://code.claude.com/docs/en/setup (npm install, `claude update`)
+ * - Codex CLI: https://github.com/openai/codex#readme (npm install), `codex update --help`
+ * - Antigravity CLI: https://antigravity.google/docs/getting-started?tab=cli (install scripts), `agy --help`
+ */
 const COMMANDS: Record<string, Table> = {
   claude: {
-    install: () => plain('npm', ['install', '-g', '@anthropic-ai/claude-code@latest'], NPM),
+    install: () => plain('npm', ['install', '-g', '@anthropic-ai/claude-code@latest'], NPM_CLAUDE),
     update: () => plain('claude', ['update'], SELF)
   },
   codex: {

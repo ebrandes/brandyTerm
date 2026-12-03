@@ -100,7 +100,7 @@ const api: BrandyApi = {
     import: (a) => ipcRenderer.invoke('connectors:import', a)
   },
   agentActions: {
-    run: (agent, kind) => ipcRenderer.invoke('agents:action-run', { agent, kind }),
+    run: (agent, kind, expect) => ipcRenderer.invoke('agents:action-run', { agent, kind, expect }),
     cancel: () => ipcRenderer.invoke('agents:action-cancel'),
     recheck: () => ipcRenderer.invoke('agents:recheck'),
     onStatus: (cb) => listen('agents:action-status', cb)

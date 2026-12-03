@@ -1,15 +1,22 @@
-// The AGENTES panel's install and update buttons. This machine's window only: a paired machine
-// never gets to install anything here.
+// The AGENTES panel's install and update buttons, for this machine's window and the computers
+// paired with it. A phone is refused (remote/phone-policy.ts).
 import { app, type BrowserWindow } from 'electron'
-import { createActionRunner } from './agent-actions.ts'
+import { registerAgentActions } from './agent-actions-host.ts'
+import { refreshProcessPath } from './agent-path.ts'
 import { diagLog } from './diag-log.ts'
 import { registry } from './rpc/registry.ts'
-import { ruleOf } from './rpc/channels.ts'
-import type { AgentActionKind } from '../shared/agent-actions.ts'
+import type { AgentActionReport } from '../shared/agent-actions.ts'
 
-export function registerAgentActionsIpc(getWin: () => BrowserWindow | null, detect: () => Promise<void>): void {
-  const runner = createActionRunner({
-    after: detect,
+export interface AgentActionsEngine {
+  refreshAgents(): Promise<void>
+  setAgentAction(report: AgentActionReport): void
+}
+
+export function registerAgentActionsIpc(getWin: () => BrowserWindow | null, engine: AgentActionsEngine): void {
+  const dispose = registerAgentActions(registry, {
+    detect: () => engine.refreshAgents(),
+    refreshPath: () => refreshProcessPath(),
+    publish: (report) => engine.setAgentAction(report),
     onStatus: (status) => {
       if (status.state !== 'running')
         diagLog('agents', status.state === 'done' ? 'info' : 'warn', 'agent action finished', { agent: status.agent, kind: status.kind, error: status.error })
@@ -17,9 +24,5 @@ export function registerAgentActionsIpc(getWin: () => BrowserWindow | null, dete
       if (win && !win.isDestroyed()) win.webContents.send('agents:action-status', status)
     }
   })
-  // the caller names an agent and an action; the command itself comes from the fixed table
-  registry.add('agents:action-run', (a?: { agent: string; kind: AgentActionKind }) => runner.run(a?.agent ?? '', a?.kind as AgentActionKind), ruleOf('agents:action-run'))
-  registry.add('agents:action-cancel', () => runner.cancel(), ruleOf('agents:action-cancel'))
-  registry.add('agents:recheck', () => detect(), ruleOf('agents:recheck'))
-  app.once('before-quit', () => runner.cancel())
+  app.once('before-quit', dispose)
 }

@@ -39,6 +39,8 @@ export function filterState(s: AppState, home: string = homedir()): AppState {
     const list = s.userPlugins.list.filter(u => pluginVisible(u.id, paths)).map(({ source: _s, ...u }) => u)
     out.userPlugins = { ...s.userPlugins, list }
   }
+  // always there, idle or not: it is how a paired machine knows this version takes install and update
+  out.agentAction = s.agentAction ?? { status: null }
   if (s.connectors) {
     // only what the "Só em <máquina>" warning needs: no command, args, url, key names, projects or login cards.
     // The narrower shape (RemoteConnectorView) is what a client reads; AppState types the full one.

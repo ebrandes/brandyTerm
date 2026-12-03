@@ -5,11 +5,13 @@ interface Props {
   /** the app still does not find the CLI */
   missing: boolean
   onCancel: () => void
+  onRecheck: () => void
   onClose: () => void
 }
 
-export function AgentActionProgress({ status, missing, onCancel, onClose }: Props) {
+export function AgentActionProgress({ status, missing, onCancel, onRecheck, onClose }: Props) {
   const running = status.state === 'running'
+  const lost = status.state === 'done' && status.kind === 'install' && missing
   // a success needs no log; a failure shows enough to understand it
   const lines = status.state === 'done' ? [] : status.lines.slice(running ? -4 : -12)
   return (
@@ -19,10 +21,11 @@ export function AgentActionProgress({ status, missing, onCancel, onClose }: Prop
         {running && <span>rodando…</span>}
         {status.state === 'done' && (
           <span className="stop-done">
-            {status.kind === 'install' && missing ? 'terminou, mas o CLI não está no PATH do app: reinicie o BrandyTerm' : 'concluído'}
+            {lost ? 'terminou, mas o CLI ainda não foi encontrado' : 'concluído'}
           </span>
         )}
         {status.state === 'error' && <span className="stop-error">falhou: {status.error}</span>}
+        {lost && <button onClick={onRecheck}>Verificar de novo</button>}
         <button onClick={running ? onCancel : onClose}>{running ? 'Interromper' : 'Fechar'}</button>
       </div>
     </div>

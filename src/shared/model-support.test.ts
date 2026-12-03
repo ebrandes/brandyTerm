@@ -25,8 +25,13 @@ test('an old host offers nothing, a typed prefix included, and says to update it
   assert.equal(whyNot(old, undefined, 'claude', 'opus', 'high'), undefined)
 })
 
-test('a host without the CLI says so', () => {
-  assert.match(whyNot(host, 'Windows', 'codex')!, /Codex indisponível em Windows: não instalado/)
+test('a CLI found but not logged in keeps its own note, with nothing to install', () => {
+  const found = withPicks([agent('codex', { installed: false, found: true, loggedIn: false, note: 'sem login' })])
+  assert.equal(whyNot(found, 'Windows', 'codex'), 'Codex indisponível em Windows: sem login.')
+})
+
+test('a host without the CLI says so and points to Instalar', () => {
+  assert.match(whyNot(host, 'Windows', 'codex')!, /Codex indisponível em Windows: CLI não instalado, use Instalar no painel Agentes/)
   assert.match(sendProblem('!codex-max oi', false, undefined, host, 'Windows')!, /indisponível em Windows/)
 })
 

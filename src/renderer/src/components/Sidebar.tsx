@@ -143,7 +143,7 @@ export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugi
 
         <hr className="side-divider" />
 
-        <AgentsSection agents={agents} />
+        <AgentsSection agents={agents} machine={machine} viewing={viewed?.machine?.remote ? viewed.machine : undefined} />
 
         {(['plugin', 'tool'] as const).map((kind) => {
           const list = plugins.filter((p) => (p.kind ?? 'plugin') === kind)

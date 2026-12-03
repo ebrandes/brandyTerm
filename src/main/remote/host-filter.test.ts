@@ -41,7 +41,7 @@ test('filterState is an allowlist: plugins, the machine and any new field stay o
     secretTop: 'x'
   } as unknown as AppState
   const out = filterState(s)
-  assert.deepEqual(Object.keys(out).sort(), ['accounts', 'agents', 'plugins', 'projects', 'settings'])
+  assert.deepEqual(Object.keys(out).sort(), ['accounts', 'agentAction', 'agents', 'plugins', 'projects', 'settings'])
   assert.deepEqual(out.plugins, [])
   assert.ok(!JSON.stringify(out).includes('/Users/eu'))
   assert.ok(!JSON.stringify(out).includes('Mac do Eu'))

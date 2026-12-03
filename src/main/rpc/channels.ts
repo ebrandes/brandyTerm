@@ -119,9 +119,10 @@ export const RULES = {
   // the version and update notice of this machine's app
   'update:get': 'deny',
   'update:open-release': 'deny',
-  'agents:action-run': 'deny',
-  'agents:action-cancel': 'deny',
-  'agents:recheck': 'deny',
+  // a paired computer asks; this machine runs its own table's command (a phone is refused)
+  'agents:action-run': 'pass',
+  'agents:action-cancel': 'pass',
+  'agents:recheck': 'pass',
   'notify:view': 'deny',
   'notify:take-target': 'deny',
   // the internal browser holds this user's logins: only this machine's window drives it

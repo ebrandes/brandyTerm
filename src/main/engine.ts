@@ -27,6 +27,7 @@ import { pruneAnsweredAsks } from './coordinator-asks.ts'
 import { turnHost } from './coordinator-turn-host.ts'
 import { ADAPTERS } from './adapters/index.ts'
 import { withLatest, type LatestVersions } from './agent-latest.ts'
+import type { AgentActionReport } from '../shared/agent-actions.ts'
 import { agentsCacheFile, saveAgentsCache, startWithCache } from './agents-cache.ts'
 import { restoreProjects } from './restore.ts'
 import { archiveDirFor, archiveProjects } from './archive.ts'
@@ -101,6 +102,12 @@ export class Engine extends EventEmitter {
     this.state.agents = withPicks(withLatest(await Promise.all(Object.values(ADAPTERS).map((a) => a.detect())), this.latest))
     saveAgentsCache(agentsCacheFile(this.store.file), this.state.agents)
     this.touch()
+  }
+
+  /** progress for the paired machines: pushed to them, never saved */
+  setAgentAction(report: AgentActionReport): void {
+    this.state.agentAction = report
+    this.emit('change')
   }
 
   /** the published versions from the last check; agents detected later keep them */

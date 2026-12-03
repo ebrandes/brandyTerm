@@ -1,5 +1,6 @@
 // Which models and efforts the machine that runs a message takes. Pure: used by main and renderer.
 import { AGENT_NAMES, type AgentId, type AgentInfo, type Effort } from './types.ts'
+import { agentAction } from './agent-actions.ts'
 import { familiesOf, pickOf } from './model-choice.ts'
 import { EFFORT_WORD, MODEL_FAMILIES, parseModelPrefix, threadPrefix, type ModelPick } from './model-prefix.ts'
 
@@ -36,7 +37,11 @@ export function whyNot(agents: AgentInfo[], machine: string | undefined, agent: 
   // a version without the selector reports no list at all, and may read a prefix as plain text
   if (machine && !agents.some((a) => a.picks)) return `Atualize o BrandyTerm em ${machine}: a versão de lá não informa os modelos que aceita.`
   const info = agents.find((a) => a.id === agent)
-  if (!info?.installed) return `${AGENT_NAMES[agent]} indisponível${machine ? ` em ${machine}` : ''}: ${info?.note || 'não instalado'}.`
+  if (!info?.installed) {
+    // the same test that puts "Instalar" on the AGENTES panel
+    const missing = info && agentAction(info)?.kind === 'install'
+    return `${AGENT_NAMES[agent]} indisponível${machine ? ` em ${machine}` : ''}: ${missing ? 'CLI não instalado, use Instalar no painel Agentes' : info?.note || 'não instalado'}.`
+  }
   if (machine && !info.picks) return `${machine} ainda não confirmou os modelos do ${AGENT_NAMES[agent]}.`
   return unlisted(info, family, effort, machine)
 }

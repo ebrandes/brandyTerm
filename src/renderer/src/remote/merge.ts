@@ -13,7 +13,7 @@ export function mergeStates(local: AppState, remotes: RemoteEntry[]): AppState {
   const projects: Project[] = local.projects.map(p => ({ ...p, machine: { ...me, remote: false, online: true } }))
   for (const { info, state } of remotes) {
     if (!state) continue
-    const machine = { ...info.machine, remote: true, online: info.online, agents: state.agents, ...(info.since ? { since: info.since } : {}) }
+    const machine = { ...info.machine, remote: true, online: info.online, agents: state.agents, ...(state.agentAction ? { agentAction: state.agentAction } : {}), ...(info.since ? { since: info.since } : {}) }
     for (const p of state.projects) projects.push({ ...p, id: remoteId(info.machine.id, p.id), machine })
   }
   return { ...local, projects }

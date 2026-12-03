@@ -13,6 +13,7 @@ import type { AccountsState } from './account-types.ts'
 import type { AppSettings } from './app-settings.ts'
 import type { UsageCount, UsageRef } from './usage.ts'
 import type { MessageModel } from './model-prefix.ts'
+import type { AgentActionReport } from './agent-actions.ts'
 
 export type { CatalogItem, ProjectSkillsView, SkillRow, SkillsList } from './skills.ts'
 export type { AccountsState, ClaudeAccount, LimitWindow } from './account-types.ts'
@@ -288,7 +289,7 @@ export interface Project {
   /** the user archived the project: listed under "Arquivados" at the end of the sidebar (the folder is untouched) */
   archivedAt?: string
   /** the machine that owns it (`agents`: another one's), set only in the renderer's merged state */
-  machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string; agents?: AgentInfo[] }
+  machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string; agents?: AgentInfo[]; agentAction?: AgentActionReport }
 }
 
 /** One archived thread, as listed on demand by the board (no messages). */
@@ -387,14 +388,12 @@ export interface AppState {
   connectors?: ConnectorsState
   applyQueue?: ApplyQueueView
   general?: GeneralChatState
+  /** this machine's install or update, for paired machines; its presence says they may ask for one */
+  agentAction?: AgentActionReport
 }
 
 export const MAX_ACTIVE_THREADS = 4
 
 /** files per message */
 export const MAX_FILES = 12
-
-export function projectTokens(p: Project): number {
-  const all = [p.coordinator.usage, ...p.threads.map((t) => t.usage), ...(p.archived ? [p.archived.usage] : [])]
-  return all.reduce((n, u) => n + u.input + u.output, 0)
-}
+export { projectTokens } from './project-tokens.ts'

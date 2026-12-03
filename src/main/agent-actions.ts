@@ -111,7 +111,8 @@ export function createActionRunner({ onStatus, after, exec = spawnAction, resolv
       }
       if (!cli) {
         busy = false
-        return { ok: false, error: `${command.program} não encontrado no PATH` }
+        const node = command.program === 'npm' ? ': instale o Node.js nesse computador e tente de novo' : ''
+        return { ok: false, error: `${command.program} não encontrado no PATH${node}` }
       }
 
       let lines: string[] = []

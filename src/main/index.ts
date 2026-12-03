@@ -217,7 +217,7 @@ app.whenReady().then(async () => {
   registerSettingsIpc(engine, () => win)
   registerWindowThemeIpc({ file: themeFile(), getWin: () => win })
   registerUpdateIpc(() => win)
-  registerAgentActionsIpc(() => win, () => engine.refreshAgents())
+  registerAgentActionsIpc(() => win, engine)
   registerAgentLatest(engine)
   const browserPage = registerBrowserIpc({ getWin: () => win })
   if (remote) registerMirrorIpc(browserPage, remote)

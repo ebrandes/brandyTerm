@@ -4,6 +4,12 @@
 .agent-action.primary-action { color: var(--accent); border-color: var(--accent-line); }
 .agent-action:disabled { opacity: .4; cursor: default; }
 
+/* "não instalado" and the button do not fit beside "Antigravity": the status goes under the name */
+.side-body .agent-row.agent-off { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; }
+.agent-off > .agent-note { grid-area: 2 / 2; margin: 0; }
+.agent-off > .agent-action { grid-area: 1 / 3 / 3 / 4; }
+
+.agent-where { margin: 0 0 4px; font-size: 11.5px; color: var(--faint); overflow-wrap: anywhere; }
 .agent-box { margin: 2px 0 8px; padding: 8px 10px; border: 1px solid var(--line-hi); border-radius: 10px; }
 .agent-command { display: block; margin-top: 6px; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .agent-progress { margin: 2px 0 8px; }
