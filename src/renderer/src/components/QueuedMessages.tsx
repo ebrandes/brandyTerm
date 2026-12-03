@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Clock, Pencil, Send, TriangleAlert, X } from 'lucide-react'
 import type { QueuedMessage } from '../../../shared/queued-message.ts'
-import { parseModelPrefix } from '../../../shared/model-prefix.ts'
+import { sendProblem } from '../../../shared/model-support.ts'
+import type { ModelPickerProps } from './ModelPicker'
 import { MessageFiles } from './MessageFiles'
 import { api } from '../api'
 import { report } from '../notice'
@@ -14,16 +15,17 @@ interface Props {
   items?: QueuedMessage[]
   /** the thread is busy with something else: a message in line can interrupt it */
   running?: boolean
+  /** what the box of this conversation runs with: an edited `!model-effort` prefix is checked against it */
+  model?: ModelPickerProps
 }
 
-function Item({ item, projectId, threadId, running }: { item: QueuedMessage; projectId: string; threadId?: string; running?: boolean }) {
+function Item({ item, projectId, threadId, running, model }: Omit<Props, 'items'> & { item: QueuedMessage }) {
   const [editing, setEditing] = useState<string | null>(null)
   const ref = { projectId, threadId, id: item.id }
   const held = item.state === 'held'
   const canSave = !!editing?.trim() || !!item.attachments?.length
-  // the coordinator's queue reads the `!model-effort` prefix again when the message goes out
-  const prefix = !threadId && editing !== null ? parseModelPrefix(editing, !!item.attachments?.length) : undefined
-  const error = prefix?.kind === 'error' ? prefix.message : undefined
+  // the `!model-effort` prefix is read again when the message goes out
+  const error = model && editing !== null ? sendProblem(editing.trim(), !!item.attachments?.length, model.lockedAgent, model.agents, model.machine) : undefined
 
   const save = () => {
     if (editing === null || !canSave || error) return
@@ -94,12 +96,12 @@ function Item({ item, projectId, threadId, running }: { item: QueuedMessage; pro
 }
 
 /** Messages sent while the thread or the coordinator was busy, above the message box until delivered. */
-export function QueuedMessages({ projectId, threadId, items, running }: Props) {
+export function QueuedMessages({ items, ...props }: Props) {
   if (!items?.length) return null
   return (
     <ul className="qm" aria-label="Mensagens na fila">
       {items.map((item) => (
-        <Item key={item.id} item={item} projectId={projectId} threadId={threadId} running={running} />
+        <Item key={item.id} item={item} {...props} />
       ))}
     </ul>
   )

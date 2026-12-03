@@ -4,6 +4,8 @@ import type { Attachment, Message, Project, Thread } from '../shared/types.ts'
 import type { RunHandle } from './adapters/types.ts'
 import { enqueueMessage, nextQueued, putBack, takeBatch, takeQueued } from './message-queue.ts'
 import { firstPrompt } from './phases.ts'
+import { pickInLine } from '../shared/model-choice.ts'
+import { runsWith, takeChoices } from './thread-pick.ts'
 
 /** How the queued messages of a thread reach its agent: during a turn when it can take them, else after it. */
 
@@ -16,13 +18,16 @@ export interface Sent {
   read: () => boolean
 }
 
-const userMessage = (msg: NewMessage, item: QueuedMessage): Message => msg('user', item.text, { attachments: item.attachments })
+const userMessage = (msg: NewMessage, item: QueuedMessage, text = item.text): Message => msg('user', text, { attachments: item.attachments })
+
+/** said to a planning session that goes on after the user chose its model */
+export const PLAN_ENDED = 'O usuário escolheu o modelo e o esforço: a fase de plano acabou. Siga para o objetivo (agora pode editar arquivos e rodar comandos), sem devolver outro plano.'
 
 /** The prompt and files of a new turn asked by the user on an existing thread. */
-export function followUp(p: Project, t: Thread, text: string, atts: Attachment[], raw: boolean): { prompt: string; attachments: Attachment[] } {
+export function followUp(p: Project, t: Thread, text: string, atts: Attachment[], raw: boolean, endedPlan = false): { prompt: string; attachments: Attachment[] } {
   const fresh = !t.sessionId
   const restart = () => [firstPrompt(p, t), t.handoff, `Mensagem do usuário:\n${text}`].filter(Boolean).join('\n\n')
-  const prompt = raw || !fresh ? text : restart()
+  const prompt = raw ? text : fresh ? restart() : [endedPlan && PLAN_ENDED, text].filter(Boolean).join('\n\n')
   // a thread without a session (interrupted before starting) gets its original files again
   return { prompt, attachments: fresh && !raw ? [...(t.attachments ?? []), ...atts] : atts }
 }
@@ -36,15 +41,16 @@ function recordQuestion(msg: NewMessage, t: Thread): void {
 }
 
 /** A message for a thread: it waits in line while the thread is busy (true), else starts a turn with it. */
-export function deliverToThread(msg: NewMessage, p: Project, t: Thread, text: string, atts: Attachment[], raw: boolean, start: (prompt: string, attachments: Attachment[]) => void): boolean {
+export function deliverToThread(msg: NewMessage, p: Project, t: Thread, text: string, atts: Attachment[], raw: boolean, start: (prompt: string, attachments: Attachment[]) => void, byUser = false): boolean {
   if (t.state === 'running' || t.state === 'queued') {
-    enqueueMessage(t, { text, attachments: atts, raw })
+    enqueueMessage(t, { text, attachments: atts, raw, byUser })
     return true
   }
   recordQuestion(msg, t)
-  t.messages.push(msg('user', text, { attachments: atts.length ? atts : undefined }))
+  const { texts: [said], endedPlan } = takeChoices(t, [{ text, byUser, raw }])
+  t.messages.push(msg('user', said, { attachments: atts.length ? atts : undefined }))
   t.question = undefined
-  const turn = followUp(p, t, text, atts, raw)
+  const turn = followUp(p, t, said, atts, raw, endedPlan)
   start(turn.prompt, turn.attachments)
   return false
 }
@@ -53,10 +59,14 @@ export function deliverToThread(msg: NewMessage, p: Project, t: Thread, text: st
 export function midTurn(msg: NewMessage, t: Thread, push: RunHandle['push'], sent: Sent[]): boolean {
   let any = false
   for (let item = nextQueued(t); push && item && !item.raw; item = nextQueued(t)) {
-    const read = push(item.text, item.attachments ?? [])
+    // a change of model or effort cannot reach a turn already running: it waits for the next one
+    const chosen = pickInLine(t.agent, item)
+    if (chosen && !runsWith(t, chosen.pick)) break
+    const said = chosen?.text ?? item.text
+    const read = push(said, item.attachments ?? [])
     if (!read) break
     takeQueued(t, item.id)
-    const message = userMessage(msg, item)
+    const message = userMessage(msg, item, said)
     t.messages.push(message)
     sent.push({ item, messageId: message.id, read })
     any = true
@@ -77,10 +87,15 @@ export function returnUnread(t: Thread, sent: Sent[]): void {
 export function afterTurn(msg: NewMessage, p: Project, t: Thread, next: (prompt: string, attachments: Attachment[]) => void): boolean {
   const batch = takeBatch(t)
   if (!batch.length) return false
-  for (const item of batch) t.messages.push(userMessage(msg, item))
-  const text = batch.map((q) => q.text).join('\n\n')
-  const turn = followUp(p, t, text, batch.flatMap((q) => q.attachments ?? []), !!batch[0].raw)
+  const turn = deliverBatch(msg, p, t, batch)
   t.question = undefined
   next(turn.prompt, turn.attachments)
   return true
+}
+
+/** Messages leaving the line together: they enter the chat and make one turn. `empty`: said when there is no text. */
+export function deliverBatch(msg: NewMessage, p: Project, t: Thread, batch: QueuedMessage[], empty = ''): { prompt: string; attachments: Attachment[] } {
+  const { texts, endedPlan } = takeChoices(t, batch)
+  batch.forEach((item, i) => t.messages.push(userMessage(msg, item, texts[i])))
+  return followUp(p, t, texts.join('\n\n') || empty, batch.flatMap((q) => q.attachments ?? []), !!batch[0]?.raw, endedPlan)
 }

@@ -3,7 +3,7 @@ import type { RunHandle } from './adapters/types.ts'
 import type { ThreadApprovals } from './approvals.ts'
 import { takeBatch } from './message-queue.ts'
 import type { RunHost } from './thread-run.ts'
-import { followUp } from './thread-queue.ts'
+import { deliverBatch } from './thread-queue.ts'
 
 /**
  * "Interromper e enviar" (and "Retomar" when nothing is waiting): stops the turn in progress and
@@ -30,10 +30,7 @@ export function interruptAndSend(host: InterruptHost, projectId: string, threadI
   // the handle's cancel gives back what was never read and holds the queue, as a user cancel would
   host.handles.get(t.id)?.cancel()
   for (const q of t.queued ?? []) if (!held.has(q.id)) q.state = 'queued'
-  const batch = takeBatch(t)
-  for (const q of batch) t.messages.push(host.msg('user', q.text, { attachments: q.attachments }))
-  const text = batch.map((q) => q.text).join('\n\n') || RESUME_TEXT
-  const turn = followUp(p, t, text, batch.flatMap((q) => q.attachments ?? []), !!batch[0]?.raw)
+  const turn = deliverBatch(host.msg.bind(host), p, t, takeBatch(t), RESUME_TEXT)
   t.question = undefined
   // while its request waits for the synthesis, the end of the new turn must still count for it
   const direct = p.synthesized.includes(t.requestId)

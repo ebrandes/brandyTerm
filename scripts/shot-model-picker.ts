@@ -20,7 +20,10 @@ const PORT = 9334
 const data = mkdtempSync(join(tmpdir(), 'brandy-shot-'))
 writeSeed(join(data, 'brandyterm-state.json'), { projects: 1, threads: 3, messages: 4 })
 mkdirSync(join(data, 'project-0'), { recursive: true })
-const agents = ['claude', 'codex', 'antigravity'].map((id) => ({ id, name: id, installed: true, note: 'sintético' }))
+const agents = ['claude', 'codex', 'antigravity'].map((id) => ({
+  id, name: id, installed: true, note: 'sintético',
+  ...(id === 'antigravity' ? { picks: [{ family: 'neon', id: 'gemini-4-neon', efforts: ['low', 'medium', 'high', 'xhigh'] }] } : {})
+}))
 writeFileSync(join(data, 'agents-cache.json'), JSON.stringify(agents), 'utf8')
 
 const env = { ...process.env }

@@ -12,7 +12,8 @@ function rig() {
   const sent: unknown[][] = []
   let touched = 0
   const host: QueueHost = {
-    state: { projects: [p] },
+    state: { projects: [p], agents: [] },
+    installed: () => new Map(),
     sendToThread: (_p, id, text, atts, raw) => sent.push(['thread', id, text, atts, raw]),
     sendToCoordinator: (_p, text, atts) => sent.push(['coordinator', text, atts]),
     touch: () => touched++

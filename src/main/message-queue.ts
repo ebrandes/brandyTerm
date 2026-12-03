@@ -12,13 +12,14 @@ function keep(owner: QueueOwner, list: QueuedMessage[]): void {
   owner.queued = list.length ? list : undefined
 }
 
-export function enqueueMessage(owner: QueueOwner, m: { text: string; attachments?: Attachment[]; raw?: boolean }): QueuedMessage {
+export function enqueueMessage(owner: QueueOwner, m: { text: string; attachments?: Attachment[]; raw?: boolean; byUser?: boolean }): QueuedMessage {
   const item: QueuedMessage = {
     id: randomUUID(),
     text: m.text,
     attachments: m.attachments?.length ? m.attachments : undefined,
     time: new Date().toISOString(),
     raw: m.raw || undefined,
+    byUser: m.byUser || undefined,
     state: 'queued'
   }
   keep(owner, [...(owner.queued ?? []), item])
@@ -41,6 +42,7 @@ export function editQueued(owner: QueueOwner, id: string, text: string): boolean
   // an edited slash command that no longer is one is ordinary text again
   if (item.raw && !next.startsWith('/')) item.raw = undefined
   item.text = next
+  item.byUser = true
   return true
 }
 

@@ -1,6 +1,7 @@
 // What the model selector offers, and how a choice becomes the `!model-effort` prefix. Pure.
+import type { QueuedMessage } from './queued-message.ts'
 import type { AgentId, Effort } from './types.ts'
-import { MODEL_FAMILIES, messageModelLabel, prefixOf, toPick, type ModelFamily, type ModelPick } from './model-prefix.ts'
+import { MODEL_FAMILIES, messageModelLabel, prefixOf, threadPrefix, toPick, type ModelFamily, type ModelPick } from './model-prefix.ts'
 
 export const familiesOf = (agent: AgentId): readonly ModelFamily[] => MODEL_FAMILIES.filter((f) => f.agent === agent)
 
@@ -34,6 +35,19 @@ export function choiceOfThread(t: { agent: AgentId; model?: string; effort: Effo
     } else if (f.id ? t.model === f.family || t.model === f.id : true) return pickOf(f.family, t.effort)
   }
   return undefined
+}
+
+/** the choice a message in a thread's line carries, if the user wrote one */
+export function pickInLine(agent: AgentId, item: Pick<QueuedMessage, 'text' | 'byUser' | 'raw'>): { pick: ModelPick; text: string } | undefined {
+  if (!item.byUser || item.raw) return undefined
+  // its message was accepted whole, so a prefix alone had files with it
+  const r = threadPrefix(item.text, agent, true)
+  return r.kind === 'pick' ? r : undefined
+}
+
+/** the choice a thread is going to take from what waits to go out: the latest one */
+export function waitingPick(agent: AgentId, queued: QueuedMessage[] | undefined): ModelPick | undefined {
+  return queued?.flatMap((q) => (q.state === 'queued' ? pickInLine(agent, q)?.pick ?? [] : [])).pop()
 }
 
 export function choiceLabel(pick: ModelPick | undefined, coordinator?: AgentId): string {

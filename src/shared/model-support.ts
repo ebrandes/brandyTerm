@@ -16,11 +16,13 @@ export function supportedPicks(agent: AgentId, cliModels: readonly string[] = []
 /** claude and codex list nothing themselves: the app's own list is what they take (agy fills its own) */
 export const withPicks = (agents: AgentInfo[]): AgentInfo[] => agents.map((a) => (a.id === 'antigravity' ? a : { ...a, picks: supportedPicks(a.id) }))
 
-/** why a model or effort is not in what an agent reported; nothing reported says nothing */
+/** why a model or effort is not in what an agent reported */
 export function unlisted(info: AgentInfo | undefined, family?: string, effort?: Effort, machine?: string): string | undefined {
   const f = MODEL_FAMILIES.find((x) => x.family === family)
-  if (!f || !info?.picks) return undefined
+  if (!f || !info) return undefined
   const where = machine ? `em ${machine}` : 'neste computador'
+  // a model that depends on what the CLI lists is not offered before it lists it
+  if (!info.picks) return f.effortInId ? `${f.label} ainda não foi confirmado pelo CLI ${where}.` : undefined
   const got = info.picks.find((p) => p.family === f.family)
   if (!got) return `${f.label} não está disponível ${where}: o CLI não confirmou o modelo.`
   // the host turns the family into its own latest version: another one would run unannounced

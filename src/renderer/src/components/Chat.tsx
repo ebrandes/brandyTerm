@@ -184,7 +184,7 @@ export function Chat(props: Props) {
         )}
       </ChatScroll>
 
-      <QueuedMessages projectId={project.id} threadId={thread?.id} items={thread ? thread.queued : project.queued} running={thread?.state === 'running'} />
+      <QueuedMessages projectId={project.id} threadId={thread?.id} items={thread ? thread.queued : project.queued} running={thread?.state === 'running'} model={props.model} />
       <Composer
         projectId={project.id}
         target={target}

@@ -11,6 +11,8 @@ export interface QueuedMessage {
   time: string
   /** sent as typed (a slash command must start its own prompt) */
   raw?: boolean
+  /** written by the user: in a thread, a `!model-effort` prefix of it is a choice, taken when it goes out */
+  byUser?: boolean
   /** 'held': not sent, because the turn failed, was cancelled or asked a question, or the app closed; only the user sends it */
   state: 'queued' | 'held'
 }

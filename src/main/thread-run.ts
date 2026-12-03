@@ -20,6 +20,7 @@ import { createRunLog } from './run-log.ts'
 import { holdAll, nextQueued } from './message-queue.ts'
 import { holdFor } from './thread-hold.ts'
 import { afterTurn, midTurn, returnUnread, type Sent } from './thread-queue.ts'
+import { takeWaiting } from './thread-pick.ts'
 
 /** What a thread run needs from the engine. */
 export interface RunHost {
@@ -46,6 +47,8 @@ const realRun: Run = (t, opts, onEvent) => runOnce(ADAPTERS[t.agent], opts, onEv
  */
 export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, direct: boolean, attachments?: Attachment[], run: Run = realRun): void {
   const planning = inPlan(t)
+  // a choice still in line (made while planning, or while waiting for a slot) is what this turn runs with
+  if (!planning) takeWaiting(t)
   // the user (or the queue) takes the session: a silent run on it stops first
   host.reporter.cancel(t.id)
   // a new turn has a new summary to send (after the cancel, whose fallback may mark the old one)
@@ -165,6 +168,7 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
         return runThread(host, p, t, execPrompt(p, t), direct, t.attachments, run)
       }
       if (next === 'fallback') {
+        takeWaiting(t)
         const full = contextFailure(r.done?.error)
         const why = full ? contextFailText(full, false).note : (r.done?.error ?? 'sem resposta')
         t.messages.push(host.msg('system', `Plano indisponível (${why}): seguindo em fase única com ${t.model}.`))

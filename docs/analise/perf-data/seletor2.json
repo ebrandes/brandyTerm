@@ -1,0 +1,53 @@
+{
+ "label": "seletor2",
+ "date": "2026-12-03T21:25:15.708Z",
+ "hidden": true,
+ "commit": "1e95fa3+local",
+ "machine": {
+  "cpu": "Apple M3",
+  "cores": 8,
+  "memGB": 16,
+  "os": "darwin 24.6.0",
+  "loadavg": [
+   21.3,
+   25.3,
+   31.8
+  ]
+ },
+ "scenarios": {
+  "typing-load": {
+   "load.jsP50": {
+    "median": 1.9,
+    "p95": 2.1,
+    "runs": [
+     2.1,
+     1.7
+    ]
+   },
+   "load.jsP95": {
+    "median": 2.6,
+    "p95": 2.8,
+    "runs": [
+     2.8,
+     2.4
+    ]
+   },
+   "load.frameP50": {
+    "median": 8.45,
+    "p95": 8.5,
+    "runs": [
+     8.5,
+     8.4
+    ]
+   },
+   "load.frameP95": {
+    "median": 17.55,
+    "p95": 22.4,
+    "runs": [
+     22.4,
+     12.7
+    ]
+   }
+  }
+ }
+}

@@ -21,6 +21,8 @@ export interface ModelPickerProps {
   fallback?: string
   /** the project is of this other computer, and `agents` are its own */
   machine?: string
+  /** the thread is still in its planning phase */
+  planning?: boolean
 }
 
 interface Option {
@@ -48,7 +50,7 @@ function Group({ name, options }: { name: string; options: Option[] }) {
 }
 
 /** The chip in the message box and its window: agent, model and effort of what is sent from it. */
-export const ModelPicker = memo(function ModelPicker({ agents, value, onChange, lockedAgent, coordinatorAgent, fallback, machine }: ModelPickerProps) {
+export const ModelPicker = memo(function ModelPicker({ agents, value, onChange, lockedAgent, coordinatorAgent, fallback, machine, planning }: ModelPickerProps) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -106,7 +108,7 @@ export const ModelPicker = memo(function ModelPicker({ agents, value, onChange, 
       : value && coordinatorAgent && value.agent !== coordinatorAgent
         ? `O coordenador continua ${AGENT_NAMES[coordinatorAgent]}: a escolha vale para as threads que ele abrir.`
         : lockedAgent
-          ? `A troca vale a partir da próxima resposta da thread.${value ? '' : ' Escolha um modelo para trocar também o esforço.'}`
+          ? `A troca vale a partir da próxima resposta da thread${planning ? ' e encerra a fase de plano' : ''}.${value ? '' : ' Escolha um modelo para trocar também o esforço.'}`
           : !value
             ? 'O app e o coordenador escolhem modelo e esforço a cada pedido.'
             : undefined)

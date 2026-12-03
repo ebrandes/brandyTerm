@@ -53,3 +53,10 @@ test('the machine that runs refuses what its agy did not list', () => {
   assert.equal(unlistedPrefix('oi', false, undefined, host), undefined)
   assert.equal(unlistedPrefix('!neon-xhigh oi', false, undefined, []), undefined)
 })
+
+test('neon is not offered on this computer before agy lists it', () => {
+  const unread = [agent('claude'), agent('antigravity')]
+  assert.match(whyNot(unread, undefined, 'antigravity', 'neon')!, /ainda não foi confirmado pelo CLI neste computador/)
+  assert.equal(offeredPick(unread, undefined, 'neon', 'high'), undefined)
+  assert.match(unlistedPrefix('!neon-high oi', false, undefined, unread)!, /ainda não foi confirmado/)
+})

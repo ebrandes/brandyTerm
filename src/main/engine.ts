@@ -18,7 +18,7 @@ import { ThreadApprovals } from './approvals.ts'
 import { stableBlock } from './memory.ts'
 import { coordinatorContext, holdStable, knowSession, rotateSession, stableChanged } from './coordinator-memory.ts'
 import { prefixProblem, readBatch } from './coordinator-pick.ts'
-import { applyThreadPick } from './thread-pick.ts'
+import { threadProblem } from './thread-pick.ts'
 import { unlistedPrefix, withPicks } from '../shared/model-support.ts'
 import { coordinatorRunOpts } from './coordinator-run.ts'
 import type { ModelPick } from '../shared/model-prefix.ts'
@@ -213,8 +213,7 @@ export class Engine extends EventEmitter {
     const thread = threadId ? p.threads.find((t) => t.id === threadId) : undefined
     // first: a model this computer does not list must not reach the thread, whoever asked
     const gap = unlistedPrefix(text, attachments.length > 0, thread?.agent, this.state.agents)
-    const picked = threadId && !gap ? applyThreadPick(thread, text, attachments.length > 0) : undefined
-    const problem = gap ?? (picked ? picked.error : prefixProblem(text, attachments.length > 0, this.installed()))
+    const problem = gap ?? (threadId ? thread && threadProblem(thread, text, attachments.length > 0) : prefixProblem(text, attachments.length > 0, this.installed()))
     if (problem) {
       p.messages.push(this.msg('user', text))
       this.fail(p, problem)
@@ -223,7 +222,7 @@ export class Engine extends EventEmitter {
     }
     if (threadId) {
       resetPeers(p, thread)
-      this.sendToThread(p, threadId, picked!.text!, attachments)
+      this.sendToThread(p, threadId, text, attachments, false, true)
     } else this.sendToCoordinator(p, text, attachments)
   }
 
@@ -331,10 +330,10 @@ export class Engine extends EventEmitter {
   }
 
   /** `raw` sends the text as typed (slash commands must start the prompt); a running thread gets it later */
-  sendToThread(p: Project, threadId: string, text: string, atts: Attachment[], raw = false): void {
+  sendToThread(p: Project, threadId: string, text: string, atts: Attachment[], raw = false, byUser = false): void {
     const t = p.threads.find((x) => x.id === threadId)
     if (!t) return
-    const queued = deliverToThread((a, body, extra) => this.msg(a, body, extra), p, t, text, atts, raw, (prompt, files) => this.startThread(p, t, prompt, true, files))
+    const queued = deliverToThread((a, body, extra) => this.msg(a, body, extra), p, t, text, atts, raw, (prompt, files) => this.startThread(p, t, prompt, true, files), byUser)
     if (queued) {
       this.handles.get(t.id)?.release?.()
       this.touch()

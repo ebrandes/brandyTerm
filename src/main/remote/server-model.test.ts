@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { withHost } from './server-rig.ts'
-import { applyThreadPick } from '../thread-pick.ts'
+import { takeChoices } from '../thread-pick.ts'
 import { mergeStates } from '../../renderer/src/remote/merge.ts'
 import { sendProblem, supportedPicks, whyNot, withPicks } from '../../shared/model-support.ts'
 import type { AppState, Thread } from '../../shared/types.ts'
@@ -25,7 +25,7 @@ test('the selector of a remote project reads the host agents, and the prefix rea
   await ch.request('chat:send', { projectId: 'a', threadId: 't', text })
   const sent = e.calls.find((c) => c.channel === 'chat:send')!.arg as { text: string }
   const thread = { agent: 'antigravity', effort: 'low' } as Thread
-  assert.deepEqual(applyThreadPick(thread, sent.text, false), { text: 'olha isto' })
+  assert.deepEqual(takeChoices(thread, [{ text: sent.text, byUser: true }]).texts, ['olha isto'])
   assert.deepEqual([thread.model, thread.effort], ['gemini-4-neon-high', 'high'])
   ch.close()
 }))
