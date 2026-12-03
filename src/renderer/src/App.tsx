@@ -1,4 +1,3 @@
-import { parseModelPrefix } from '../../shared/model-prefix.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MAX_FILES, type AppState } from './types'
@@ -9,6 +8,7 @@ import { Sidebar } from './components/Sidebar'
 import { Board } from './components/Board'
 import { upload } from './attach'
 import { useDraftFiles } from './useDraftFiles'
+import { useModelChoice } from './useModelChoice'
 import { useResizablePanel } from './useResizablePanel'
 import { useLastSeen } from './useLastSeen'
 import { ResizeHandle } from './components/ResizeHandle'
@@ -33,6 +33,7 @@ import { SettingsModal } from './components/SettingsModal'
 import { syncTheme } from './theme'
 import type { ProjectAsk } from './components/ProjectRow'
 
+const NO_AGENTS: AppState['agents'] = []
 const PANEL = { storageKey: 'brandy:overview-width', defaultWidth: 420, minWidth: 280, maxRatio: 0.5 }
 const SIDE = { storageKey: 'brandy:sidebar-width', defaultWidth: 272, minWidth: 232, maxWidth: 380, side: 'left' } as const
 
@@ -153,14 +154,15 @@ export function App() {
     goTo(target.projectId, target.threadId))
 
   const pending = files.get(draftKey)
+  const model = useModelChoice(draftKey, project, thread, state?.agents ?? NO_AGENTS)
   const send = useCallback(async () => {
     if (!project) return
     const text = (drafts[draftKey] ?? '').trim()
     if (!text && !pending.length) return
     if (pending.length > MAX_FILES) return setSendError(`Envie no máximo ${MAX_FILES} arquivos por mensagem.`)
-    // a bad `!model-effort` prefix is refused here, with the draft kept; a thread's chat takes no prefix
-    const prefix = thread ? undefined : parseModelPrefix(text, pending.length > 0)
-    if (prefix?.kind === 'error') return setSendError(prefix.message)
+    // the selector's choice goes in as the prefix; a bad one is refused here, with the draft kept
+    const out = model.compose(text, pending.length > 0)
+    if (out.error) return setSendError(out.error)
     setSending(true)
     setSendError(undefined)
     try {
@@ -168,13 +170,14 @@ export function App() {
       // only what was sent leaves the composer: text typed or files added during the upload stay
       setDrafts((d) => ((d[draftKey] ?? '').trim() === text ? { ...d, [draftKey]: '' } : d))
       for (const f of pending) files.remove(draftKey, f.key)
-      await api.send({ projectId: project.id, text, threadId: thread?.id, attachments })
+      await api.send({ projectId: project.id, text: out.text, threadId: thread?.id, attachments })
+      model.sent(text, out.text)
     } catch (e) {
       setSendError(String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
     } finally {
       setSending(false)
     }
-  }, [project, drafts, draftKey, thread?.id, pending, files])
+  }, [project, drafts, draftKey, thread?.id, pending, files, model])
 
   /** machineId: a folder of that paired machine (picker); none: this machine's own dialog */
   const openFolder = async (machineId?: string) => {
@@ -251,6 +254,7 @@ export function App() {
           onMarked={(k, blob, marks, original) => files.mark(draftKey, k, blob, marks, original)}
           sending={sending}
           sendError={sendError}
+          model={model.picker}
           onSend={() => void send()}
           onBack={() => setOpened(undefined)}
           terminalOpen={!!terminals[project.id]}

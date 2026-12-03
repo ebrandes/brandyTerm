@@ -40,3 +40,11 @@ test('what stops a message before it is sent', () => {
   assert.match(prefixProblem('!foo-high x', false, both)!, /desconhecido/)
   assert.match(prefixProblem('!codex-low x', false, new Map([['claude', []]]))!, /Codex não está instalado/)
 })
+
+test('neon never coordinates: it is for the threads, and needs Antigravity installed', () => {
+  for (const coordinator of ['claude', 'codex'] as AgentId[]) {
+    assert.deepEqual(readBatch([{ text: '!neon-high x' }], coordinator).said[0].model, { label: 'Gemini 4 Neon', effort: 'high', threadsOnly: true })
+  }
+  assert.match(prefixProblem('!neon-high x', false, both)!, /Antigravity não está instalado/)
+  assert.equal(prefixProblem('!neon-high x', false, new Map<AgentId, string[]>([['antigravity', []]])), undefined)
+})

@@ -164,6 +164,13 @@ for (const [found, loggedIn, installed, status] of [
   })
 }
 
+test('detect offers the neon efforts agy lists, and none without a list', async () => {
+  const found = { found: true, loggedIn: true, note: 'n' }
+  const listed = await createAntigravityAdapter({ probe: async () => ({ ...found, models: ['gemini-4-neon-low'] }) }).detect()
+  assert.deepEqual(listed.picks, [{ family: 'neon', id: 'gemini-4-neon', efforts: ['low'] }])
+  assert.deepEqual((await createAntigravityAdapter({ probe: async () => found }).detect()).picks, [])
+})
+
 test('only Gemini models are offered, the orchestrator first', () => {
   const { models } = createAntigravityAdapter()
   assert.equal(models[0], 'gemini-pro-orchestrator-neon')

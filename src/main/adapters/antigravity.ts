@@ -7,6 +7,7 @@ import { agyArgs, agyInput } from './antigravity-args.ts'
 import { projectConfigBlock } from './antigravity-config.ts'
 import { createAgyParser } from './antigravity-events.ts'
 import { fileListText, projectFiles } from './antigravity-files.ts'
+import { supportedPicks } from '../../shared/model-support.ts'
 import { agyEnv, probeAgy } from './antigravity-probe.ts'
 import { vivoBlock } from './antigravity-vivo.ts'
 import { workspaceVivoBlock } from './antigravity-workspace.ts'
@@ -43,6 +44,7 @@ export function createAntigravityAdapter(over: Partial<typeof defaults> = {}): A
         found: p.found,
         loggedIn: p.found ? p.loggedIn : undefined,
         version: p.version,
+        picks: supportedPicks('antigravity', p.models),
         note: p.found && p.loggedIn ? 'agy headless, só leitura' : p.note
       }
     },

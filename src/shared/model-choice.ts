@@ -1,0 +1,42 @@
+// What the model selector offers, and how a choice becomes the `!model-effort` prefix. Pure.
+import type { AgentId, Effort } from './types.ts'
+import { MODEL_FAMILIES, messageModelLabel, prefixOf, toPick, type ModelFamily, type ModelPick } from './model-prefix.ts'
+
+export const familiesOf = (agent: AgentId): readonly ModelFamily[] => MODEL_FAMILIES.filter((f) => f.agent === agent)
+
+const familyOf = (name: string): ModelFamily | undefined => MODEL_FAMILIES.find((f) => f.family === name)
+
+export const effortsOf = (family: string): readonly Effort[] => familyOf(family)?.efforts ?? []
+
+/** an effort the family does not take becomes its highest */
+export function pickOf(family: string, effort: Effort): ModelPick | undefined {
+  const f = familyOf(family)
+  return f && toPick(f, f.efforts.includes(effort) ? effort : f.efforts[f.efforts.length - 1])
+}
+
+export const sameChoice = (a: ModelPick | undefined, b: ModelPick | undefined): boolean => a?.family === b?.family && a?.effort === b?.effort
+
+/**
+ * The selector only writes the prefix, so main reads one thing. A command or a shortcut typed by
+ * hand (`/…`, `!…`) goes out as typed: what was typed wins.
+ */
+export function applyChoice(text: string, pick: ModelPick | undefined, files: boolean): string {
+  if (!pick || /^\s*[/!]/.test(text) || (!text.trim() && !files)) return text
+  return `${prefixOf(pick)}${text}`
+}
+
+/** the choice a thread runs with; none when its model is not one of the list */
+export function choiceOfThread(t: { agent: AgentId; model?: string; effort: Effort }): ModelPick | undefined {
+  for (const f of familiesOf(t.agent)) {
+    if (f.effortInId) {
+      const effort = f.efforts.find((e) => t.model === `${f.id}-${e}`)
+      if (effort) return toPick(f, effort)
+    } else if (f.id ? t.model === f.family || t.model === f.id : true) return pickOf(f.family, t.effort)
+  }
+  return undefined
+}
+
+export function choiceLabel(pick: ModelPick | undefined, coordinator?: AgentId): string {
+  if (!pick) return 'Automático'
+  return messageModelLabel({ label: pick.label, effort: pick.effort, ...(coordinator && pick.agent !== coordinator ? { threadsOnly: true } : {}) })
+}

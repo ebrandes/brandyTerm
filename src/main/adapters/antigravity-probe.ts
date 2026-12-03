@@ -9,6 +9,8 @@ export interface AgyProbe {
   version?: string
   loggedIn: boolean
   note: string
+  /** the model ids `agy models` lists; absent when it did not */
+  models?: string[]
 }
 
 export type AgyExec = (cmd: string, args: string[], o: { cwd: string; env: NodeJS.ProcessEnv; timeout: number }) => Promise<string>
@@ -31,7 +33,9 @@ export function agyEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv
   return env
 }
 
-/** Is `agy` there, which version, and is it logged in? Spends no tokens (`/usage` runs no model turn). */
+export const parseAgyModels = (out: string): string[] => [...out.matchAll(/^(gemini-\S+)/gm)].map((m) => m[1])
+
+/** Is `agy` there, which version, is it logged in and what does it run? Spends no tokens (`/usage` runs no model turn). */
 export async function probeAgy(exec: AgyExec = run, cli: ResolvedCli | null = resolveCli('agy')): Promise<AgyProbe> {
   if (!cli) return { found: false, loggedIn: false, note: 'não instalado' }
   const cwd = mkdtempSync(join(tmpdir(), 'brandy-agy-probe-'))
@@ -45,7 +49,8 @@ export async function probeAgy(exec: AgyExec = run, cli: ResolvedCli | null = re
         return r.status === 'SUCCESS' && r.num_turns === 0
       }
     ).catch(() => false)
-    return { found: true, version, loggedIn, note: loggedIn ? 'login ativo' : 'sem login: rode agy no terminal' }
+    const models = loggedIn ? await call(['models']).then(parseAgyModels, () => undefined) : undefined
+    return { found: true, version, loggedIn, note: loggedIn ? 'login ativo' : 'sem login: rode agy no terminal', ...(models?.length ? { models } : {}) }
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }

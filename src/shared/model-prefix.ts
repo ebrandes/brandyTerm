@@ -11,6 +11,8 @@ export interface ModelFamily {
   id?: string
   label: string
   efforts: readonly Effort[]
+  /** the CLI takes the effort as the end of the model id, not as a setting of its own */
+  effortInId?: boolean
 }
 
 /** The one list of families and their latest versions: update the version here. */
@@ -19,11 +21,13 @@ export const MODEL_FAMILIES: readonly ModelFamily[] = [
   { family: 'opus', agent: 'claude', id: 'claude-opus-5-5', label: 'Opus 5.5', efforts: EFFORTS },
   { family: 'sonnet', agent: 'claude', id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', efforts: EFFORTS },
   { family: 'haiku', agent: 'claude', id: 'claude-haiku-5-5', label: 'Haiku 5.5', efforts: EFFORTS },
-  { family: 'codex', agent: 'codex', label: 'Codex', efforts: EFFORTS }
+  { family: 'codex', agent: 'codex', label: 'Codex', efforts: EFFORTS },
+  // the four ids `agy models` lists; agy takes `--model` per run
+  { family: 'neon', agent: 'antigravity', id: 'gemini-4-neon', label: 'Gemini 4 Neon', efforts: ['low', 'medium', 'high', 'xhigh'], effortInId: true }
 ]
 
 const AGENT: Record<AgentId, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
-const EFFORT_WORD: Record<Effort, string> = { low: 'baixo', medium: 'médio', high: 'alto', xhigh: 'extra alto', max: 'máximo' }
+export const EFFORT_WORD: Record<Effort, string> = { low: 'baixo', medium: 'médio', high: 'alto', xhigh: 'extra alto', max: 'máximo' }
 
 export interface ModelPick {
   family: string
@@ -31,7 +35,17 @@ export interface ModelPick {
   id?: string
   label: string
   effort: Effort
+  effortInId?: boolean
 }
+
+export const toPick = (f: ModelFamily, effort: Effort): ModelPick => ({
+  family: f.family,
+  agent: f.agent,
+  ...(f.id ? { id: f.id } : {}),
+  label: f.label,
+  effort,
+  ...(f.effortInId ? { effortInId: true } : {})
+})
 
 /** what a chat bubble shows of the choice made for that message */
 export interface MessageModel {
@@ -62,19 +76,24 @@ export function parseModelPrefix(text: string, files = false): ModelPrefix {
   if (!effort) return error(`O esforço "${level}" não vale para ${f.label}. Use: ${f.efforts.join(', ')}.`)
   const rest = text.slice(m[0].length)
   if (!rest.trim() && !files) return error('Escreva a mensagem depois do prefixo.')
-  const pick: ModelPick = { family: f.family, agent: f.agent, ...(f.id ? { id: f.id } : {}), label: f.label, effort }
-  return { kind: 'pick', pick, text: rest }
+  return { kind: 'pick', pick: toPick(f, effort), text: rest }
 }
 
-/** The general chat runs one agent: a prefix of another is an error there. */
-export function generalPrefix(text: string, agent: AgentId): ModelPrefix {
-  const r = parseModelPrefix(text)
+/** A chat tied to one agent: a prefix of another is an error there. */
+function ownAgentPrefix(text: string, agent: AgentId, files: boolean, where: string, fix: string): ModelPrefix {
+  const r = parseModelPrefix(text, files)
   if (r.kind !== 'pick' || r.pick.agent === agent) return r
-  return error(`O chat geral está com ${AGENT[agent]}: o prefixo !${r.pick.family}-${r.pick.effort} é do ${AGENT[r.pick.agent]}. Troque o agente ou o prefixo.`)
+  return error(`${where} ${AGENT[agent]}: o prefixo !${r.pick.family}-${r.pick.effort} é do ${AGENT[r.pick.agent]}. ${fix}`)
 }
 
-/** the model name a run or a thread keeps: the family, or nothing when the family has no versions */
-export const threadModel = (pick: ModelPick): string | undefined => (pick.id ? pick.family : undefined)
+export const generalPrefix = (text: string, agent: AgentId): ModelPrefix => ownAgentPrefix(text, agent, false, 'O chat geral está com', 'Troque o agente ou o prefixo.')
+
+/** a thread's session belongs to its agent: only the model and the effort change there */
+export const threadPrefix = (text: string, agent: AgentId, files = false): ModelPrefix =>
+  ownAgentPrefix(text, agent, files, 'Esta thread é do', 'Abra outra thread pelo coordenador ou troque o prefixo.')
+
+/** the model name a run or a thread keeps: the family (the full id when the effort is part of it), or nothing when the family has no versions */
+export const threadModel = (pick: ModelPick): string | undefined => (pick.effortInId ? `${pick.id}-${pick.effort}` : pick.id ? pick.family : undefined)
 
 /** the prefix written back, for a message passed on to another chat */
 export const prefixOf = (pick: ModelPick): string => `!${pick.family}-${pick.effort} `

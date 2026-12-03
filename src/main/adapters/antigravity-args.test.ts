@@ -39,3 +39,9 @@ test('the prompt is one NDJSON line on stdin', () => {
   assert.equal(line.indexOf('\n'), line.length - 1)
   assert.deepEqual(JSON.parse(line), { event: 'user', message: { content: 'a\nb' } })
 })
+
+test('a Gemini 4 Neon pick runs by its full id, without an effort flag', () => {
+  const args = agyArgs({ model: 'gemini-4-neon-xhigh' })
+  assert.equal(value(args, '--model'), 'gemini-4-neon-xhigh')
+  assert.ok(!args.includes('--effort'))
+})

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FileText, ImagePlus, Paperclip, PenLine, X } from 'lucide-react'
 import type { SlashCommand } from '../types'
 import { filesOf, formatSize, type PendingFile } from '../attach'
@@ -28,6 +28,8 @@ interface Props {
   onSend: () => void
   /** the owning machine is unreachable: the box is locked and shows this instead of the placeholder */
   offline?: string
+  /** the model selector of this box */
+  picker?: ReactNode
   /** the run this box talks to, a thread or the coordinator: the stop button, or Esc twice, cancels it */
   stop?: StopTarget
   /** enables "/plugins", "/skills" and "/mcps": a window listing what is at hand, nothing is sent */
@@ -35,7 +37,7 @@ interface Props {
 }
 
 /** Message box: Enter sends, Shift+Enter breaks the line, paste/drop files, "/" opens the command menu, "@" the file menu. */
-export function Composer({ projectId, target, draft, onDraft, files, onAddFiles, onRemoveFile, onMarked, sending, error, onSend, offline, stop, panels }: Props) {
+export function Composer({ projectId, target, draft, onDraft, files, onAddFiles, onRemoveFile, onMarked, sending, error, onSend, offline, picker, stop, panels }: Props) {
   const box = useRef<HTMLTextAreaElement>(null)
   const anyFile = useRef<HTMLInputElement>(null)
   const imageFile = useRef<HTMLInputElement>(null)
@@ -213,6 +215,7 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
         />
         <input ref={anyFile} type="file" multiple hidden onChange={picked} />
         <input ref={imageFile} type="file" accept="image/*" multiple hidden onChange={picked} />
+        {picker}
         <button type="button" className="icon-btn" aria-label="Anexar arquivo" title="Anexar arquivo" disabled={!!offline} onClick={() => anyFile.current?.click()}>
           <Paperclip size={16} />
         </button>

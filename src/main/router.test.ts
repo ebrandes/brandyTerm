@@ -102,4 +102,6 @@ test('a pick gives every opened task its agent, model and effort, in any mode, w
   const [c] = await routeTasks([task()], parseOverride('!codex-xhigh x'), d)
   assert.deepEqual([c.agent, c.model, c.effort], ['codex', undefined, 'xhigh'])
   assert.equal(d.calls, 0)
+  const [g] = await routeTasks([task()], parseOverride('!neon-high x'), d)
+  assert.deepEqual([g.agent, g.model, g.effort, g.plan], ['antigravity', 'gemini-4-neon-high', 'high', undefined])
 })

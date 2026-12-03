@@ -287,8 +287,8 @@ export interface Project {
   allowAll?: boolean
   /** the user archived the project: listed under "Arquivados" at the end of the sidebar (the folder is untouched) */
   archivedAt?: string
-  /** which machine owns the project: set only in the renderer's merged state, never saved */
-  machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string }
+  /** the machine that owns it (`agents`: another one's), set only in the renderer's merged state */
+  machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string; agents?: AgentInfo[] }
 }
 
 /** One archived thread, as listed on demand by the board (no messages). */
@@ -319,6 +319,7 @@ export interface AgentInfo {
   /** newest version published by the vendor; absent when the last check failed */
   latest?: string
   note: string
+  picks?: { family: string; id?: string; efforts: Effort[] }[]
 }
 
 /** A plugin from the user's own Claude Code install that threads may load. */

@@ -1,0 +1,265 @@
+{
+ "label": "antes",
+ "date": "2026-12-03T20:56:04.426Z",
+ "hidden": true,
+ "commit": "ae468af",
+ "machine": {
+  "cpu": "Apple M3",
+  "cores": 8,
+  "memGB": 16,
+  "os": "darwin 24.6.0",
+  "loadavg": [
+   30.6,
+   40.3,
+   35.1
+  ]
+ },
+ "scenarios": {
+  "typing-load": {
+   "load.jsP50": {
+    "median": 3.05,
+    "p95": 3.1,
+    "runs": [
+     3.1,
+     3
+    ]
+   },
+   "load.jsP95": {
+    "median": 4,
+    "p95": 4.1,
+    "runs": [
+     3.9,
+     4.1
+    ]
+   },
+   "load.frameP50": {
+    "median": 7.7,
+    "p95": 8,
+    "runs": [
+     8,
+     7.4
+    ]
+   },
+   "load.frameP95": {
+    "median": 16.4,
+    "p95": 16.7,
+    "runs": [
+     16.7,
+     16.1
+    ]
+   }
+  },
+  "load30": {
+   "heapRendererMB": {
+    "median": 62.27,
+    "p95": 87.739,
+    "runs": [
+     55.253,
+     69.287
+    ]
+   },
+   "domNodes": {
+    "median": 4084,
+    "p95": 4110,
+    "runs": [
+     4080,
+     4088
+    ]
+   },
+   "longTaskMsPerS": {
+    "median": 0,
+    "p95": 0,
+    "runs": [
+     0,
+     0
+    ]
+   },
+   "messageRendersPerS": {
+    "median": 0.1,
+    "p95": 0.1,
+    "runs": [
+     0.1,
+     0.1
+    ]
+   },
+   "cpuMain%": {
+    "median": 1.2,
+    "p95": 1.3,
+    "runs": [
+     1.2,
+     1.2
+    ]
+   },
+   "cpuRenderer%": {
+    "median": 6.375,
+    "p95": 7.1,
+    "runs": [
+     6.2,
+     6.55
+    ]
+   },
+   "cpuTotal%": {
+    "median": 8.875,
+    "p95": 9.7,
+    "runs": [
+     8.7,
+     9.05
+    ]
+   },
+   "rssMainMB": {
+    "median": 113.704,
+    "p95": 121.797,
+    "runs": [
+     115.352,
+     112.055
+    ]
+   },
+   "rssRendererMB": {
+    "median": 238.246,
+    "p95": 262.672,
+    "runs": [
+     246.633,
+     229.859
+    ]
+   },
+   "rssTotalMB": {
+    "median": 425.09,
+    "p95": 460.703,
+    "runs": [
+     436.734,
+     413.445
+    ]
+   },
+   "heapMainMB": {
+    "median": 26.498,
+    "p95": 30.936,
+    "runs": [
+     25.358,
+     27.638
+    ]
+   },
+   "loopP99Ms": {
+    "median": 14.621,
+    "p95": 44.532,
+    "runs": [
+     13.816,
+     15.426
+    ]
+   },
+   "loopMaxMs": {
+    "median": 35.287,
+    "p95": 182.583,
+    "runs": [
+     32.662,
+     37.913
+    ]
+   },
+   "ipcPushPerS": {
+    "median": 5.925,
+    "p95": 6.2,
+    "runs": [
+     5.95,
+     5.9
+    ]
+   },
+   "ipcMBPerS": {
+    "median": 19.817,
+    "p95": 20.754,
+    "runs": [
+     19.897,
+     19.737
+    ]
+   },
+   "ipcSendMsPerS": {
+    "median": 49.051,
+    "p95": 59.008,
+    "runs": [
+     46.962,
+     51.139
+    ]
+   },
+   "ipcSendMsPerPush": {
+    "median": 8.268,
+    "p95": 10.001,
+    "runs": [
+     7.794,
+     8.742
+    ]
+   },
+   "diskFlushPerMin": {
+    "median": 37.5,
+    "p95": 42,
+    "runs": [
+     39,
+     36
+    ]
+   },
+   "diskMBPerS": {
+    "median": 2.092,
+    "p95": 2.344,
+    "runs": [
+     2.175,
+     2.008
+    ]
+   },
+   "diskBlockMsPerS": {
+    "median": 14.421,
+    "p95": 16.509,
+    "runs": [
+     13.14,
+     15.702
+    ]
+   },
+   "diskBlockMsPerFlush": {
+    "median": 22.354,
+    "p95": 26.482,
+    "runs": [
+     20.439,
+     24.269
+    ]
+   }
+  },
+  "longlist": {
+   "openMs": {
+    "median": 324.4,
+    "p95": 334.2,
+    "runs": [
+     334.2,
+     314.6
+    ]
+   },
+   "openMaxMs": {
+    "median": 389.9,
+    "p95": 393.3,
+    "runs": [
+     393.3,
+     386.5
+    ]
+   },
+   "closeMs": {
+    "median": 205.85,
+    "p95": 209.2,
+    "runs": [
+     209.2,
+     202.5
+    ]
+   },
+   "rows": {
+    "median": 60,
+    "p95": 60,
+    "runs": [
+     60,
+     60
+    ]
+   },
+   "nodes": {
+    "median": 3958,
+    "p95": 3958,
+    "runs": [
+     3958,
+     3958
+    ]
+   }
+  }
+ }
+}

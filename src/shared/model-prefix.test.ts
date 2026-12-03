@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MODEL_FAMILIES, generalPrefix, messageModelLabel, parseModelPrefix, prefixOf, resolveModel, threadModel } from './model-prefix.ts'
+import { MODEL_FAMILIES, generalPrefix, messageModelLabel, parseModelPrefix, prefixOf, resolveModel, threadModel, threadPrefix } from './model-prefix.ts'
 
 const pick = (text: string) => {
   const r = parseModelPrefix(text)
@@ -27,6 +27,22 @@ test('every Claude family takes the five efforts, codex too', () => {
     for (const effort of ['low', 'medium', 'high', 'xhigh', 'max']) assert.equal(pick(`!${family}-${effort} x`).pick.effort, effort)
   }
   assert.deepEqual(pick('!codex-low x').pick, { family: 'codex', agent: 'codex', label: 'Codex', effort: 'low' })
+})
+
+test('neon is the Antigravity family: four efforts, carried inside the model id', () => {
+  assert.deepEqual(pick('!neon-xhigh x').pick, { family: 'neon', agent: 'antigravity', id: 'gemini-4-neon', label: 'Gemini 4 Neon', effort: 'xhigh', effortInId: true })
+  assert.match(error('!neon-max x'), /max.*low, medium, high, xhigh\./)
+  assert.equal(threadModel(pick('!neon-high x').pick), 'gemini-4-neon-high')
+  assert.equal(resolveModel('gemini-4-neon-high'), 'gemini-4-neon-high')
+})
+
+test('a thread takes only a prefix of its own agent', () => {
+  assert.equal(threadPrefix('!opus-high x', 'claude').kind, 'pick')
+  assert.equal(threadPrefix('!opus x', 'codex').kind, 'none')
+  const r = threadPrefix('!codex-high x', 'claude')
+  assert.match(r.kind === 'error' ? r.message : '', /^Esta thread é do Claude: .*!codex-high é do Codex/)
+  assert.equal(threadPrefix('!neon-low', 'antigravity', true).kind, 'pick')
+  assert.equal(generalPrefix('!neon-low x', 'antigravity').kind, 'pick')
 })
 
 test('an unknown family is an error that lists the families', () => {

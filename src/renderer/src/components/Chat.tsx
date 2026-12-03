@@ -4,6 +4,7 @@ import type { Project, Thread } from '../types'
 import { MessageView } from './MessageView'
 import { TerminalPanel } from './TerminalPanel'
 import { Composer } from './Composer'
+import { ModelPicker, type ModelPickerProps } from './ModelPicker'
 import { ArtifactCards } from './ArtifactCards'
 import { MediaStrip } from './MediaStrip'
 import { threadMedia } from '../media-items'
@@ -36,6 +37,8 @@ interface Props {
   onMarked: (key: string, blob: Blob, marks: NonNullable<PendingFile['marks']>, original: Blob) => void
   sending: boolean
   sendError?: string
+  /** what the model selector of this box shows and changes */
+  model?: ModelPickerProps
   onSend: () => void
   onBack: () => void
   terminalOpen: boolean
@@ -198,6 +201,7 @@ export function Chat(props: Props) {
           props.onSend()
         }}
         offline={offline}
+        picker={props.model && !project.demo && !offline ? <ModelPicker key={conversation} {...props.model} /> : undefined}
         stop={offline ? undefined : stop}
         panels={props.loadout && { source: props.loadout, project, agent: thread?.agent ?? project.coordinator.agent, threadId: thread?.id }}
       />

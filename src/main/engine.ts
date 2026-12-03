@@ -18,6 +18,8 @@ import { ThreadApprovals } from './approvals.ts'
 import { stableBlock } from './memory.ts'
 import { coordinatorContext, holdStable, knowSession, rotateSession, stableChanged } from './coordinator-memory.ts'
 import { prefixProblem, readBatch } from './coordinator-pick.ts'
+import { applyThreadPick } from './thread-pick.ts'
+import { unlistedPrefix, withPicks } from '../shared/model-support.ts'
 import { coordinatorRunOpts } from './coordinator-run.ts'
 import type { ModelPick } from '../shared/model-prefix.ts'
 import { applyPlan, lastProposal } from './coordinator-turn.ts'
@@ -88,7 +90,7 @@ export class Engine extends EventEmitter {
     this.state.userPlugins = userPluginsState()
     // restored before anything saves, so no write drops it
     this.state.general = loadGeneral(saved?.general, archiveDirFor(this.store.file))
-    await startWithCache(agentsCacheFile(this.store.file), (cached) => (this.state.agents = cached), () => this.refreshAgents())
+    await startWithCache(agentsCacheFile(this.store.file), (cached) => (this.state.agents = withPicks(cached)), () => this.refreshAgents())
     if (!saved?.general) this.state.general.agent = this.installed().keys().next().value ?? 'claude'
     // threads left waiting on each other before the restart get no new event
     for (const p of this.state.projects) this.manager.check(p)
@@ -96,7 +98,7 @@ export class Engine extends EventEmitter {
   }
 
   async refreshAgents(): Promise<void> {
-    this.state.agents = withLatest(await Promise.all(Object.values(ADAPTERS).map((a) => a.detect())), this.latest)
+    this.state.agents = withPicks(withLatest(await Promise.all(Object.values(ADAPTERS).map((a) => a.detect())), this.latest))
     saveAgentsCache(agentsCacheFile(this.store.file), this.state.agents)
     this.touch()
   }
@@ -208,7 +210,11 @@ export class Engine extends EventEmitter {
     const slash = parseSlash(text)
     if (slash) return runSlash(this, p, slash, threadId ? p.threads.find((t) => t.id === threadId) : undefined, attachments)
     // an invalid prefix stops here: nothing is asked (the composers refuse it first, keeping the draft)
-    const problem = threadId ? undefined : prefixProblem(text, attachments.length > 0, this.installed())
+    const thread = threadId ? p.threads.find((t) => t.id === threadId) : undefined
+    // first: a model this computer does not list must not reach the thread, whoever asked
+    const gap = unlistedPrefix(text, attachments.length > 0, thread?.agent, this.state.agents)
+    const picked = threadId && !gap ? applyThreadPick(thread, text, attachments.length > 0) : undefined
+    const problem = gap ?? (picked ? picked.error : prefixProblem(text, attachments.length > 0, this.installed()))
     if (problem) {
       p.messages.push(this.msg('user', text))
       this.fail(p, problem)
@@ -216,8 +222,8 @@ export class Engine extends EventEmitter {
       return
     }
     if (threadId) {
-      resetPeers(p, p.threads.find((t) => t.id === threadId))
-      this.sendToThread(p, threadId, text, attachments)
+      resetPeers(p, thread)
+      this.sendToThread(p, threadId, picked!.text!, attachments)
     } else this.sendToCoordinator(p, text, attachments)
   }
 

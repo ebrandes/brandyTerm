@@ -29,6 +29,7 @@ test('version plus a successful /usage means logged in', async () => {
     assert.equal(o.env.GEMINI_API_KEY, undefined)
     assert.equal(o.timeout, 15000)
     if (args.includes('--version')) return '1.5.18\n'
+    if (args[0] === 'models') return 'Fetching available models...\ngemini-4-neon-high\tGemini 4 Neon (High)\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\n'
     usageCwd = o.cwd
     assert.deepEqual(readdirSync(o.cwd), [])
     return '{"status":"SUCCESS","num_turns":0}'
@@ -36,11 +37,11 @@ test('version plus a successful /usage means logged in', async () => {
   process.env.GEMINI_API_KEY = 'x'
   try {
     const p = await probeAgy(exec, cli)
-    assert.deepEqual(p, { found: true, version: '1.5.18', loggedIn: true, note: 'login ativo' })
+    assert.deepEqual(p, { found: true, version: '1.5.18', loggedIn: true, note: 'login ativo', models: ['gemini-4-neon-high'] })
   } finally {
     delete process.env.GEMINI_API_KEY
   }
-  assert.deepEqual(calls, [['--version'], ['-p', '/usage', '--output-format', 'json']])
+  assert.deepEqual(calls, [['--version'], ['-p', '/usage', '--output-format', 'json'], ['models']])
   assert.equal(existsSync(usageCwd), false, 'the throwaway folder is removed')
 })
 
@@ -55,3 +56,11 @@ for (const [name, usage] of [
     assert.deepEqual(p, { found: true, version: '1.5.18', loggedIn: false, note: 'sem login: rode agy no terminal' })
   })
 }
+
+test('a models list that fails leaves the login and lists nothing', async () => {
+  const p = await probeAgy(async (_c, args) => {
+    if (args[0] === 'models') throw new Error('exit 1')
+    return args.includes('--version') ? '1.5.18' : '{"status":"SUCCESS","num_turns":0}'
+  }, cli)
+  assert.deepEqual(p, { found: true, version: '1.5.18', loggedIn: true, note: 'login ativo' })
+})
