@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { accountView, when } from './account-view.ts'
+import { accountTip, accountView, when } from './account-view.ts'
 import type { ClaudeAccount } from '../../shared/account-types.ts'
 
 // local times, so the expectations hold in any time zone (2026-12-01 is a Tuesday)
@@ -54,4 +54,24 @@ test('two entries with the same weekly use and reset are pointed out', () => {
   // nothing used yet is the same everywhere and proves nothing
   const idle = { utilization: 0, resetsAt: sec(8, 10) }
   assert.equal(accountView(acct({ id: 'b', sevenDay: idle }), [acct({ sevenDay: idle })], NOW).twin, undefined)
+})
+
+test('the tooltip carries everything the old card showed, and when it was read', () => {
+  const week = { utilization: 0.77, resetsAt: sec(5, 17) }
+  const a = acct({ plan: 'max 5x', sevenDay: week, checkedAt: new Date(NOW - 3600_000).toISOString() })
+  const tip = accountTip(a, [a, acct({ id: 'b', label: 'Lely', sevenDay: week })], NOW)
+  assert.equal(tip.plan, 'max 5x')
+  assert.deepEqual(tip.rows, ['5h sem dado', 'sem 77% · renova sáb 05/12 17:00'])
+  assert.deepEqual(tip.notes, ['lido há 1 h (01/12 10:48)', 'mesmos limites de Lely'])
+})
+
+test('a fresh reading still says when it was read; an account never read has no time', () => {
+  assert.deepEqual(accountTip(acct({ sevenDay: { utilization: 0.1 } }), [], NOW).notes, ['lido em 01/12 11:48'])
+  assert.deepEqual(accountTip(acct({ checkedAt: undefined }), [], NOW).notes, [])
+})
+
+test('the row flags an error or the limit, which the ring alone would not say', () => {
+  assert.equal(accountView(acct({ error: 'Token inválido ou expirado' }), [], NOW).flag, 'erro')
+  assert.equal(accountView(acct({ limitedUntil: sec(1, 12, 48) }), [], NOW).flag, 'limite')
+  assert.equal(accountView(acct(), [], NOW).flag, undefined)
 })

@@ -7,6 +7,8 @@ export interface AccountView {
   /** weekly percentage, for the ring and the bar */
   week?: number
   limited: boolean
+  /** why the row needs a word besides the ring */
+  flag?: 'erro' | 'limite'
   /** only when the reading is old enough to matter */
   age?: string
   /** another entry showing the very same weekly use and reset */
@@ -64,5 +66,20 @@ export function accountView(a: ClaudeAccount, all: ClaudeAccount[], nowMs: numbe
   }
   const twin = seven && seven.utilization > 0 ? all.find(sameWeek)?.label : undefined
 
-  return { lines, week: seven ? pct(seven) : undefined, limited, age: read ? ageText(a.checkedAt, nowMs) : undefined, twin }
+  const flag = a.error ? 'erro' : limited ? 'limite' : undefined
+  return { lines, week: seven ? pct(seven) : undefined, limited, flag, age: read ? ageText(a.checkedAt, nowMs) : undefined, twin }
+}
+
+function readAt(checkedAt: string): string {
+  const d = new Date(checkedAt)
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+/** What hovering an account row says: plan, each limit with its reset, and when it was read. */
+export function accountTip(a: ClaudeAccount, all: ClaudeAccount[], nowMs: number) {
+  const { lines, age, twin, flag } = accountView(a, all, nowMs)
+  const notes: string[] = []
+  if (a.checkedAt) notes.push(age ? `${age} (${readAt(a.checkedAt)})` : `lido em ${readAt(a.checkedAt)}`)
+  if (twin) notes.push(`mesmos limites de ${twin}`)
+  return { plan: a.plan, rows: lines, notes, flag }
 }

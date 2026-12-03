@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Plus, RefreshCw, Trash2 } from 'lucide-react'
 import type { AccountsState, ClaudeAccount } from '../types'
 import { AccountLogin } from './AccountLogin'
 import { ConfirmRemove } from './ConfirmRemove'
 import { api } from '../api'
 import { accountView } from '../account-view'
+import { SideSection } from './SideSection'
+import { AccountTip, tipBeside, type TipAt } from './AccountTip'
 import './accounts.css'
 
 const level = (p?: number) => (p === undefined ? 'unknown' : p >= 90 ? 'high' : p >= 70 ? 'mid' : 'low')
@@ -25,66 +27,48 @@ export function UsageRing({ value, size = 22 }: { value?: number; size?: number 
 function AccountRow({ a, all, active, now }: { a: ClaudeAccount; all: ClaudeAccount[]; active: boolean; now: number }) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const { lines, week, limited, age, twin } = accountView(a, all, now)
-  const readAt = a.checkedAt ? `Lido em ${new Date(a.checkedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : undefined
+  const [tip, setTip] = useState<TipAt>()
+  const tipId = useId()
+  const { week, flag } = accountView(a, all, now)
+  const open = (e: { currentTarget: Element }) => setTip(tipBeside(e.currentTarget))
+  const close = () => setTip(undefined)
   return (
-    <div className={`acct${active ? ' active' : ''}${limited || a.error ? ' blocked' : ''}`}>
+    <div className={`acct${active ? ' active' : ''}${flag ? ' blocked' : ''}`} onMouseEnter={open} onMouseLeave={close}>
       <button
         className="acct-main"
         onClick={() => !active && void api.accounts.activate(a.id)}
         onDoubleClick={() => setEditing(true)}
-        title={active ? 'Conta em uso (duplo clique para renomear)' : 'Usar esta conta (duplo clique para renomear)'}
+        onFocus={(e) => e.currentTarget.matches(':focus-visible') && open(e)}
+        onBlur={close}
         aria-pressed={active}
+        aria-describedby={tip ? tipId : undefined}
       >
         <span className="acct-radio" />
-        <span className="acct-text">
-          {editing ? (
-            <input
-              className="acct-edit"
-              defaultValue={a.label}
-              autoFocus
-              onClick={(e) => e.stopPropagation()}
-              onBlur={(e) => {
-                void api.accounts.rename({ id: a.id, label: e.target.value })
-                setEditing(false)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-                if (e.key === 'Escape') setEditing(false)
-              }}
-            />
-          ) : (
-            <span className="acct-name">
-              <span>{a.label}</span>
-              {a.plan && <span className="acct-plan">{a.plan}</span>}
-            </span>
-          )}
-          {lines.map((line) => (
-            <span key={line} className="acct-detail" title={readAt}>
-              {line}
-            </span>
-          ))}
-          {age && (
-            <span className="acct-note" title={readAt}>
-              {age}
-            </span>
-          )}
-          {twin && (
-            <span className="acct-note" title="Mesmo uso semanal e mesma renovação: provavelmente é a mesma assinatura, e trocar entre elas não libera uso extra">
-              mesmos limites de {twin}
-            </span>
-          )}
-          {week !== undefined && (
-            <span className={`acct-bar ${level(week)}`}>
-              <span style={{ width: `${Math.min(100, week)}%` }} />
-            </span>
-          )}
-        </span>
-        <span className="acct-ring" title={week === undefined ? 'Uso semanal desconhecido' : `Semana: ${week}% usado`}>
+        {editing ? (
+          <input
+            className="acct-edit"
+            defaultValue={a.label}
+            autoFocus
+            onClick={(e) => e.stopPropagation()}
+            onBlur={(e) => {
+              void api.accounts.rename({ id: a.id, label: e.target.value })
+              setEditing(false)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+              if (e.key === 'Escape') setEditing(false)
+            }}
+          />
+        ) : (
+          <span className="acct-name">{a.label}</span>
+        )}
+        {flag && <span className="acct-flag">{flag}</span>}
+        <span className="acct-ring" aria-label={week === undefined ? 'Uso semanal desconhecido' : `Semana: ${week}% usado`} role="img">
           <UsageRing value={week} />
-          {week !== undefined && <span className="acct-pct">{week}</span>}
+          <span className="acct-pct">{week ?? '–'}</span>
         </span>
       </button>
+      {tip && !editing && !removing && <AccountTip id={tipId} account={a} all={all} active={active} now={now} at={tip} />}
       <div className="acct-actions">
         <button onClick={() => void api.accounts.probe(a.id)} disabled={a.checking} title="Atualizar limites" aria-label="Atualizar limites">
           <RefreshCw size={12} className={a.checking ? 'spin' : ''} />
@@ -112,7 +96,7 @@ function AccountRow({ a, all, active, now }: { a: ClaudeAccount; all: ClaudeAcco
   )
 }
 
-/** Sidebar block: Claude accounts with weekly usage, the active one, auto switch and add account. */
+/** Sidebar footer block: one line per Claude account (only the one in use when closed), auto switch and add account. */
 export function AccountsPanel({ state }: { state: AccountsState }) {
   const [adding, setAdding] = useState(false)
   // reset times and reading age move on even when the accounts do not change
@@ -122,22 +106,28 @@ export function AccountsPanel({ state }: { state: AccountsState }) {
     return () => clearInterval(timer)
   }, [])
   const now = Date.now()
+  const row = (a: ClaudeAccount) => <AccountRow key={a.id} a={a} all={state.list} active={a.id === state.activeId} now={now} />
+  const current = state.list.find((a) => a.id === state.activeId) ?? state.list[0]
   return (
-    <div className="side-section accounts">
-      <div className="side-head acct-head">
-        <h3 className="side-title">Contas Claude</h3>
-        <button className="icon-btn sm" onClick={() => setAdding(true)} title="Adicionar conta" aria-label="Adicionar conta">
-          <Plus size={14} />
-        </button>
-      </div>
-      {state.list.map((a) => (
-        <AccountRow key={a.id} a={a} all={state.list} active={a.id === state.activeId} now={now} />
-      ))}
-      <label className="acct-auto" title="Quando a conta em uso chega no limite (5h ou semanal), as próximas execuções vão para a outra conta">
-        <input type="checkbox" checked={state.autoSwitch} onChange={(e) => void api.accounts.setAuto(e.target.checked)} />
-        Trocar sozinho no limite
-      </label>
-      {state.lastSwitch && <p className="acct-switch">{state.lastSwitch}</p>}
+    <div className="accounts">
+      <SideSection
+        id="accounts"
+        title="Contas Claude"
+        defaultOpen
+        peek={current && row(current)}
+        actions={
+          <button className="icon-btn sm" onClick={() => setAdding(true)} title="Adicionar conta" aria-label="Adicionar conta">
+            <Plus size={14} />
+          </button>
+        }
+      >
+        <div className="acct-list">{state.list.map(row)}</div>
+        <label className="acct-auto" title="Quando a conta em uso chega no limite (5h ou semanal), as próximas execuções vão para a outra conta">
+          <input type="checkbox" checked={state.autoSwitch} onChange={(e) => void api.accounts.setAuto(e.target.checked)} />
+          Trocar sozinho no limite
+        </label>
+        {state.lastSwitch && <p className="acct-switch">{state.lastSwitch}</p>}
+      </SideSection>
       {(adding || state.login) && <AccountLogin login={state.login} count={state.list.length} onClose={() => setAdding(false)} />}
     </div>
   )

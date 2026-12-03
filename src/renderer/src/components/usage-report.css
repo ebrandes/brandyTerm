@@ -1,5 +1,5 @@
 /* Sidebar "Consumo do mês" (UsageReport.tsx). Base .modal and .modal-back live in styles.css. */
-.usage-open { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 4px; font-size: 13px; color: var(--muted); }
+.usage-open { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px 8px; font-size: 13px; color: var(--muted); }
 .usage-open:hover { color: var(--text); }
 .usage-back { position: fixed; z-index: 40; -webkit-app-region: no-drag; }
 .modal.usage-modal { width: min(1040px, 94vw); max-height: 86vh; display: flex; flex-direction: column; }

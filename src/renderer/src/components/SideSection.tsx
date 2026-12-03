@@ -15,12 +15,16 @@ interface Props {
   actions?: ReactNode
   /** shows the body regardless of the remembered state (e.g. a pending login) */
   forceOpen?: boolean
+  /** state while nothing is remembered; closed by default */
+  defaultOpen?: boolean
+  /** what stays in sight while closed */
+  peek?: ReactNode
   children: ReactNode
 }
 
-/** Collapsible sidebar section: title, summary, actions and chevron on one line; closed by default. */
-export function SideSection({ id, title, summary, actions, forceOpen, children }: Props) {
-  const [stored, setStored] = useState(() => readOpen(store(), id))
+/** Collapsible sidebar section: title, summary, actions and chevron on one line. */
+export function SideSection({ id, title, summary, actions, forceOpen, defaultOpen, peek, children }: Props) {
+  const [stored, setStored] = useState(() => readOpen(store(), id, defaultOpen))
   const open = stored || !!forceOpen
   const toggle = () => {
     const next = !open
@@ -44,9 +48,9 @@ export function SideSection({ id, title, summary, actions, forceOpen, children }
           <ChevronRight size={12} className={`side-chev${open ? ' open' : ''}`} />
         </span>
       </div>
-      {open && (
+      {(open || peek) && (
         <div className="side-body" id={`side-${id}`}>
-          {children}
+          {open ? children : peek}
         </div>
       )}
     </section>
