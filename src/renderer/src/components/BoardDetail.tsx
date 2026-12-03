@@ -1,4 +1,5 @@
 import { modelLabel } from '../../../shared/thread-phase'
+import { askHeadline, shownContext, shownWhy } from '../../../shared/ask-display.ts'
 import { CircleCheck, CircleDot, Circle, MessageSquare, Square, X } from 'lucide-react'
 import { AGENT_NAMES, EFFORT_LABEL, type Todo } from '../types'
 import type { BoardItem } from './Board'
@@ -67,9 +68,8 @@ export function BoardDetail({ item, now, onClose, onOpen }: Props) {
       {t.state === 'waiting' && t.question && !t.question.preparing && (
         <section className="board-question">
           <h4>Pergunta para você</h4>
-          {t.question.context && <p className="muted">O que ela estava fazendo: {t.question.context}</p>}
-          <p>{t.question.text}</p>
-          {t.question.why && <p className="muted">Por que precisa de você: {t.question.why}</p>}
+          <p>{askHeadline(t.question.text)}</p>
+          {shownWhy(t.question.why) && <p className="muted">{shownWhy(t.question.why)}</p>}
           {t.question.options && (
             <p className="muted">
               Opções:{' '}
@@ -86,6 +86,7 @@ export function BoardDetail({ item, now, onClose, onOpen }: Props) {
               +{t.question.more.length} {t.question.more.length === 1 ? 'pergunta' : 'perguntas'} para responder na thread
             </p>
           )}
+          {shownContext(t.question.context) && <p className="muted">O que ela fazia: {shownContext(t.question.context)}</p>}
         </section>
       )}
 

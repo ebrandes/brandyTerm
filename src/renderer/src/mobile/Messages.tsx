@@ -4,6 +4,7 @@ import type { Message } from '../../../shared/types.ts'
 import { MobileRich } from './MobileRich.tsx'
 import { messageText } from './thread-view.ts'
 import { summaryLines } from '../summary-view.ts'
+import { askHeadline, shownWhy } from '../../../shared/ask-display.ts'
 
 const PAGE = 30
 
@@ -30,10 +31,10 @@ export function Messages({ messages, openThread }: { messages: Message[]; openTh
           ))}
           {openThread && m.ask && (
             <button className="m-btn small" onClick={() => openThread(m.ask!.threadId)}>
-              {m.ask.title && `Thread “${m.ask.title}” pergunta: `}{m.ask.question} — responder na thread
+              {m.ask.title && `Thread “${m.ask.title}” pergunta: `}{askHeadline(m.ask.question)} — responder na thread
             </button>
           )}
-          {m.ask?.why && <p className="m-why"><strong>Por que precisa de você:</strong> {m.ask.why}</p>}
+          {shownWhy(m.ask?.why) && <p className="m-why">{shownWhy(m.ask?.why)}</p>}
         </article>
       ))}
     </div>

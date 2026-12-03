@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { enrichQuestion, missingParts, NO_REASON } from './ask-context.ts'
+import { enrichQuestion, missingParts } from './ask-context.ts'
 import { cardQuestion, extractQuestion, stripQuestion } from './ask-question.ts'
 import type { Message, Thread } from './types.ts'
 
@@ -62,23 +62,23 @@ test('enrichment uses the task in progress and the text before the question', ()
   const reply = 'Li o fluxo e achei **dois** provedores.\n\nPERGUNTA: Qual?\nOPCOES: a | b'
   const q = enrichQuestion(t, extractQuestion(reply)!, reply)
   assert.equal(q.context, 'Tarefa em andamento: Ligar o botão de pagar. Antes de perguntar, escreveu: Li o fluxo e achei dois provedores.')
-  assert.equal(q.why, NO_REASON)
+  assert.equal(q.why, undefined)
   assert.equal(q.effects, undefined)
   assert.deepEqual(q.options, ['a', 'b'])
 })
 
-test('enrichment falls back to the last steps, then to the objective', () => {
+test('enrichment says the last steps in words, and nothing when it knows nothing', () => {
   const asked = { text: 'Qual?' }
-  const stepped = enrichQuestion(thread({ steps: ['um', 'dois', 'três'] }), asked, 'PERGUNTA: Qual?')
-  assert.equal(stepped.context, 'Últimos passos: dois; três')
+  const stepped = enrichQuestion(thread({ steps: ['Read ./a/pay.ts', 'Bash npm test'] }), asked, 'PERGUNTA: Qual?')
+  assert.equal(stepped.context, 'Por último, leu pay.ts e rodou os testes')
   const bare = enrichQuestion(thread(), asked, 'PERGUNTA: Qual?')
-  assert.equal(bare.context, 'Trabalhava no objetivo: Ligar o pagamento da loja')
+  assert.equal(bare.context, undefined)
 })
 
-test('enrichment keeps what the thread did say and fills every question', () => {
+test('enrichment keeps what the thread did say and makes up no reason', () => {
   const q = enrichQuestion(thread(), { text: 'A?', context: 'meu contexto', more: [{ text: 'B?', why: 'porque sim' }] }, '')
   assert.equal(q.context, 'meu contexto')
-  assert.equal(q.why, NO_REASON)
+  assert.equal(q.why, undefined)
   assert.equal(q.more![0].why, 'porque sim')
 })
 
@@ -86,11 +86,11 @@ test('a decision found only in the summary gets the summary as what the thread w
   const reply = 'Preparei as duas versões da tela.\n\n1. versão A\n2. versão B\n\nRESUMO: falta você escolher a versão.'
   const q = enrichQuestion(thread(), { text: 'A thread terminou com uma decisão sua em aberto: falta você escolher a versão' }, reply)
   assert.equal(q.context, 'Antes de perguntar, escreveu: Preparei as duas versões da tela.')
-  assert.equal(q.why, NO_REASON)
+  assert.equal(q.why, undefined)
 })
 
 test('long context is cut', () => {
-  const q = enrichQuestion(thread({ objective: 'x'.repeat(900) }), { text: 'Qual?' }, '')
+  const q = enrichQuestion(thread(), { text: 'Qual?' }, 'x'.repeat(900))
   assert.ok(q.context!.length <= 400)
 })
 

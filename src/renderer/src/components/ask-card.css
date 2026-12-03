@@ -10,17 +10,22 @@
   background: var(--accent-soft);
 }
 .ask-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: .06em;
+  letter-spacing: .04em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--amber);
 }
-.ask-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-bottom: 6px; }
-.ask-open { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 6px; color: var(--accent); font-size: 12px; font-weight: 600; }
+.ask-eyebrow::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+.ask-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 12px; }
+.ask-thread { flex: 1 1 140px; min-width: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.ask-open { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 6px; color: var(--accent); font-size: 12px; font-weight: 600; }
 .ask-open:hover { background: var(--card-hi); }
 .ask-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ask-q { display: flex; gap: 9px; align-items: flex-start; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--text); }
+.ask-q { display: flex; gap: 9px; align-items: flex-start; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--text); }
 .ask-q span { min-width: 0; overflow-wrap: anywhere; }
 .ask-q svg { flex: none; margin-top: 2px; color: var(--accent); }
 
@@ -58,14 +63,22 @@
 }
 .ask-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ask-effect { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; font-weight: 400; }
-.ask-noeffect { color: var(--faint); font-size: 12px; }
 
-/* who asks and why (AskContext.tsx) */
-.ask-who { display: grid; gap: 2px; margin-bottom: 10px; font-size: 13px; overflow-wrap: anywhere; }
-.ask-who span { color: var(--muted); font-size: 12.5px; }
-.ask-block { margin-bottom: 10px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.ask-block-label { color: var(--faint); font-size: 11.5px; font-weight: 600; }
-.ask-step .ask-block, .ask-q + .ask-block { margin: 8px 0 0; }
+/* the reason right under the question; who asks and what for stay at the foot (AskContext.tsx) */
+.ask-why { margin-top: 8px; color: var(--text); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.ask-ctx {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ask-ctx dt, .ask-apply-label { color: var(--faint); font-size: 11px; font-weight: 600; }
+.ask-ctx dd { margin: 0; }
 .ask-badge {
   flex: none;
   padding: 2px 8px;
@@ -127,7 +140,21 @@
 @media (prefers-reduced-motion: reduce) { .ask-opt { transition: none; } }
 
 /* requests of the apply queue the pendency waits on (AskApply.tsx) */
-.ask-apply { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ask-apply li { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ask-apply-title { font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
-.ask-apply-later { font-size: 11.5px; color: var(--muted); }
+.ask-apply { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.ask-apply li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-hi);
+  border-radius: 9px;
+  background: var(--card);
+}
+.ask-apply-title { font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.ask-apply-later { font-size: 12px; color: var(--muted); }
+.ask-apply .aq-actions { gap: 8px; padding-top: 4px; }
+.ask-apply .aq-actions button { padding: 7px 12px; font-size: 13px; }
+.ask-apply-effects { display: grid; gap: 2px; margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.ask-apply-effects dt { display: inline; font-weight: 600; }
+.ask-apply-effects dd { display: inline; margin: 0; }

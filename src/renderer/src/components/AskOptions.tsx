@@ -38,9 +38,7 @@ export function AskOptions({ options, recommended, effects, selected, disabled, 
             </button>
           </div>
         )
-      })}
-      {!effects?.length && <p className="ask-noeffect">A thread não disse o que muda em cada opção.</p>}
-    </div>
+      })}    </div>
   )
 }
 

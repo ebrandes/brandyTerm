@@ -1,4 +1,5 @@
 // Links the pendency of a thread to the requests of the apply queue that wait for the user.
+import { restartFiles } from './apply-auto.ts'
 import type { ApplyItem } from './apply-queue.ts'
 import type { AskQuestion } from './ask-types.ts'
 
@@ -27,6 +28,16 @@ export function asksForApply({ question, more }: PendingAsk): boolean {
 export function approvalsFor(items: ApplyItem[], projectId: string, threadId: string, ask: PendingAsk): ApplyItem[] {
   if (!asksForApply(ask)) return []
   return items.filter((i) => i.status === 'approval' && i.projectId === projectId && i.threadId === threadId)
+}
+
+/** what each button of a waiting request does (ApplyActions.tsx shows the same buttons) */
+export function applyEffects(item: ApplyItem): { label: string; effect: string }[] {
+  const restarts = restartFiles(item.files).length ? ' e reinicia o app' : ''
+  return [
+    { label: 'Aprovar', effect: `aplica no projeto quando nada estiver rodando${restarts}` },
+    { label: 'Descartar', effect: 'cancela o pedido; nada é aplicado' },
+    ...(item.deferredAt ? [] : [{ label: 'Deixar para depois', effect: 'o pedido continua esperando, sem chamar sua atenção' }])
+  ]
 }
 
 /** how the card shows one of its requests */

@@ -1,6 +1,7 @@
 // What makes a thread's question explain itself: the context lines it writes with the question,
 // the check of what is missing and the fallback built by the app. Plain text rules: no model call.
 import type { AskQuestion } from './ask-types.ts'
+import { plainActivity } from './plain-activity.ts'
 import type { Thread } from './types.ts'
 
 const CONTEXT_LINE = /^\s*CONTEXTO:\s*(.+)$/i
@@ -9,6 +10,7 @@ const MARKED_LINE = /^\s*(?:CONTEXTO|PERGUNTA|MOTIVO|OPCOES|EFEITOS|RESUMO|PENDE
 const LIST_LINE = /^\s*(?:[-*>]|\d+[.)])\s+/
 const MAX_CONTEXT = 400
 
+/** saved as the reason by earlier versions; kept only to recognise it on old cards */
 export const NO_REASON = 'A thread não explicou o motivo. Ela parou e só continua depois da sua resposta.'
 
 const cut = (text: string, max: number): string => (text.length > max ? text.slice(0, max - 1) + '…' : text)
@@ -50,24 +52,20 @@ function lead(reply: string): string {
 function activity(t: Thread): string | undefined {
   const doing = t.todos?.find((x) => x.status === 'in_progress')
   if (doing) return `Tarefa em andamento: ${doing.text}`
-  if (t.steps?.length) return `Últimos passos: ${t.steps.slice(-2).join('; ')}`
+  const last = plainActivity(t.steps ?? [])
+  if (last) return last
   const done = t.todos?.findLast((x) => x.status === 'completed')
   return done && `Última tarefa concluída: ${done.text}`
 }
 
-function builtContext(t: Thread, reply: string): string {
+function builtContext(t: Thread, reply: string): string | undefined {
   const said = lead(reply)
-  const parts = [activity(t), said && `Antes de perguntar, escreveu: ${said}`].filter(Boolean)
-  return cut(parts.join('. ') || `Trabalhava no objetivo: ${t.objective.replace(/\s+/g, ' ').trim()}`, MAX_CONTEXT)
+  const parts = [activity(t)?.replace(/\.$/, ''), said && `Antes de perguntar, escreveu: ${said}`].filter(Boolean)
+  return parts.length ? cut(parts.join('. '), MAX_CONTEXT) : undefined
 }
 
-/** Fills what the thread left out with what the app knows about it. Effects are never made up. */
+/** Fills the context the thread left out with what the app knows. Reasons and effects are never made up. */
 export function enrichQuestion(t: Thread, question: NonNullable<Thread['question']>, reply: string): NonNullable<Thread['question']> {
   const { preparing, more, ...first } = question
-  return {
-    ...first,
-    context: first.context ?? builtContext(t, reply),
-    why: first.why ?? NO_REASON,
-    ...(more ? { more: more.map((q) => ({ ...q, why: q.why ?? NO_REASON })) } : {})
-  }
+  return { ...first, context: first.context ?? builtContext(t, reply), ...(more ? { more } : {}) }
 }

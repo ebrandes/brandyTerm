@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, MessageCircleQuestion, Send } from 'lucide-react'
 import type { AskQuestion } from '../../../shared/ask-types.ts'
 import { back, complete, composeAnswers, next, pick, start, write } from '../../../shared/ask-answer.ts'
-import { AskBlock } from './AskContext'
+import { askHeadline, shownWhy } from '../../../shared/ask-display.ts'
 import { AskOptions, onOptionKeys } from './AskOptions'
 import './ask-stepper.css'
 
@@ -25,6 +25,7 @@ export function AskStepper({ questions, labelId, sending, onSend }: Props) {
   const shown = useRef(0)
   const q = questions[s.at]
   const options = q.options ?? []
+  const why = shownWhy(q.why)
   const last = s.at === questions.length - 1
   const ready = !!s.answers[s.at].trim()
   const choose = (option: string) => setS((v) => next(pick(v, option)))
@@ -47,9 +48,9 @@ export function AskStepper({ questions, labelId, sending, onSend }: Props) {
         <span className="ask-count">{s.at + 1} de {questions.length}</span>
         <div className="ask-q" id={labelId}>
           <MessageCircleQuestion size={16} aria-hidden />
-          <span>{q.text}</span>
+          <span>{askHeadline(q.text)}</span>
         </div>
-        <AskBlock label="Por que precisa de você" text={q.why} />
+        {why && <p className="ask-why">{why}</p>}
       </div>
       <AskOptions
         key={s.at}

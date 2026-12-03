@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { approvalsFor, asksForApply, OPEN_DECISION, queueCard } from './apply-pending.ts'
+import { applyEffects, approvalsFor, asksForApply, OPEN_DECISION, queueCard } from './apply-pending.ts'
 import type { ApplyItem } from './apply-queue.ts'
 
 const item = (extra: Partial<ApplyItem> = {}): ApplyItem => ({
@@ -41,4 +41,12 @@ test('a card with several questions is answered by text only', () => {
 test('queueCard: an item deferred keeps the card\'s buttons but hides the defer one', () => {
   assert.deepEqual(queueCard(item()), { deferred: false })
   assert.deepEqual(queueCard(item({ deferredAt: 'now' })), { deferred: true })
+})
+
+test('each button of a waiting request says what it does', () => {
+  const effects = applyEffects(item())
+  assert.deepEqual(effects.map((e) => e.label), ['Aprovar', 'Descartar', 'Deixar para depois'])
+  assert.match(effects[0].effect, /reinicia o app/)
+  assert.doesNotMatch(applyEffects(item({ files: ['docs/a.md'] }))[0].effect, /reinicia/)
+  assert.deepEqual(applyEffects(item({ deferredAt: 'd' })).map((e) => e.label), ['Aprovar', 'Descartar'])
 })

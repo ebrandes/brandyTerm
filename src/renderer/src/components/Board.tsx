@@ -1,4 +1,6 @@
 import { modelLabel } from '../../../shared/thread-phase'
+import { askHeadline } from '../../../shared/ask-display.ts'
+import { liveLine } from '../../../shared/plain-activity.ts'
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { AGENT_NAMES, EFFORT_LABEL, type Project, type Thread } from '../types'
@@ -36,7 +38,10 @@ function Card({ item, showProject, selected, now, onSelect }: { item: BoardItem;
   const done = todos.filter((x) => x.status === 'completed').length
   const current = todos.find((x) => x.status === 'in_progress')?.text
   // while the question is being completed, the note says so instead
-  const text = t.state === 'waiting' && !t.question?.preparing ? t.question?.text : t.state === 'done' ? t.summary : t.state === 'running' ? (t.steps.at(-1) ?? t.note) : t.note
+  const asked = t.state === 'waiting' && !t.question?.preparing
+  const step = t.state === 'running' ? t.steps.at(-1) : undefined
+  const question = t.question && askHeadline(t.question.text)
+  const text = asked ? question : t.state === 'done' ? t.summary : step ? liveLine(step) : t.note
   return (
     <button className={`board-card${selected ? ' selected' : ''}`} onClick={onSelect} title={t.objective}>
       {showProject && <span className="board-project">{item.project.name}</span>}

@@ -1,4 +1,5 @@
 import { modelLabel } from '../../../shared/thread-phase'
+import { liveLine, liveNote } from '../../../shared/plain-activity.ts'
 import { memo, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import {
   Check,
@@ -108,12 +109,13 @@ function Card({ t, project, selected, onSelect, onCancel }: Props) {
   const health = runHealth(t, now)
   const silent = health?.state === 'sem-sinal'
   const st = status(t, health)
-  const last = t.tool?.label ?? t.steps?.at(-1)
+  const raw = t.tool?.label ?? t.steps?.at(-1)
+  const last = raw && liveLine(raw)
   const ctx = t.context && t.context.used > 0 ? t.context : undefined
   const open = t.state === 'running' || t.state === 'queued' || t.state === 'waiting'
   const todos = t.todos ?? []
   const done = todos.filter((x) => x.status === 'completed').length
-  const text = open || t.state !== 'done' ? t.note : t.summary
+  const text = open || t.state !== 'done' ? liveNote(t) : t.summary
   const canOpen = !project.demo
 
   return (
@@ -195,7 +197,7 @@ function Card({ t, project, selected, onSelect, onCancel }: Props) {
       {silent && (
         <p className="tcard-alert" role="status">
           {silenceText(health!)}
-          {last ? ` Em: ${last}.` : ''} Abra para ver ou cancele.
+          {last ? ` Último passo: ${last.replace(/[.…]+$/, '')}.` : ''} Abra para ver ou cancele.
         </p>
       )}
       {t.approval && <p className="tcard-alert">Esperando você permitir: {t.approval.summary}</p>}

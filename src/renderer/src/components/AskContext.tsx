@@ -1,21 +1,24 @@
-// What lets the user answer without having followed the thread: who asks, what for and why.
-export function AskWho({ title, objective }: { title?: string; objective?: string }) {
-  if (!title) return null
+// What lets the user answer without having followed the thread, kept below the decision itself.
+import { shortObjective, shownContext } from '../../../shared/ask-display.ts'
+
+/** what the thread is for and what it was doing; nothing when there is neither */
+export function AskFooter({ objective, context }: { objective?: string; context?: string }) {
+  const goal = objective && shortObjective(objective)
+  const doing = shownContext(context)
+  if (!goal && !doing) return null
   return (
-    <div className="ask-who">
-      <strong>Thread “{title}”</strong>
-      {objective && <span>Objetivo: {objective}</span>}
-    </div>
+    <dl className="ask-ctx">
+      {goal && <AskEntry label="Objetivo" text={goal} />}
+      {doing && <AskEntry label="O que ela fazia" text={doing} />}
+    </dl>
   )
 }
 
-/** one labelled block; nothing when there is nothing to say */
-export function AskBlock({ label, text }: { label: string; text?: string }) {
-  if (!text) return null
+function AskEntry({ label, text }: { label: string; text: string }) {
   return (
-    <div className="ask-block">
-      <span className="ask-block-label">{label}</span>
-      <p>{text}</p>
+    <div>
+      <dt>{label}</dt>
+      <dd>{text}</dd>
     </div>
   )
 }

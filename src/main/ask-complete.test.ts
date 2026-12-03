@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { extractQuestion } from '../shared/ask-question.ts'
-import { NO_REASON } from '../shared/ask-context.ts'
 import { OPEN_DECISION } from '../shared/apply-pending.ts'
 import type { Thread } from '../shared/types.ts'
 import { postQuestion, publishUnfinished } from './ask-complete.ts'
@@ -74,7 +73,7 @@ for (const [name, answer] of [
     const ask = p.messages[0].ask!
     assert.equal(ask.question, 'Qual provedor uso?')
     assert.equal(ask.context, 'Antes de perguntar, escreveu: Li o fluxo e achei dois provedores.')
-    assert.equal(ask.why, NO_REASON)
+    assert.equal(ask.why, undefined)
     assert.equal(ask.effects, undefined)
   })
 
@@ -126,13 +125,13 @@ test('a rewrite that takes too long is dropped and the app completes the questio
   c.mock.timers.tick(COMPLETE_TIMEOUT_MS)
   assert.equal(f.runs[0].cancelled, true)
   assert.equal(p.messages.length, 1)
-  assert.equal(p.messages[0].ask!.why, NO_REASON)
+  assert.equal(p.messages[0].ask!.why, undefined)
 })
 
 test('without a session the app completes the question right away', () => {
   const { f, p } = setup(POOR, { sessionId: undefined })
   assert.equal(f.runs.length, 0)
-  assert.equal(p.messages[0].ask!.why, NO_REASON)
+  assert.equal(p.messages[0].ask!.why, undefined)
 })
 
 test('a request to approve in the queue is not sent back', () => {
@@ -144,7 +143,7 @@ test('a request to approve in the queue is not sent back', () => {
   postQuestion({ msg: f.host.msg, touch: f.host.touch, reporter: new ThreadReporter(f.host) }, p, t, q, 'RESUMO: falta você aprovar o patch na fila')
   assert.equal(f.runs.length, 0)
   assert.equal(p.messages[0].ask!.question, q.text)
-  assert.equal(p.messages[0].ask!.why, NO_REASON)
+  assert.equal(p.messages[0].ask!.why, undefined)
 })
 
 test('a question left unfinished by a closed app is completed on restore', () => {

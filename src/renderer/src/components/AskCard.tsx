@@ -2,9 +2,10 @@ import { useId, useRef, useState } from 'react'
 import { ArrowUpRight, CircleCheck, MessageCircleQuestion, Send } from 'lucide-react'
 import type { Message, Project } from '../types'
 import { api } from '../api'
+import { askHeadline, shownWhy } from '../../../shared/ask-display.ts'
 import { canAnswer } from '../../../shared/ask-question.ts'
 import { AskApply } from './AskApply'
-import { AskBlock, AskWho } from './AskContext'
+import { AskFooter } from './AskContext'
 import { AskOptions, onOptionKeys } from './AskOptions'
 import { AskStepper } from './AskStepper'
 import './ask-card.css'
@@ -61,7 +62,7 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
       <div className="ask answered">
         <div className="ask-q">
           <MessageCircleQuestion size={16} aria-hidden />
-          <span>{ask.question}{questions ? ` (+${questions.length - 1})` : ''}</span>
+          <span>{askHeadline(ask.question)}{questions ? ` (+${questions.length - 1})` : ''}</span>
         </div>
         <div className="ask-done">
           <CircleCheck size={13} aria-hidden /> {closedBy ?? 'Respondida · a thread continuou'}
@@ -72,6 +73,7 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
   const head = (
     <div className="ask-head">
       <div className="ask-eyebrow">{questions ? `${questions.length} decisões pendentes` : 'Decisão pendente'}</div>
+      {ask.title && <span className="ask-thread">Thread “{ask.title}”</span>}
       {onOpenThread && (
         <button type="button" className="ask-open" onClick={() => onOpenThread(ask.threadId)}>
           Abrir a thread <ArrowUpRight size={13} aria-hidden />
@@ -79,32 +81,28 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
       )}
     </div>
   )
-  const intro = (
-    <>
-      {head}
-      <AskWho title={ask.title} objective={ask.objective} />
-      <AskBlock label="O que ela estava fazendo" text={ask.context} />
-    </>
-  )
+  const why = shownWhy(ask.why)
+  const footer = <AskFooter objective={ask.objective} context={ask.context} />
   const failed = error && <p className="ask-error" role="alert">Não consegui enviar a resposta. Tente de novo.</p>
 
   if (questions)
     return (
       <section className="ask" aria-labelledby={qid}>
-        {intro}
+        {head}
         <AskStepper key={ask.question} questions={questions} labelId={qid} sending={sent} onSend={(v) => void answer(v)} />
         {failed}
+        {footer}
       </section>
     )
 
   return (
     <section className="ask" aria-labelledby={qid} onKeyDown={(e) => onOptionKeys(e, options, (o) => void answer(o))}>
-      {intro}
+      {head}
       <div className="ask-q" id={qid}>
         <MessageCircleQuestion size={16} aria-hidden />
-        <span>{ask.question}</span>
+        <span>{askHeadline(ask.question)}</span>
       </div>
-      <AskBlock label="Por que precisa de você" text={ask.why} />
+      {why && <p className="ask-why">{why}</p>}
       <AskApply projectId={project.id} threadId={ask.threadId} ask={ask} />
       <AskOptions options={options} recommended={ask.recommended} effects={ask.effects} disabled={sent} onPick={(o) => void answer(o)} />
       <form
@@ -126,6 +124,7 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
         </button>
       </form>
       {failed}
+      {footer}
     </section>
   )
 }

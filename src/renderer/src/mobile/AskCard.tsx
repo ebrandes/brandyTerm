@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { back, complete, composeAnswers, next, pick, start, write } from '../../../shared/ask-answer.ts'
 import type { AskQuestion } from '../../../shared/ask-types.ts'
+import { askHeadline, shownContext, shownWhy } from '../../../shared/ask-display.ts'
 import { useAction } from './ui.tsx'
 
 export function AskCard({ questions, answer }: {
@@ -15,6 +16,8 @@ export function AskCard({ questions, answer }: {
   if (!q) return null
   const several = questions.length > 1
   const current = s.answers[s.at]
+  const why = shownWhy(q.why)
+  const doing = shownContext(questions[0].context)
   const last = s.at === questions.length - 1
   const send = (): void => {
     const text = several ? composeAnswers(questions, s.answers) : s.answers[0].trim()
@@ -26,9 +29,8 @@ export function AskCard({ questions, answer }: {
         <span className="pstatus pstatus-waiting" aria-hidden="true" />
         Aguardando você{several && ` (${s.at + 1} de ${questions.length})`}
       </div>
-      {questions[0].context && <p className="m-why"><strong>O que ela estava fazendo:</strong> {questions[0].context}</p>}
-      <p className="m-question">{q.text}</p>
-      {q.why && <p className="m-why"><strong>Por que precisa de você:</strong> {q.why}</p>}
+      <p className="m-question">{askHeadline(q.text)}</p>
+      {why && <p className="m-why">{why}</p>}
       {q.options?.map((option, i) => (
         <button
           key={option} className={`m-option${current === option && !s.typed[s.at] ? ' picked' : ''}`}
@@ -48,6 +50,7 @@ export function AskCard({ questions, answer }: {
         {!last && <button className="m-btn primary" disabled={!current.trim()} onClick={() => setS(next(s))}>Próxima</button>}
         {last && <button className="m-btn primary" disabled={!complete(s) || busy} onClick={send}>Responder</button>}
       </div>
+      {doing && <p className="m-why"><strong>O que ela fazia:</strong> {doing}</p>}
     </section>
   )
 }

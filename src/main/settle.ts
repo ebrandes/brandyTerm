@@ -1,4 +1,5 @@
 import { OPEN_DECISION } from '../shared/apply-pending.ts'
+import { shortObjective } from '../shared/ask-display.ts'
 import { pendingDecision } from '../shared/ask-detect.ts'
 import { contextFailure, contextFailText, type ContextFailure } from '../shared/context-fail.ts'
 import type { Message, Thread } from '../shared/types.ts'
@@ -114,7 +115,6 @@ export function awaitUser(t: Thread, q: NonNullable<Thread['question']>): void {
 /** The card the coordinator chat shows for a thread that waits. */
 export function askMessage(t: Thread, q: NonNullable<Thread['question']>, msg: MakeMsg): Message {
   const { text: question, preparing, ...rest } = q
-  const objective = t.objective.replace(/\s+/g, ' ').trim()
-  const who = { title: t.title, objective: objective.length > 200 ? objective.slice(0, 199) + '…' : objective }
+  const who = { title: t.title, objective: shortObjective(t.objective) }
   return msg('agent', `A thread “${t.title}” precisa de uma decisão sua.`, { ask: { threadId: t.id, question, ...rest, ...who } })
 }
