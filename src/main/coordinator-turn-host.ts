@@ -7,7 +7,7 @@ import { routeThreadTasks } from './route-tasks.ts'
 export function turnHost(engine: Engine): TurnHost {
   return {
     msg: (author, text, extra) => engine.msg(author, text, extra),
-    askCoordinator: (p, prompt) => engine.askCoordinator(p, prompt),
+    askCoordinator: (p, prompt, pick) => engine.askCoordinator(p, prompt, undefined, pick),
     sendToThread: (p, id, text, files = []) => engine.sendToThread(p, id, text, files),
     askThread: (p, t, question) => engine.reporter.ask(p, t, question),
     createThread: (p, task, requestId, atts) => engine.createThread(p, task, requestId, atts),

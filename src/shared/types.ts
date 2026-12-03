@@ -12,13 +12,14 @@ import type { RunTool } from './run-activity.ts'
 import type { AccountsState } from './account-types.ts'
 import type { AppSettings } from './app-settings.ts'
 import type { UsageCount, UsageRef } from './usage.ts'
+import type { MessageModel } from './model-prefix.ts'
 
 export type { CatalogItem, ProjectSkillsView, SkillRow, SkillsList } from './skills.ts'
 export type { AccountsState, ClaudeAccount, LimitWindow } from './account-types.ts'
 export type { AppSettings, IdleCompactCfg, SettingsImportResult, SettingsPatch } from './app-settings.ts'
 export type AgentId = 'claude' | 'codex' | 'antigravity'
 export type ThreadState = 'queued' | 'running' | 'waiting' | 'done' | 'failed' | 'interrupted' | 'cancelled'
-export type Effort = 'low' | 'medium' | 'high'
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 /** /rota's level for a task: what model does it, and whether it is planned first */
 export type Tier = 'leve' | 'padrao' | 'pesado'
 
@@ -31,7 +32,9 @@ export const AGENT_NAMES: Record<AgentId, string> = {
 export const EFFORT_LABEL: Record<Effort, string> = {
   low: 'Esforço baixo',
   medium: 'Esforço médio',
-  high: 'Esforço alto'
+  high: 'Esforço alto',
+  xhigh: 'Esforço extra alto',
+  max: 'Esforço máximo'
 }
 
 export interface Usage {
@@ -96,6 +99,8 @@ export interface Message {
   threads?: string[]
   /** a thread is asking the user something; answer routes back to that thread */
   ask?: AskRef
+  /** the model and effort the user chose with a `!model-effort` prefix */
+  model?: MessageModel
 }
 
 export interface Todo {

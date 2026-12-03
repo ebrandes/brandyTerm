@@ -86,3 +86,20 @@ test('parseOverride reads !plano', () => {
   assert.deepEqual(parseOverride('!planos faz x'), { kind: 'none', text: '!planos faz x' })
   assert.deepEqual(parseOverride('!opus y'), { kind: 'model', model: 'opus', text: 'y' })
 })
+
+test('!<model>-<effort> is read as a pick and wins over the older shortcuts', () => {
+  const r = parseOverride('!fable-high faz x')
+  assert.equal(r.kind, 'pick')
+  assert.equal(r.text, 'faz x')
+})
+
+test('a pick gives every opened task its agent, model and effort, in any mode, without a plan phase', async () => {
+  const d = deps({ mode: 'off' })
+  const tasks = [task({ tier: 'pesado', plan: { model: 'fable', effort: 'medium' } }), task({ agent: 'codex', model: undefined, effort: 'low' })]
+  const out = await routeTasks(tasks, parseOverride('!haiku-max x'), d)
+  assert.deepEqual(out.map((t) => [t.agent, t.model, t.effort, t.plan]), [['claude', 'haiku', 'max', undefined], ['claude', 'haiku', 'max', undefined]])
+  assert.match(out[0].why!, /^rota: !haiku-max/)
+  const [c] = await routeTasks([task()], parseOverride('!codex-xhigh x'), d)
+  assert.deepEqual([c.agent, c.model, c.effort], ['codex', undefined, 'xhigh'])
+  assert.equal(d.calls, 0)
+})

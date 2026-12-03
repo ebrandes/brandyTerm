@@ -33,8 +33,10 @@ export function AgentsSection({ agents }: { agents: AgentInfo[] }) {
     api.agentActions.recheck().catch((e) => console.error(e))
   }
 
+  const ready = agents.filter((a) => a.installed).length
+
   return (
-    <SideSection id="agents" title="Agentes" summary={readyLabel(agents.filter((a) => a.installed).length)}>
+    <SideSection id="agents" title="Agentes" summary={ready} hint={readyLabel(ready)}>
       {agents.map((a) => {
         const action = agentAction(a)
         const command = action && agentCommand(a.id, action.kind, api.platform)

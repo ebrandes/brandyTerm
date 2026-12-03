@@ -166,7 +166,7 @@ export const RULES = {
   // the granted folders are managed, and viewers opened, only on this machine
   'view:grants': 'deny', 'view:revoke': 'deny', 'remote:view-open': 'deny',
   // paths named in chat: they look at, open and reveal files anywhere on this machine's disk
-  'files:resolve': 'deny', 'files:open': 'deny', 'files:reveal': 'deny'
+  'files:resolve': 'deny', 'files:preview': 'deny', 'files:open': 'deny', 'files:reveal': 'deny'
 } as const satisfies Record<string, RemoteRule>
 
 export type Channel = keyof typeof RULES

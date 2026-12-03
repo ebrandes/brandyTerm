@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { catalogPath, readCatalog } from './catalog.ts'
+import { withDefaults } from './default-on.ts'
 import { libSkillsDir, type SkillsPaths } from './paths.ts'
 import { buildProjectPlugin } from './project-plugin.ts'
 import { readList } from './project-list.ts'
@@ -17,7 +18,7 @@ function dirNames(dir: string): Set<string> {
 export function resolveFor(projectPath: string, paths: SkillsPaths, installed: Map<string, string>, platform: NodeJS.Platform): Resolved | null {
   const { list } = readList(projectPath)
   if (!list) return null
-  return resolveProject({ list, itens: readCatalog(paths.lib).itens, installed, libSkills: dirNames(libSkillsDir(paths)), platform })
+  return resolveProject({ list, itens: withDefaults(readCatalog(paths.lib).itens), installed, libSkills: dirNames(libSkillsDir(paths)), platform })
 }
 
 /** False when the library has no clone, no catalog or a broken one: the base items are unknown. */
@@ -35,5 +36,8 @@ export function projectDirs(projectPath: string, paths: SkillsPaths, installed: 
   if (!r) return null
   const own = buildProjectPlugin(paths.projectSkills, projectPath, r.skills, libSkillsDir(paths), platform)
   const dirs = own ? [...r.pluginDirs, own] : r.pluginDirs
-  return catalogReadable(paths.lib) ? dirs : [...dirs, ...old.filter((d) => !dirs.includes(d))]
+  if (catalogReadable(paths.lib)) return dirs
+  // what the list turns off stays off, even when the old set has it
+  const sem = new Set(readList(projectPath).list?.sem.map((id) => installed.get(id)))
+  return [...dirs, ...old.filter((d) => !dirs.includes(d) && !sem.has(d))]
 }

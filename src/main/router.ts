@@ -5,6 +5,7 @@ import type { Effort, Thread, Tier } from '../shared/types.ts'
 import { claudeAdapter } from './adapters/claude.ts'
 import type { PlannedTask } from './coordinator.ts'
 import { replaceable } from './plan-dispatch.ts'
+import { parseModelPrefix, prefixOf, threadModel, type ModelPick } from '../shared/model-prefix.ts'
 import { matchThread } from './thread-match.ts'
 import { runOnce } from './run.ts'
 
@@ -67,10 +68,15 @@ export function parseTier(reply: string): Tier | null {
   return word in TIERS ? (word as Tier) : null
 }
 
-export type Override = { kind: 'none' | 'skip' | 'plan'; text: string } | { kind: 'model'; model: string; text: string }
+export type Override =
+  | { kind: 'none' | 'skip' | 'plan'; text: string }
+  | { kind: 'model'; model: string; text: string }
+  | { kind: 'pick'; pick: ModelPick; text: string }
 
-/** `!haiku|!sonnet|!opus|!fable` forces that model for the message's threads; `!plano` plans them first; `!!` skips routing. */
+/** `!<model>-<effort>` picks both (model-prefix.ts; an invalid one is refused before, in the engine); `!haiku|!sonnet|!opus|!fable` forces that model for the message's threads; `!plano` plans them first; `!!` skips routing. */
 export function parseOverride(text: string): Override {
+  const p = parseModelPrefix(text, true)
+  if (p.kind === 'pick') return p
   const m = /^\s*!(!|haiku|sonnet|opus|fable|plano)(?=\s|$)\s*/i.exec(text)
   if (!m) return { kind: 'none', text }
   const rest = text.slice(m[0].length)
@@ -152,6 +158,11 @@ function apply(t: PlannedTask, tier: Tier, boost: boolean, label: string): Plann
  */
 export async function routeTasks(tasks: PlannedTask[], override: Override, deps: RouteDeps): Promise<PlannedTask[]> {
   if (override.kind === 'skip') return tasks
+  if (override.kind === 'pick') {
+    const { pick } = override
+    const label = prefixOf(pick).trim()
+    return tasks.map((t) => ({ ...t, agent: pick.agent, model: threadModel(pick), effort: pick.effort, plan: undefined, boost: undefined, why: note(label, t.why) }))
+  }
   if (override.kind === 'model') {
     return tasks.map((t) =>
       t.agent === 'claude' ? { ...t, model: override.model, effort: FORCED_EFFORT[override.model], why: note(`!${override.model}`, t.why) } : t

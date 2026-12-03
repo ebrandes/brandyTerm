@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Code, Copy, ExternalLink, FileDiff } from 'lucide-react'
+import { Code, Copy, FileDiff } from 'lucide-react'
 import type { ArtifactContent, ThreadFile } from '../types'
-import { artifactUrl, fenced, markdownImageSrc, resolveRelative, showArtifact, type ArtifactTarget } from '../artifacts'
-import { Rich } from './Rich'
+import { artifactUrl, markdownImageSrc, resolveRelative, showArtifact, type ArtifactTarget } from '../artifacts'
 import { api } from '../api'
-import { report } from '../notice'
 import { hostView } from '../remote/host-file'
 import { HostFile } from './HostFile'
-import { MediaView } from './MediaView'
+import { ContentBody, NoPreview } from './ContentBody'
+import { ZoomText } from './ViewerZoom'
+import { parseId } from '../remote/route'
 import { useFileDiffs, diffStat } from '../useFileDiffs'
-import { BigDiagram, Frame } from './ArtifactFrame'
+import { Frame } from './ArtifactFrame'
 import { ArtifactFileList } from './ArtifactFileList'
 import { DiffStat, DiffView } from './ArtifactDiff'
 
 export type FileTarget = Extract<ArtifactTarget, { path: string }>
 
-const mb = (n: number) => (n / 1024 / 1024).toFixed(1).replace('.', ',')
 const LIST_KEY = 'brandyterm.artifact.files.open'
 
 /** Body of a project file, by kind. */
@@ -32,20 +31,19 @@ function FileBody({ target, content }: { target: FileTarget; content: ArtifactCo
     },
     [dir, target.projectId, target.threadId]
   )
-  if (content.kind === 'missing') return <p className="art-note">O arquivo não existe mais.</p>
-  if (content.kind === 'too-big') return <p className="art-note">Arquivo grande demais para pré-visualizar ({mb(content.size)} MB).</p>
-  if (content.kind === 'md') return <Rich text={content.text} imageSrc={imageSrc} onLink={onLink} />
+  const remote = parseId(target.projectId).machineId !== null
   // a paired machine's media comes over the channel; its pages are never rendered here
   if (hostView(target.projectId, content.kind)) return <HostFile target={target} kind={content.kind} />
-  if (content.kind === 'video' || content.kind === 'image' || content.kind === 'audio') {
-    const src = artifactUrl(target.projectId, target.path)
-    return <MediaView key={src} src={src} kind={content.kind} name={target.path} />
-  }
-  if (content.kind === 'html' || content.kind === 'svg')
-    return <iframe className="art-frame" sandbox="" src={artifactUrl(target.projectId, target.path)} title={target.path} />
-  if (!('text' in content)) return null
-  if (content.kind === 'mermaid') return <BigDiagram code={content.text} />
-  return <Rich text={fenced(content.text, content.lang ?? '')} />
+  if (remote && content.kind === 'pdf') return <NoPreview text="PDF de um projeto de outra máquina não tem prévia aqui." />
+  return (
+    <ContentBody
+      content={content}
+      name={target.path}
+      url={artifactUrl(target.projectId, target.path)}
+      markdown={{ filesIn: target.projectId, linkBase: dir, imageSrc, onLink }}
+      open={remote ? undefined : () => api.openArtifact(target).then(() => ({ ok: true }))}
+    />
+  )
 }
 
 function useListOpen(): [boolean, () => void] {
@@ -60,17 +58,17 @@ function useListOpen(): [boolean, () => void] {
 
 /** A project file in the viewer: its thread's files on the side, Código and Diff tabs on top. */
 export function FileView({ target, files }: { target: FileTarget; files: ThreadFile[] }) {
-  const [content, setContent] = useState<ArtifactContent | null>(null)
+  const [read, setRead] = useState<{ target: FileTarget; content: ArtifactContent } | null>(null)
+  const content = read?.target === target ? read.content : null
   const [copied, setCopied] = useState(false)
   const [tab, setTab] = useState<'code' | 'diff'>('code')
   const [listOpen, toggleList] = useListOpen()
   useEffect(() => {
     let live = true
-    setContent(null)
-    api
+    void api
       .readArtifact(target)
-      .then((c) => live && setContent(c))
-      .catch(() => live && setContent({ kind: 'missing' }))
+      .catch((): ArtifactContent => ({ kind: 'missing' }))
+      .then((c) => live && setRead({ target, content: c }))
     return () => {
       live = false
     }
@@ -98,9 +96,6 @@ export function FileView({ target, files }: { target: FileTarget; files: ThreadF
           <button onClick={copy} title="Copiar caminho">
             <Copy size={14} /> {copied ? 'Copiado' : 'Copiar caminho'}
           </button>
-          <button onClick={() => void api.openArtifact(target).catch(report)} title="Abrir no app padrão">
-            <ExternalLink size={14} /> Abrir no app padrão
-          </button>
         </>
       }
     >
@@ -125,9 +120,11 @@ export function FileView({ target, files }: { target: FileTarget; files: ThreadF
         </div>
         <div className="art-content">
           {tab === 'diff' ? (
-            <DiffView diff={diffs[target.path]} />
+            <ZoomText>
+              <DiffView diff={diffs[target.path]} />
+            </ZoomText>
           ) : content ? (
-            <FileBody target={target} content={content} />
+            <FileBody key={target.path} target={target} content={content} />
           ) : (
             <p className="art-note">Carregando…</p>
           )}

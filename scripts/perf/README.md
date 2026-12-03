@@ -37,6 +37,14 @@ normal o ícone pisca na abertura).
 A captura sai por `Page.captureScreenshot` na porta escolhida (ou por `BRANDY_PERF_SHOTS`, com
 `BRANDY_PERF=1`). Encerre só o processo que você abriu.
 
+## Links de arquivo
+
+`node scripts/shot-file-link.ts` (depois de `npm run build`) sobe uma instância escondida com dados
+fictícios e grava `docs/analise/file-link-menu.png`: links no chat, um caminho inexistente marcado e o
+menu de contexto aberto. Grava também a prévia aberta pelo resumo (`-md`, `-image`, `-pdf`, `-none`):
+anterior/próximo, zoom e o aviso de tipo sem prévia. O zoom do PDF sai no log, lido do visor: na captura
+o visor assume o tamanho da janela inteira.
+
 ## Cenários
 
 | cenário | o que faz |

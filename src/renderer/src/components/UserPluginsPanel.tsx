@@ -44,7 +44,7 @@ export function UserPluginsPanel({ state }: { state: UserPluginsState }) {
   const total = state.list.length + (state.personal ? 1 : 0)
   if (!total) return null
   return (
-    <SideSection id="skills" title="Skills" summary={`${on}/${total} nas threads`} actions={<RefreshSkillsButton />}>
+    <SideSection id="skills" title="Skills" summary={`${on}/${total}`} hint={`${on} de ${total} ligadas nas threads`} tools={<RefreshSkillsButton />}>
       {state.personal && (
         <div className="up-row" title="Suas skills e comandos de ~/.claude, como o plugin 'pessoal'">
           <span className="up-text">

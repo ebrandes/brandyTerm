@@ -11,9 +11,11 @@ interface Props {
   /** present while an answer or a clone is running: the stop button, or Esc twice, ends it */
   onStop?: () => void
   disabled?: boolean
+  /** why the draft was not sent */
+  error?: string
 }
 
-export function GeneralComposer({ draft, onDraft, onSend, onStop, disabled }: Props) {
+export function GeneralComposer({ draft, onDraft, onSend, onStop, disabled, error }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -47,6 +49,7 @@ export function GeneralComposer({ draft, onDraft, onSend, onStop, disabled }: Pr
         />
         <SendButton mode={mode} canSend={!disabled && !!draft.trim()} onStop={onStop} />
       </form>
+      {error && <div className="composer-error" role="alert">{error}</div>}
       {esc.armed && (
         <div className="composer-hint" role="status">
           Esc de novo para cancelar a resposta

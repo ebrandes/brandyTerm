@@ -6,7 +6,8 @@ import type { AgentId, Message, Usage } from './types.ts'
 export type GeneralOption =
   | { kind: 'forward'; name: string; projectId: string }
   | { kind: 'open'; name: string; path: string }
-  | { kind: 'clone'; name: string; repo: string; dest: string }
+  /** `fullName` and what follows come from GitHub, when the app found the repository by name */
+  | { kind: 'clone'; name: string; repo: string; dest: string; fullName?: string; description?: string; private?: boolean }
   /** a new project; `exists`: the folder is already there, and empty */
   | { kind: 'create'; name: string; path: string; exists: boolean }
 
@@ -22,7 +23,8 @@ export interface GeneralMessage extends Message {
   /** who answered */
   agent?: AgentId
   /** `created`: nothing was forwarded, the project was made and registered */
-  route?: { projectId: string; projectName: string; created?: boolean }
+  /** `cloned`, `opened`: the same, after cloning or only showing the project */
+  route?: { projectId: string; projectName: string; created?: boolean; action?: 'cloned' | 'opened' }
   proposal?: GeneralProposal
 }
 

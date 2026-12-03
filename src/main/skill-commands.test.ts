@@ -145,6 +145,27 @@ test('after the library update the panel hears about it, even when the update fa
   assert.equal(synced, 1)
 })
 
+test('while the library is still downloading, the command waits for it instead of cloning again', async (t) => {
+  const f = setup(t)
+  const paths = skillsPaths(join(f.p.path!, '..', 'ud'))
+  const gitCalls: string[][] = []
+  let finish = () => {}
+  let downloading: Promise<void> | null = new Promise<void>((r) => (finish = r))
+  const wait = downloading
+  setSkillEnv(() => ({ paths, library: 'o/lib', pending: () => downloading, git: (args) => (gitCalls.push(args), { code: 0, out: '' }) }))
+  runSkillCommand(f.e, f.p, { name: 'skill-init', args: '' }, [])
+  assert.deepEqual(texts(f.p), ['user: /skill-init', 'system: A biblioteca de skills está sendo baixada: o comando continua quando terminar.'])
+  assert.deepEqual(gitCalls, [])
+  assert.equal(f.created.length, 0)
+  downloading = null
+  finish()
+  await wait
+  await new Promise((r) => setImmediate(r))
+  assert.equal(gitCalls.length, 1)
+  assert.equal(f.started[0].skillsTask, 'init')
+  assert.equal(texts(f.p).filter((x) => x.startsWith('user:')).length, 1)
+})
+
 test('help lists the three skill commands', () => {
   const help = helpText(APP_COMMANDS)
   for (const n of ['skill-init', 'skill-refresh', 'skill-install']) assert.ok(help.includes(`/${n}\``), n)

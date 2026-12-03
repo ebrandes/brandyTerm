@@ -3,6 +3,7 @@
 import type { CatalogItem, SkillsList } from '../../shared/types.ts'
 import type { GwHandler } from '../connectors/gateway-server.ts'
 import { itemFor, readCatalog } from './catalog.ts'
+import { withDefaults } from './default-on.ts'
 import { createInstallTools } from './handler-install.ts'
 import { REFUSED, catalog, confirm, list, needLibrary, save, str, type Ctx, type SkillsDeps } from './handler-ctx.ts'
 import { pushLibrary } from './library.ts'
@@ -17,7 +18,7 @@ function catalogTool(c: Ctx) {
   const l = readList(c.path)
   const erro = [r.erro, l.erro].filter(Boolean).join('; ')
   return {
-    itens: r.itens.map((i) => ({
+    itens: withDefaults(r.itens).map((i) => ({
       id: i.id,
       tipo: i.tipo,
       descricao: i.descricao,

@@ -39,19 +39,19 @@ function withAncestors(dir: string, home: string): string[] {
 }
 
 /** Each path, in order of citation: relative ones start at the project folder, then at folders cited before. */
-export function resolvePaths(root: string, raws: unknown[], home = homedir()): (ResolvedPath | null)[] {
-  const realRoot = look(root)?.real ?? resolve(root)
+export function resolvePaths(root: string | null, raws: unknown[], home = homedir()): (ResolvedPath | null)[] {
+  const realRoot = root === null ? null : (look(root)?.real ?? resolve(root))
   const cited: string[] = []
   return raws.slice(0, MAX_PATHS).map((raw) => {
     const clean = cleanPath(raw, home)
     if (!clean) return null
-    const bases = isAbsolute(clean) ? [''] : [realRoot, ...new Set(cited.flatMap((d) => withAncestors(d, home)))]
+    const bases = isAbsolute(clean) ? [''] : [...(realRoot ? [realRoot] : []), ...new Set(cited.flatMap((d) => withAncestors(d, home)))]
     for (const base of bases) {
       const hit = look(base ? resolve(base, clean) : clean)
       if (!hit) continue
       cited.unshift(hit.isDir ? hit.real : dirname(hit.real))
       const found: ResolvedPath = { path: hit.real, kind: hit.isDir ? 'dir' : 'file', canOpen: safeToOpen(hit.real, hit.isDir) }
-      if (inside(realRoot, hit.real)) found.rel = relative(realRoot, hit.real).split(sep).join('/')
+      if (realRoot && inside(realRoot, hit.real)) found.rel = relative(realRoot, hit.real).split(sep).join('/')
       return found
     }
     return null

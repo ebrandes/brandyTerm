@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, FileText, Plus } from 'lucide-react'
 import { api } from '../api'
 import type { ConnectorsState } from '../../../shared/connectors.ts'
 import { connectorDot, type DotProject } from '../../../shared/connector-dot.ts'
@@ -8,6 +7,7 @@ import type { Project } from '../types'
 import { dispose } from '../terminals'
 import { useRemoteHosts } from '../useRemoteHosts'
 import { SideSection } from '../components/SideSection'
+import { plural } from '../side-summary'
 import { AddConnectorDialog } from './AddConnectorDialog'
 import { ConnectorRow } from './ConnectorRow'
 import { ImportConnectors } from './ImportConnectors'
@@ -49,22 +49,22 @@ export function ConnectorsSection({ state, projects, viewing, active }: Props) {
   // this machine's connectors are never used by a project that runs on a paired machine
   const here: DotProject | undefined = active && { name: active.name, path: active.path, elsewhere: viewing?.name }
   const there: DotProject | undefined = active && { name: active.name, path: active.path }
-  const actions = (
+  const tools = (
     <>
-      <button className="icon-btn" onClick={() => setAdding({})} aria-label="Adicionar conector" title="Adicionar">
-        <Plus size={14} />
+      <button className="side-tool" onClick={() => setAdding({})} aria-label="Adicionar conector" title="Adicionar conector">
+        Adicionar
       </button>
-      <button className="icon-btn" onClick={() => setImporting(true)} aria-label="Importar do Claude Code" title="Importar do Claude Code">
-        <Download size={13} />
+      <button className="side-tool" onClick={() => setImporting(true)} aria-label="Importar do Claude Code" title="Importar do Claude Code">
+        Importar
       </button>
-      <button className="icon-btn" onClick={() => setLogs(true)} aria-label="Ver logs" title="Ver logs de diagnóstico">
-        <FileText size={13} />
+      <button className="side-tool" onClick={() => setLogs(true)} aria-label="Logs de diagnóstico" title="Ver logs de diagnóstico">
+        Logs
       </button>
     </>
   )
   return (
     <>
-      <SideSection id="connectors" title="Conectores" summary={list.length} actions={actions} forceOpen={logins.length > 0}>
+      <SideSection id="connectors" title="Conectores" summary={list.length} hint={plural(list.length, 'conector', 'conectores')} tools={tools} forceOpen={logins.length > 0}>
         {state?.fault && <p className="conn-error" role="alert">{state.fault}</p>}
         {list.length === 0 && !state?.fault && <p className="conn-hint">Nenhum conector.</p>}
         {logins.map((l) => <LoginCard key={l.connectorId} login={l} remote={false} />)}

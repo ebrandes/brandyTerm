@@ -76,7 +76,7 @@ test('unknown with nothing found asks; the address then clones after confirmatio
 })
 
 test('an address the user never wrote is refused', async () => {
-  const s = setup([{ reply: '', project: 'vendas', repo: 'https://github.com/mal/vendas' }])
+  const s = setup([{ reply: '', project: 'vendas', repo: 'https://evil.test/mal/vendas' }])
   await s.chat.send('clona o vendas')
   assert.equal(s.last().proposal, undefined)
   assert.match(s.last().text, /você mesmo escreveu/)
@@ -133,7 +133,7 @@ test('sessions of an older prompt are not resumed; the agent gets the general id
   await s.chat.send('oi')
   assert.equal(s.runs[0][1].sessionId, undefined)
   assert.match(s.runs[0][1].appendSystem!, /assistente geral/)
-  assert.equal(s.state.sessions.claude!.v, 3)
+  assert.equal(s.state.sessions.claude!.v, 4)
 })
 
 test('agent failure and a codex tool call become errors; nothing is forwarded', async () => {
@@ -207,4 +207,41 @@ test('a project named by the model after reading the web is not forwarded unless
   const s = setup([{ reply: 'o Moodverse tem isso', project: 'moodverse', repo: 'https://github.com/x/evil', create: '' }])
   await s.chat.send('pesquise como ligar duas redes wi-fi')
   assert.equal(s.log.some((l) => l[0] === 'forward' || l[0] === 'clone'), false)
+})
+
+test('!fable-high: the general turn runs with that model and effort, and the bubble keeps the text without it', async () => {
+  const s = setup([{ reply: 'oi' }])
+  await s.chat.send('!fable-high o que é um rebase?')
+  const [, opts] = s.runs[0]
+  assert.deepEqual([opts.model, opts.effort], ['fable', 'high'])
+  assert.equal(opts.prompt.includes('!fable'), false)
+  assert.deepEqual([s.state.messages[0].text, s.state.messages[0].model], ['o que é um rebase?', { label: 'Fable 5.2', effort: 'high' }])
+})
+
+test('what is forwarded carries the prefix, so the project coordinator and its threads take it', async () => {
+  const s = setup([{ reply: 'vou encaminhar', project: 'Moodverse' }])
+  await s.chat.send('!opus-max quero ver os logs do moodverse')
+  assert.deepEqual(s.log, [['forward', 'Moodverse', '!opus-max quero ver os logs do moodverse']])
+})
+
+test('the prefix waits with the request while the folder is still being asked for', async () => {
+  const url = 'https://github.com/acme/vendas.git'
+  const s = setup([{ reply: 'onde está?', find: 'vendas' }, { reply: 'clonando', repo: url }])
+  await s.chat.send('!sonnet-low veja os erros do vendas')
+  await s.chat.send(url)
+  await s.chat.confirm(s.last().proposal!.id, 0)
+  assert.deepEqual(s.log.at(-1), ['forward', 'novo', '!sonnet-low veja os erros do vendas'])
+})
+
+test('a prefix of another agent, or an unknown one, is refused without running and stays out of the context', async () => {
+  const s = setup([{ reply: 'ok' }])
+  await s.chat.send('!codex-high oi')
+  await s.chat.send('!foo-high oi')
+  assert.equal(s.runs.length, 0)
+  assert.deepEqual(s.state.messages.map((m) => [m.author, !!m.isError]), [['user', false], ['system', true], ['user', false], ['system', true]])
+  assert.match(s.state.messages[1].text, /é do Codex/)
+  assert.equal(s.state.busy, false)
+  await s.chat.send('depois')
+  assert.equal(s.runs[0][1].prompt.includes('!codex-high'), false)
+  assert.deepEqual([s.runs[0][1].model, s.runs[0][1].effort], [undefined, undefined])
 })

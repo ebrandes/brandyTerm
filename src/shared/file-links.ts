@@ -1,5 +1,7 @@
 // Paths named in chat messages: what the main process answers about them, and what the renderer may ask. Pure.
 
+import type { FilePreview } from './file-preview.ts'
+
 /** a cited path that exists on this machine's disk */
 export interface ResolvedPath {
   /** absolute, with symbolic links followed */
@@ -20,7 +22,12 @@ export interface RemoteTarget {
   needsGrant?: boolean
 }
 
+/** "project id" of a place without a project folder: only absolute and home paths resolve there */
+export const NO_PROJECT = '-'
+
 export interface FileLinksApi {
+  /** reads a file (or folder) for the in-app viewer; null when nothing is there */
+  preview(path: string): Promise<FilePreview | null>
   /** one answer per path, in order; null when nothing is there. Earlier paths help resolve later relative ones */
   resolve(a: { projectId: string; paths: string[] }): Promise<(ResolvedPath | null)[]>
   open(path: string): Promise<{ ok: boolean; error?: string }>

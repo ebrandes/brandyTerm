@@ -7,6 +7,7 @@ import type { ApprovalAsk } from '../adapters/types.ts'
 import { CALL_CANCELLED } from '../connectors/gateway-protocol.ts'
 import type { ScanResult } from '../security.ts'
 import { readCatalog } from './catalog.ts'
+import { withDefaults } from './default-on.ts'
 import type { GitRun } from './library.ts'
 import type { SkillsPaths } from './paths.ts'
 import { readList, writeList } from './project-list.ts'
@@ -78,7 +79,7 @@ export function str(c: Ctx, key: string): string {
 export function catalog(c: Ctx): CatalogItem[] {
   const r = readCatalog(c.d.paths.lib)
   if (r.erro) throw new Error(`${r.erro}: corrija a biblioteca antes de mudar a lista.`)
-  return r.itens
+  return withDefaults(r.itens)
 }
 
 /** The project's list, null when it has none; a broken skills.json is an error, so nothing overwrites it. */

@@ -14,9 +14,29 @@ const WEB = /^https?:\/\/[^\s/?#]+[^\s]*$/i
 
 export const isWebLink = (s: string): boolean => WEB.test(s)
 
+const FILE_URL = /^file:\/\/\//i
+const ABSOLUTE = /^(?:\/|~\/|[a-z]:[\\/])/i
+
+/** a lone "%" is not an escape: the text is the path as written */
+function decoded(s: string): string {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+/** The local path a "file:///" url names; null for anything else, network shares included. */
+export function fileUrlPath(s: string): string | null {
+  if (!FILE_URL.test(s)) return null
+  const path = decoded(s.slice('file://'.length)).replace(/^\/(?=[a-z]:)/i, '')
+  return SHARE.test(path) ? null : path
+}
+
 /** The path a code span or link target names (line suffix dropped), or null when it cannot be one. */
 export function pathCandidate(raw: string): string | null {
-  const s = raw.trim().replace(LINE_SUFFIX, '')
+  const written = raw.trim().replace(LINE_SUFFIX, '')
+  const s = fileUrlPath(written) ?? written
   if (!s || s.length > MAX_PATH || s.startsWith('-')) return null
   if (SCHEME.test(s) || SHARE.test(s) || FORBIDDEN.test(s)) return null
   const segments = s.split(SLASH)
@@ -36,8 +56,12 @@ const TRAIL = /[)\]}"'”’*.,;:!?]+$/
 /** In prose only the unmistakable counts: a folder separator plus a file extension, or an absolute path. */
 function plainPath(token: string): string | null {
   const path = pathCandidate(token)
-  if (!path || !SLASH.test(path)) return null
-  return EXTENSION.test(path) || /^(?:\/|~\/|[a-z]:[\\/])/i.test(path) ? path : null
+  return path && surePath(path) ? path : null
+}
+
+/** Unmistakably a path (so, when nothing is there, it is a missing file and not just a word). */
+export function surePath(path: string): boolean {
+  return SLASH.test(path) && (EXTENSION.test(path) || ABSOLUTE.test(path))
 }
 
 /** Prose cut around the paths in it; null when it has none. */
@@ -64,13 +88,46 @@ export function splitPlainPaths(text: string): Piece[] | null {
 /** A Markdown link's target as a path (react-markdown percent-encodes it). */
 export function hrefPath(href: string): string | null {
   if (href.startsWith('#')) return null
-  let decoded = href
-  try {
-    decoded = decodeURIComponent(href)
-  } catch {
-    // a lone "%": the text is the path as written
+  // a file url is decoded once, by pathCandidate
+  return pathCandidate(FILE_URL.test(href) ? href : decoded(href))
+}
+
+/** href of a Markdown link that only means something as a local file ("file:", "C:\…"): never to be navigated to */
+export const isDiskHref = (href: string): boolean => /^(?:file:|[a-z](?::|%3a))/i.test(href)
+
+/** `source`: what was written around `raw` (backticks, link syntax), shown when nothing gets linked */
+export type TextPiece = string | { raw: string; path: string; code?: true; source?: string }
+
+const MARKED = /(`+)((?:(?!\1)[^\n])+)\1|\[([^\]\n]*)\]\(\s*<?([^)>\n]+?)>?(?:\s+"[^"\n]*")?\s*\)/g
+
+/** Plain text (no Markdown rendering) cut around the paths in it: backtick spans, Markdown links and prose. */
+export function pathPieces(text: string): TextPiece[] {
+  const pieces: TextPiece[] = []
+  let pending = ''
+  let at = 0
+  const prose = (chunk: string) => {
+    for (const piece of splitPlainPaths(chunk) ?? [chunk]) {
+      if (typeof piece === 'string') pending += piece
+      else push(piece)
+    }
   }
-  return pathCandidate(decoded)
+  const push = (piece: TextPiece) => {
+    if (pending) pieces.push(pending)
+    pending = ''
+    pieces.push(piece)
+  }
+  for (const m of text.matchAll(MARKED)) {
+    const [whole, , code, label, href] = m
+    prose(text.slice(at, m.index))
+    at = m.index + whole.length
+    const path = code !== undefined ? pathCandidate(code) : hrefPath(href)
+    if (!path) pending += whole
+    else if (code !== undefined) push({ raw: code, path, code: true, source: whole })
+    else push({ raw: label || href, path, source: whole })
+  }
+  prose(text.slice(at))
+  if (pending) pieces.push(pending)
+  return pieces
 }
 
 const FENCED = /^[ \t]*(`{3,}|~{3,})[^\n]*(?:\n|$)[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*$|(?![\s\S]))/gm

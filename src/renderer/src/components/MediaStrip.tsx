@@ -1,6 +1,6 @@
 import { useState, type SyntheticEvent } from 'react'
 import { Film, Image, Music, Pause, Play } from 'lucide-react'
-import { showArtifact, thumbUrl } from '../artifacts'
+import { showArtifact, thumbUrl, type ArtifactTarget } from '../artifacts'
 import { api } from '../api'
 import type { MediaItem } from '../media-items'
 import { MEDIA_FAILED } from './MediaView'
@@ -28,6 +28,9 @@ export function MediaStrip({ projectId, threadId, items, label }: { projectId: s
   const player = items.find((m) => m.key === playing && m.kind === 'audio')
   const broken = shown.filter((m) => failed.has(id(m)))
 
+  const targetOf = (m: MediaItem): ArtifactTarget =>
+    m.path ? { projectId, path: m.path, threadId } : { url: m.url, name: m.name, media: m.kind }
+
   const open = async (m: MediaItem) => {
     if (m.path) {
       const found = await api.readArtifact({ projectId, path: m.path }).catch(() => null)
@@ -35,8 +38,7 @@ export function MediaStrip({ projectId, threadId, items, label }: { projectId: s
     }
     setFailed((s) => new Set([...s].filter((k) => k !== id(m))))
     if (m.kind === 'audio') setPlaying((p) => (p === m.key ? null : m.key))
-    else if (m.path) showArtifact({ projectId, path: m.path, threadId })
-    else showArtifact({ url: m.url, name: m.name, media: m.kind })
+    else showArtifact(targetOf(m), items.filter((o) => o.kind !== 'audio' && !failed.has(id(o))).map(targetOf))
   }
 
   return (

@@ -16,6 +16,7 @@ export interface ViewInput {
   fallbackOn: Set<string>
   platform: NodeJS.Platform
   aviso?: string
+  baixando?: boolean
   /** no clone, no catalog or a broken one: threads with a list also get the fallback set */
   semCatalogo?: boolean
 }
@@ -56,7 +57,7 @@ export function projectView(i: ViewInput): ProjectSkillsView {
       commands: p?.commands ?? 0,
       agents: p?.agents ?? 0,
       ...(description ? { description } : {}),
-      on: list ? listed(list, id, kind, item) || (!!i.semCatalogo && i.fallbackOn.has(id)) : i.fallbackOn.has(id),
+      on: list ? listed(list, id, kind, item) || (!!i.semCatalogo && i.fallbackOn.has(id) && !list.sem.includes(id)) : i.fallbackOn.has(id),
       installed: kind === 'plugin' ? !!p : i.libSkills.has(id),
       sempre: !!item?.sempre,
     })
@@ -76,6 +77,7 @@ export function projectView(i: ViewInput): ProjectSkillsView {
     rows,
     missing: rows.filter((r) => r.on && !r.installed).map((r) => r.id),
     ...(i.aviso ? { aviso: i.aviso } : {}),
+    ...(i.baixando ? { baixando: true } : {}),
   }
 }
 

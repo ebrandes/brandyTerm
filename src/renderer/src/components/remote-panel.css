@@ -4,7 +4,7 @@
 .rp-switch:checked { background: var(--accent); border-color: var(--accent); }
 .rp-switch:checked::after { transform: translateX(11px); background: var(--on-accent); }
 
-/* a narrow sidebar keeps the whole title: the dot and the switch already tell the state */
+/* a narrow sidebar keeps the whole title: the dot, the switch and the tooltip still tell the state */
 .side-sec-head:has(.rp-switch) { container-type: inline-size; }
 @container (max-width: 235px) { .rp-state { display: none; } }
 

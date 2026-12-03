@@ -43,7 +43,7 @@ export const UNSCOPED = new Set([
   // viewer of another machine: no project in the position authorize reads; view-access picks among visible ones
   'view:resolve', 'view:locate', 'view:grant', 'view:stat', 'view:read', 'view:grants', 'view:revoke', 'remote:view-open',
   // never remote (deny); resolve carries a project id, but the renderer only asks for local projects
-  'files:resolve', 'files:open', 'files:reveal'
+  'files:resolve', 'files:preview', 'files:open', 'files:reveal'
 ])
 
 /** The project id a scoped call refers to; null when the channel is unscoped or the id is not a string. */

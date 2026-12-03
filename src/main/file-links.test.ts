@@ -38,6 +38,16 @@ test('links only what exists: from the project folder', () => {
   assert.deepEqual(resolvePaths(f.root, ['publicar/PUBLICAR.md'], f.base), [null])
 })
 
+test('without a project folder only absolute and home paths resolve', () => {
+  const f = fixture()
+  const out = resolvePaths(null, ['README.md', f.video, '~/fora/nota.txt', 'capas/A.jpg'], f.base)
+  assert.equal(out[0], null)
+  assert.deepEqual(out[1], { path: f.video, kind: 'file', canOpen: true })
+  assert.equal(out[2]?.path, join(f.base, 'fora', 'nota.txt'))
+  // relative ones still follow a folder cited earlier
+  assert.equal(out[3]?.path, join(f.root, 'br', 'gta', 'capas', 'A.jpg'))
+})
+
 test('resolves relative paths from the folder cited earlier in the message, and the folders above it', () => {
   const f = fixture()
   const out = resolvePaths(f.root, [f.video, 'publicar/PUBLICAR.md', 'capas/A.jpg', 'video.mp4'], f.base)

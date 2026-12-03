@@ -5,13 +5,17 @@ interface Props {
   className: string
   title: string
   label: string
-  items: () => MenuItem[]
-  onActivate: (e: { metaKey: boolean; ctrlKey: boolean }) => void
+  items: (anchor: HTMLElement | null) => MenuItem[]
+  onActivate: (e: { metaKey: boolean; ctrlKey: boolean }, anchor: HTMLElement | null) => void
+  /** the file this link previews: its neighbours in the block are found by it */
+  view?: string
+  /** shown right after the link: no toasts */
+  error?: string | null
   children: ReactNode
 }
 
 /** a link in a message: click or Enter acts, right-click (or the menu key) opens its menu */
-export function LinkShell({ className, title, label, items, onActivate, children }: Props) {
+export function LinkShell({ className, title, label, items, onActivate, view, error, children }: Props) {
   const ref = useRef<HTMLAnchorElement>(null)
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const close = useCallback((refocus: boolean) => {
@@ -21,14 +25,18 @@ export function LinkShell({ className, title, label, items, onActivate, children
 
   const onClick = (e: MouseEvent) => {
     e.preventDefault()
+    // a link may sit inside a clickable card: the click is the link's alone
+    e.stopPropagation()
     // a drag over the link selects its text (to copy the path): that is not a click
     if (window.getSelection()?.toString()) return
-    onActivate(e)
+    onActivate(e, ref.current)
   }
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.stopPropagation()
     if (e.key !== 'Enter') return
     e.preventDefault()
-    onActivate(e)
+    onActivate(e, ref.current)
   }
   const onContextMenu = (e: MouseEvent) => {
     e.preventDefault()
@@ -40,10 +48,16 @@ export function LinkShell({ className, title, label, items, onActivate, children
 
   return (
     <>
-      <a ref={ref} className={className} role="link" tabIndex={0} title={title} onClick={onClick} onKeyDown={onKeyDown} onContextMenu={onContextMenu}>
+      <a ref={ref} className={className} role="link" tabIndex={0} title={title} data-view={view} onClick={onClick} onKeyDown={onKeyDown} onContextMenu={onContextMenu}>
         {children}
       </a>
-      {at && <ProjectContextMenu x={at.x} y={at.y} label={label} items={items()} onClose={close} />}
+      {error && <span className="file-link-error" role="alert">{error}</span>}
+      {at && (
+        // React events cross the menu's portal: they must not reach the card around the link
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <ProjectContextMenu x={at.x} y={at.y} label={label} items={items(ref.current)} onClose={close} />
+        </span>
+      )}
     </>
   )
 }

@@ -41,8 +41,10 @@ function claudePlugins(source: LoadoutSource, project: Project, out: ThreadLoado
   // without a readable library the main process also brings the set from before the list
   if (!list || list.aviso) {
     if (user?.personal?.on) add('pessoal', `${skillCount(user.personal.skills) || 'comandos'} de ~/.claude`)
+    // what this project's list turns off doesn't come back with the old set
+    const off = new Set(list?.rows.filter((r) => !r.on).map((r) => r.id))
     for (const p of user?.list ?? [])
-      if (p.on && (p.scope === 'user' || p.project === folder(project.path!))) add(p.name, skillCount(p.skills))
+      if (p.on && !off.has(plain(p.id)) && (p.scope === 'user' || p.project === folder(project.path!))) add(p.name, skillCount(p.skills))
   }
   for (const r of list?.rows ?? []) {
     if (!r.on) continue

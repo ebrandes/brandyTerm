@@ -2,9 +2,10 @@
 import { createContext, useEffect, useMemo, useState } from 'react'
 import type { ResolvedPath } from '../../shared/file-links.ts'
 import { api } from './api'
+import { missingPaths } from './file-link-actions'
 import { extractPaths } from './path-detect'
 
-export type FileTargets = { projectId: string; found: ReadonlyMap<string, ResolvedPath> } | null
+export type FileTargets = { projectId: string; found: ReadonlyMap<string, ResolvedPath>; missing: ReadonlySet<string> } | null
 
 export const FileTargetsContext = createContext<FileTargets>(null)
 
@@ -39,7 +40,8 @@ export function useFileLinks(projectId: string | undefined, text: string): FileT
         const target = answers[i]
         if (target) found.set(path, target)
       })
-      setTargets(found.size ? { projectId, found } : null)
+      const missing = missingPaths(projectId, paths, answers)
+      setTargets(found.size || missing.size ? { projectId, found, missing } : null)
     })
     return () => {
       alive = false

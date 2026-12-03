@@ -11,7 +11,7 @@ import './thread-meta-chips.css'
 /** global preference (every thread): "1" = details expanded */
 const STORAGE_KEY = 'brandyterm.threadMeta.open'
 
-const EFFORT_SHORT: Record<Effort, string> = { low: 'Esf. baixo', medium: 'Esf. médio', high: 'Esf. alto' }
+const EFFORT_SHORT: Record<Effort, string> = { low: 'Esf. baixo', medium: 'Esf. médio', high: 'Esf. alto', xhigh: 'Esf. extra', max: 'Esf. máx.' }
 
 const readOpen = () => {
   try {

@@ -3,9 +3,10 @@ import { createReadStream, statSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 import { mediaType, parseRange } from './artifact-media.ts'
-import { readArtifact, resolveInside, servedFile, textContentType, wantsThumb } from './artifact-read.ts'
+import { isPdf, readArtifact, resolveInside, servedFile, textContentType, wantsThumb } from './artifact-read.ts'
 import { MAX_AS_THUMB, thumbnail } from './media-thumb.ts'
 import { fileDiff } from './git-diff.ts'
+import { previewFile } from './file-preview.ts'
 import { registerFileLinksIpc } from './file-links-ipc.ts'
 import { safeToOpen } from './open-safety.ts'
 import { registry } from './rpc/registry.ts'
@@ -16,7 +17,8 @@ import { ruleOf } from './rpc/channels.ts'
  * renderer; `brandy-art://p/<projectId>/<relative path>` serves HTML, SVG and images
  * to a sandboxed iframe under a CSP that blocks every script and network request.
  * `brandy-art://m/<projectId>/<threadId>/<id>` serves media a thread cited outside the
- * project (main keeps that list); `?thumb` answers with a small preview.
+ * project (main keeps that list); `brandy-art://f/<token>/…` serves a file the window asked to
+ * preview (file-preview.ts); `?thumb` answers with a small preview.
  */
 
 export const ARTIFACT_CSP = "default-src 'none'; img-src brandy-art: data:; style-src 'unsafe-inline'"
@@ -33,11 +35,13 @@ export function registerArtifactIpc(rootOf: RootOf, citedOf: CitedOf): void {
   registerFileLinksIpc(rootOf)
   protocol.handle('brandy-art', async (req) => {
     // checked on every request: a link swapped in later leads nowhere
-    const abs = servedFile(req.url, rootOf, citedOf)
+    const abs = previewFile(req.url) ?? servedFile(req.url, rootOf, citedOf)
     if (!abs) return new Response('not found', { status: 404 })
     const media = mediaType(abs)
     if (media && wantsThumb(req.url)) return thumbResponse(abs, media)
     if (media) return streamMedia(abs, media, req.headers.get('range'))
+    // Chromium's PDF viewer does not start under a CSP; the declared type and nosniff keep it a PDF
+    if (isPdf(abs)) return streamMedia(abs, 'application/pdf', req.headers.get('range'), false)
     const file = await net.fetch(pathToFileURL(abs).toString())
     const headers = new Headers(file.headers)
     headers.set('Content-Security-Policy', ARTIFACT_CSP)
@@ -77,10 +81,11 @@ async function thumbResponse(abs: string, type: string): Promise<Response> {
 }
 
 /** Video/image bytes with Range support, so the player can seek without loading the whole file. */
-function streamMedia(abs: string, type: string, range: string | null): Response {
+function streamMedia(abs: string, type: string, range: string | null, locked = true): Response {
   const size = statSync(abs).size
   const span = parseRange(range, size)
-  const headers = new Headers({ 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Security-Policy': ARTIFACT_CSP, 'X-Content-Type-Options': 'nosniff' })
+  const headers = new Headers({ 'Content-Type': type, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' })
+  if (locked) headers.set('Content-Security-Policy', ARTIFACT_CSP)
   if (span === 'invalid') {
     headers.set('Content-Range', `bytes */${size}`)
     return new Response(null, { status: 416, headers })

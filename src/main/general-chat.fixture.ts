@@ -39,6 +39,7 @@ export function setup(replies: (Decision | { error: string })[], over: Partial<G
     isDir: () => true,
     findFolders: () => [],
     forbidden: () => false,
+    findRepos: async () => ({ error: '' }),
     cloneDest: (name) => `/code/${name}`,
     checkCreate: (path) => ({ path, exists: false }),
     createFolder: (path) => {

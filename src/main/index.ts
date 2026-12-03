@@ -110,6 +110,8 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Chromium's PDF viewer, for PDFs in the file preview
+      plugins: true,
       ...(hiddenOn ? { backgroundThrottling: false } : {})
     }
   })

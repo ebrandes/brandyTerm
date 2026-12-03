@@ -112,6 +112,7 @@ const api: BrandyApi = {
   },
   files: {
     resolve: (a) => ipcRenderer.invoke('files:resolve', a),
+    preview: (path) => ipcRenderer.invoke('files:preview', path),
     open: (path) => ipcRenderer.invoke('files:open', path),
     reveal: (path) => ipcRenderer.invoke('files:reveal', path)
   },

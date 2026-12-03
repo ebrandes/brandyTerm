@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Project } from '../shared/types.ts'
-import { cites, decideRoute, onlyLocator, parseDecision, pathsIn, repoName, validRepoUrl } from './general-route.ts'
+import { cites, decideRoute, onlyFetch, onlyLocator, parseDecision, parseFind, pathsIn, repoName, validRepoUrl } from './general-route.ts'
 
 const project = (name: string, over: Partial<Project> = {}) => ({ id: name, name, path: `/code/${name}`, demo: false, ...over }) as Project
 const mood = project('Moodverse')
@@ -73,8 +73,30 @@ test('only an address the user wrote is accepted', () => {
   const url = 'https://github.com/acme/vendas.git'
   const d = { reply: '', project: 'vendas', repo: url }
   assert.deepEqual(decideRoute(d, [`clona ${url}.`, 'agora'], [mood]), { kind: 'unknown', name: 'vendas', repo: url })
-  assert.equal((decideRoute(d, ['clona o vendas'], [mood]) as { refused?: boolean }).refused, true)
-  assert.equal((decideRoute(d, [`${url}-outro`], [mood]) as { refused?: boolean }).refused, true)
+  // a GitHub address the model found only gives the name to look for
+  assert.deepEqual(decideRoute(d, ['clona o vendas'], [mood]), { kind: 'find', owner: 'acme', name: 'vendas' })
+  assert.equal((decideRoute(d, ['clona aquele'], [mood]) as { refused?: boolean }).refused, true)
+  const other = { ...d, repo: 'https://evil.test/acme/vendas' }
+  assert.equal((decideRoute(other, ['clona o vendas'], [mood]) as { refused?: boolean }).refused, true)
+})
+
+test('find: only a plain name or owner/name, cited by the user', () => {
+  assert.deepEqual(parseFind('dono/meu-app'), { owner: 'dono', name: 'meu-app' })
+  assert.deepEqual(parseFind('Dispatcher  Prep'), { name: 'Dispatcher Prep' })
+  for (const bad of ['-x', 'a/b/c', '..', 'a/..', '-o/x', 'a b/c', 'x;rm', 'x --limit', '']) assert.equal(parseFind(bad), undefined, bad)
+  assert.deepEqual(decideRoute({ reply: '', find: 'dono/vendas' }, ['baixe o vendas'], [mood]), { kind: 'find', owner: 'dono', name: 'vendas' })
+  assert.equal(decideRoute({ reply: '', find: 'vendas' }, ['oi'], [mood]).kind, 'answer')
+  assert.equal(decideRoute({ reply: '', find: 'vendas' }, ['o vendas é meu', 'baixe esse projeto'], [mood]).kind, 'find')
+  assert.equal(decideRoute({ reply: '', find: 'vendas' }, ['o vendas é meu', 'e agora?'], [mood]).kind, 'answer')
+  assert.equal(decideRoute({ reply: '', open: 'moodverse' }, ['abra o moodverse'], [mood]).kind, 'open')
+  assert.deepEqual(decideRoute({ reply: '', open: 'vendas' }, ['abra o vendas'], [mood]), { kind: 'unknown', name: 'vendas' })
+})
+
+test('a message that only asks for the project carries no work', () => {
+  for (const only of ['baixe o repo vendas do github', 'clona https://github.com/a/vendas', 'feito, pode baixar e abrir o projeto para trabalharmos']) {
+    assert.ok(onlyFetch(only, 'vendas'), only)
+  }
+  for (const work of ['erros do vendas', 'baixe o vendas e analise os logs']) assert.equal(onlyFetch(work, 'vendas'), false, work)
 })
 
 test('address formats', () => {
@@ -86,7 +108,7 @@ test('address formats', () => {
 })
 
 test('decision parsing: structured, text with JSON around, and plain text', () => {
-  assert.deepEqual(parseDecision({ reply: 'a', project: ' ' }, ''), { reply: 'a', project: undefined, repo: undefined, create: undefined })
+  assert.deepEqual(parseDecision({ reply: 'a', project: ' ' }, ''), { reply: 'a', project: undefined, repo: undefined, create: undefined, find: undefined, open: undefined })
   assert.equal(parseDecision(undefined, 'ok {"reply":"b","project":"X"}').project, 'X')
   assert.deepEqual(parseDecision(undefined, 'só texto'), { reply: 'só texto' })
 })

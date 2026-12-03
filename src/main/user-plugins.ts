@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import type { UserPlugin, UserPluginsState } from '../shared/types.ts'
 import { diagLog, diagLogOnChange } from './diag-log.ts'
+import { chosen, fallbackIds, fallbackInstalls, type Choice } from './skills/default-on.ts'
 import { personalCounts, readJson, scanInstalled, type Found } from './plugin-scan.ts'
 import { skillsPaths } from './skills/paths.ts'
 import { projectDirs } from './skills/project-dirs.ts'
@@ -18,13 +19,12 @@ import { projectDirs } from './skills/project-dirs.ts'
 
 const CLAUDE_HOME = join(homedir(), '.claude')
 
-interface Prefs {
+interface Prefs extends Choice {
   personal: boolean
-  on: string[]
 }
 
 let found: Found[] = []
-let prefs: Prefs = { personal: true, on: [] }
+let prefs: Prefs = { personal: true, on: [], off: [] }
 
 const scan = () => scanInstalled(CLAUDE_HOME, app.getPath('userData'))
 const prefsFile = () => join(app.getPath('userData'), 'thread-plugins.json')
@@ -58,7 +58,8 @@ function personalDir(): string | null {
 
 export function loadUserPlugins(): void {
   const saved = readJson(prefsFile())
-  if (saved) prefs = { personal: saved.personal !== false, on: Array.isArray(saved.on) ? saved.on.map(String) : [] }
+  const ids = (v: unknown) => (Array.isArray(v) ? v.map(String) : [])
+  if (saved) prefs = { personal: saved.personal !== false, on: ids(saved.on), off: ids(saved.off) }
   found = scan()
   // re-read on every focus and on disk changes: only a different result is worth a line
   diagLogOnChange('plugins:user', 'plugins', 'info', 'plugins do usuário lidos', {
@@ -70,14 +71,18 @@ export function userPluginsState(): UserPluginsState {
   const personal = personalCounts(CLAUDE_HOME)
   return {
     personal: personal && { ...personal, on: prefs.personal },
-    list: found.map(({ dir: _d, projectPath: _p, ...f }) => ({ ...f, on: prefs.on.includes(f.id) }))
+    list: found.map(({ dir: _d, projectPath: _p, ...f }) => ({ ...f, on: chosen(f, prefs) }))
   }
 }
 
 /** Turns a plugin (or "personal") on or off for threads; also re-reads what is installed. */
 export function setUserPlugin(id: string, on: boolean): void {
   if (id === 'personal') prefs.personal = on
-  else prefs.on = on ? [...new Set([...prefs.on, id])] : prefs.on.filter((x) => x !== id)
+  else {
+    const set = (list: string[], has: boolean) => (has ? [...new Set([...list, id])] : list.filter((x) => x !== id))
+    prefs.on = set(prefs.on, on)
+    prefs.off = set(prefs.off, !on)
+  }
   try {
     writeFileSync(prefsFile(), JSON.stringify(prefs, null, 2))
   } catch (error) {
@@ -98,19 +103,18 @@ export function installedMap(): Map<string, string> {
   return out
 }
 
-/** Plain ids that thread-plugins.json turns on in `projectPath`: what its threads get without a list. */
+/** Plain ids on in `projectPath` for its threads without a list: thread-plugins.json plus the defaults. */
 export function fallbackOn(projectPath: string): Set<string> {
-  const on = found.filter((f) => prefs.on.includes(f.id) && (!f.projectPath || f.projectPath === projectPath))
-  return new Set(on.map((f) => f.id.split('#')[0]))
+  return fallbackIds(found, prefs, projectPath)
 }
 
 /**
  * Plugin dirs for a thread in `projectPath`. A project with `.brandyterm/skills.json` gets
  * what its list resolves to; one without a list (or with a broken one) keeps the old
- * behaviour: the plugins turned on in thread-plugins.json plus "pessoal".
+ * behaviour: the plugins turned on in thread-plugins.json, the default ones and "pessoal".
  */
 export function userPluginDirs(projectPath: string | null): string[] {
-  const dirs = found.filter((f) => prefs.on.includes(f.id) && (!f.projectPath || f.projectPath === projectPath)).map((f) => f.dir)
+  const dirs = fallbackInstalls(found, prefs, projectPath).map((f) => f.dir)
   const personal = prefs.personal ? personalDir() : null
   const old = personal ? [personal, ...dirs] : dirs
   if (projectPath) {

@@ -54,4 +54,6 @@ export interface ProjectSkillsView {
   missing: string[]
   /** library absent or unreadable */
   aviso?: string
+  /** the library is being downloaded right now: `aviso` is progress, not a problem */
+  baixando?: boolean
 }

@@ -12,6 +12,7 @@ import { resolveCli } from '../adapters/proc.ts'
 import type { GwHandler } from '../connectors/gateway-server.ts'
 import { diagLogOnChange } from '../diag-log.ts'
 import type { Engine } from '../engine.ts'
+import { perfOn } from '../perf.ts'
 import { discoverPlugins } from '../plugins.ts'
 import { scanDir, scanPlugin, type ScanResult } from '../security.ts'
 import { appSettings } from '../settings.ts'
@@ -19,10 +20,12 @@ import { setSkillEnv } from '../skill-commands.ts'
 import { fallbackOn, installedMap, loadUserPlugins, userPluginsState } from '../user-plugins.ts'
 import { createAutoRefresh, skillTargets, type AutoRefresh } from './auto-refresh.ts'
 import { readCatalog } from './catalog.ts'
+import { withDefaults } from './default-on.ts'
 import type { SkillsDeps } from './handler-ctx.ts'
 import { createSkillsHandler } from './handler.ts'
 import { catalogReadable } from './project-dirs.ts'
 import { installPlugin, type CliRun } from './install.ts'
+import { createLibraryBoot, libraryNotice, type LibraryBoot } from './library-boot.ts'
 import { libraryUrl, realGit, syncLibrary } from './library.ts'
 import { libSkillsDir, skillsPaths, type SkillsPaths } from './paths.ts'
 import { readList } from './project-list.ts'
@@ -89,27 +92,29 @@ function libSkills(p: SkillsPaths): Set<string> {
   }
 }
 
-export const catalogItems = (): CatalogItem[] => readCatalog(paths().lib).itens
+export const catalogItems = (): CatalogItem[] => withDefaults(readCatalog(paths().lib).itens)
+
+let libraryBoot: LibraryBoot | undefined
+
+/** The startup download while it runs: whoever else would write the library waits for it. */
+export const libraryDownload = (): Promise<void> | null => libraryBoot?.pending() ?? null
 
 /** Recomputes the panels (of one project, or all) from the disk. */
 export function refreshSkills(e: Engine, only?: string): void {
   const p = paths()
   const cat = readCatalog(p.lib)
-  const aviso = cat.erro
-    ? `${cat.erro}: o painel mostra só o que está instalado.`
-    : existsSync(join(p.lib, '.git'))
-      ? undefined
-      : 'Biblioteca ainda não baixada: rode /skill-init para baixar.'
+  const notice = libraryNotice(libraryBoot?.state() ?? { status: 'falta' }, existsSync(join(p.lib, '.git')), cat.erro)
   const lib = libSkills(p)
   const semCatalogo = !catalogReadable(p.lib)
   const installed = userPluginsState().list
+  const itens = withDefaults(cat.itens)
   const views = { ...e.state.projectSkills }
   for (const proj of e.state.projects) {
     if (!proj.path || (only && proj.id !== only)) continue
     const r = readList(proj.path)
     views[proj.id] = projectView({
-      list: r.list, erro: r.erro, itens: cat.itens, installed, libSkills: lib, fallbackOn: fallbackOn(proj.path),
-      platform: process.platform, aviso, semCatalogo,
+      list: r.list, erro: r.erro, itens, installed, libSkills: lib, fallbackOn: fallbackOn(proj.path),
+      platform: process.platform, ...notice, semCatalogo,
     })
   }
   for (const id of Object.keys(views)) if (!e.state.projects.some((x) => x.id === id && x.path)) delete views[id]
@@ -178,7 +183,18 @@ export function startSkills(e: Engine): { skills: GwHandler; isSkillsThread: (t:
     refreshSkills(e, projectId)
     e.touch()
   }
-  setSkillEnv(() => ({ paths: paths(), library: appSettings().skillsLibrary, onSync: () => changed() }))
+  setSkillEnv(() => ({ paths: paths(), library: appSettings().skillsLibrary, pending: libraryDownload, onSync: () => changed() }))
+  libraryBoot = createLibraryBoot({
+    dir: paths().lib,
+    url: () => libraryUrl(appSettings().skillsLibrary),
+    changed: () => {
+      const s = libraryBoot?.state()
+      if (s?.status === 'erro') diagLogOnChange('skills:library', 'skills', 'warn', 'a biblioteca não baixou na abertura', { motivo: s.motivo })
+      changed()
+    },
+  })
+  // not awaited: the window opens while it downloads. A performance run stays off the network
+  if (!perfOn) void libraryBoot.ensure()
   const deps: SkillsDeps = {
     paths: paths(),
     findThread: (ref) => findThread(e, ref),

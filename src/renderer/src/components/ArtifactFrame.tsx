@@ -3,6 +3,8 @@ import { X } from 'lucide-react'
 import { closeArtifact } from '../artifacts'
 import { CodeBlock } from './CodeBlock'
 import { MermaidBlock } from './MermaidBlock'
+import { ViewerControls } from './ViewerControls'
+import './viewer-controls.css'
 
 /** A diagram at full size; invalid code shows as a plain block. */
 export function BigDiagram({ code }: { code: string }) {
@@ -20,6 +22,7 @@ export function Frame({ title, sub, actions, bodyClass, onClose = closeArtifact,
             {sub && <span>{sub}</span>}
           </div>
           <div className="art-actions">
+            <ViewerControls files={onClose === closeArtifact} />
             {actions}
             <button className="art-close" onClick={onClose} title="Fechar (Esc)" aria-label="Fechar" autoFocus>
               <X size={16} />

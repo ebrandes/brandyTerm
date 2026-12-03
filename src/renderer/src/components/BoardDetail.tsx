@@ -5,6 +5,8 @@ import { AGENT_NAMES, EFFORT_LABEL, type Todo } from '../types'
 import type { BoardItem } from './Board'
 import { loopNote } from '../run-progress'
 import { api } from '../api'
+import { PathText } from './PathText'
+import { linkRoot } from '../file-link-actions'
 
 /** "há 12 s", "há 3 min", "há 2 h", "há 9 d" */
 export function ago(iso: string, now: number): string {
@@ -92,7 +94,7 @@ export function BoardDetail({ item, now, onClose, onOpen }: Props) {
 
       <section>
         <h4>Objetivo</h4>
-        <p className="board-objective">{t.objective}</p>
+        <p className="board-objective"><PathText text={t.objective} projectId={linkRoot(project)} /></p>
       </section>
 
       {t.todos.length > 0 && (
@@ -126,7 +128,7 @@ export function BoardDetail({ item, now, onClose, onOpen }: Props) {
       {t.summary && t.state === 'done' && (
         <section>
           <h4>Resultado</h4>
-          <p>{t.summary}</p>
+          <p><PathText text={t.summary} projectId={linkRoot(project)} /></p>
         </section>
       )}
 

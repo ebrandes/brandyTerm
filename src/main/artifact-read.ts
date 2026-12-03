@@ -40,15 +40,29 @@ export function resolveInside(root: string, rel: string): string | null {
 /** Contents of an artifact; anything unreadable or outside the project reads as missing. */
 export function readArtifact(root: string, rel: string): ArtifactContent {
   const abs = resolveInside(root, rel)
-  if (!abs) return { kind: 'missing' }
+  return abs ? readContent(abs) : { kind: 'missing' }
+}
+
+export const isPdf = (path: string): boolean => extname(path).toLowerCase() === '.pdf'
+
+/** text of a file as written (a UTF-16 mark is what PowerShell leaves); null for binary bytes */
+function asText(bytes: Buffer): string | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString('utf16le')
+  return bytes.subarray(0, 8192).includes(0) ? null : bytes.toString('utf8')
+}
+
+/** What the viewer shows for the file at `abs` (the caller decided it may be read). */
+export function readContent(abs: string): ArtifactContent {
   try {
     const size = statSync(abs).size
     // media is streamed by brandy-art://, never read here: no size cap
     const media = mediaKindOf(abs)
     if (media) return { kind: media, size }
+    if (isPdf(abs)) return { kind: 'pdf', size }
     if (size > MAX_ARTIFACT) return { kind: 'too-big', size }
     const { kind, lang } = artifactKind(abs)
-    const text = readFileSync(abs, 'utf8')
+    const text = asText(readFileSync(abs))
+    if (text === null) return { kind: 'none', size }
     return lang ? { kind, text, lang } : { kind, text }
   } catch {
     // unreadable, or deleted between the check and the read

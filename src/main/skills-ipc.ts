@@ -6,7 +6,7 @@ import { registry } from './rpc/registry.ts'
 import { setSkillsLibrary } from './settings.ts'
 import { libraryUrl, switchLibrary } from './skills/library.ts'
 import { installMissing, toggle } from './skills/view.ts'
-import { paths, refreshSkills, rereadSkills, syncNow, toggleDeps } from './skills/wiring.ts'
+import { libraryDownload, paths, refreshSkills, rereadSkills, syncNow, toggleDeps } from './skills/wiring.ts'
 
 type Result = { ok: boolean; erro?: string }
 
@@ -28,11 +28,12 @@ export function registerSkillsIpc(engine: Engine, pushState: () => void): void {
     const p = folder(a?.projectId)
     const view = p && engine.state.projectSkills?.[p.id]
     if (!p?.path || !view) return NO_FOLDER
+    await libraryDownload()
     return done(await installMissing(view, { ...toggleDeps(engine, p.path), syncLibrary: syncNow }))
   }, ruleOf('skills:installMissing'))
   // the panel's refresh button
   registry.add('skills:refresh', () => rereadSkills(), ruleOf('skills:refresh'))
-  registry.add('skills:setLibrary', (a: { repo: string }) => {
+  registry.add('skills:setLibrary', async (a: { repo: string }) => {
     const repo = String(a?.repo ?? '').trim()
     let url: string
     try {
@@ -40,6 +41,7 @@ export function registerSkillsIpc(engine: Engine, pushState: () => void): void {
     } catch {
       return { ok: false, erro: 'Biblioteca inválida: use dono/repo ou uma URL https do repositório.' }
     }
+    await libraryDownload()
     // the setting changes only once the new library is in place
     const r = switchLibrary(url, paths().lib)
     if (!r.ok) return done({ ok: false, erro: r.aviso })

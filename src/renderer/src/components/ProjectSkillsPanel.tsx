@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { Loader2 } from 'lucide-react'
 import type { ProjectSkillsView } from '../types'
 import { api } from '../api'
-import { skillsSummary, viewPlugins } from '../plugin-list'
+import { skillsHint, skillsSummary, viewPlugins } from '../plugin-list'
 import { SideSection } from './SideSection'
 import { RefreshSkillsButton } from './RefreshSkillsButton'
 import { SkillRowView } from './SkillRowView'
@@ -41,10 +42,23 @@ export function ProjectSkillsPanel({ view, added, projectId, projectName, librar
     }
   }
   return (
-    <SideSection id="skills" title={`Skills · ${projectName}`} summary={skillsSummary(view)} actions={!remote && <RefreshSkillsButton />}>
+    <SideSection
+      id="skills"
+      title="Skills"
+      summary={<span className={view.missing.length ? 'warn' : undefined}>{skillsSummary(view)}</span>}
+      hint={skillsHint(view, projectName)}
+      tools={
+        <>
+          <span className="side-tools-note" title={projectName}>Projeto {projectName}</span>
+          {!remote && <RefreshSkillsButton />}
+        </>
+      }
+    >
       {view.erro && <p className="up-hint warn">Lista inválida ({view.erro}): as threads usam o conjunto de antes até o arquivo ser corrigido.</p>}
       {!view.hasList && !view.erro && <p className="up-hint">Projeto sem lista: a primeira mudança cria .brandyterm/skills.json. Ou rode /skill-init.</p>}
-      {view.aviso && <p className="up-hint warn">⚠ {view.aviso}</p>}
+      {view.aviso && (view.baixando
+        ? <p className="up-hint" role="status"><Loader2 size={11} className="spin" aria-hidden /> {view.aviso}</p>
+        : <p className="up-hint warn">⚠ {view.aviso}</p>)}
       {shown.searchable && (
         <input className="up-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar skill ou plugin…" aria-label="Buscar skill ou plugin" />
       )}

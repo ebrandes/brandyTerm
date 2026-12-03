@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { applyPlan, type TurnHost } from './coordinator-turn.ts'
 import { newThread } from './new-thread.ts'
+import { parseOverride } from './router.ts'
 import type { Plan } from './coordinator.ts'
 import type { Attachment, Message, Project, Thread } from '../shared/types.ts'
 
@@ -143,4 +144,14 @@ test('an answer outside the format says that nothing ran', async () => {
   await run(s, { ...empty('Abri duas threads.'), invalid: true })
   assert.equal(s.asked.length, 0)
   assert.match(s.replies()[0].text, /A resposta do coordenador veio fora do formato; nenhuma ação foi executada\./)
+})
+
+test('the correction retry asks with the same model and effort as the turn', async () => {
+  const s = setup(empty('nada foi aberto'))
+  const picks: unknown[] = []
+  s.host.askCoordinator = async (_p, _prompt, pick) => (picks.push(pick), { plan: empty('nada foi aberto') })
+  const route = parseOverride('!fable-high abra')
+  await applyPlan(s.host, s.p, empty('Abri uma thread.'), route, [])
+  assert.equal(picks.length, 1)
+  assert.deepEqual(picks[0], (route as { pick: unknown }).pick)
 })

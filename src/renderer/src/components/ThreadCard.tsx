@@ -22,6 +22,8 @@ import { api } from '../api'
 import { contextLabel, contextShare, runHealth, silenceText, useNow, type RunHealth } from '../health'
 import { retiredLabel } from '../../../shared/thread-retire.ts'
 import './thread-card.css'
+import { PathText } from './PathText'
+import { linkRoot } from '../file-link-actions'
 import { countRender } from '../perf'
 
 type Tone = 'run' | 'wait' | 'done' | 'fail' | 'idle'
@@ -60,7 +62,7 @@ function StateIcon({ t, silent }: { t: Thread; silent: boolean }) {
 }
 
 /** Summary clamped to 3 lines; clicking it (or the toggle) expands it in place. */
-function Summary({ text }: { text: string }) {
+function Summary({ text, root }: { text: string; root: string }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [clamped, setClamped] = useState(false)
@@ -83,7 +85,7 @@ function Summary({ text }: { text: string }) {
   return (
     <div className={`tcard-summary-wrap${canExpand ? ' can-expand' : ''}`}>
       <p ref={ref} className={`tcard-summary${expanded ? ' expanded' : ''}`} onClick={canExpand ? toggle : undefined}>
-        {text}
+        <PathText text={text} projectId={root} />
       </p>
       {canExpand && (
         <button className="tcard-more" onClick={toggle} aria-expanded={expanded}>
@@ -200,14 +202,14 @@ function Card({ t, project, selected, onSelect, onCancel }: Props) {
           {last ? ` Último passo: ${last.replace(/[.…]+$/, '')}.` : ''} Abra para ver ou cancele.
         </p>
       )}
-      {t.approval && <p className="tcard-alert">Esperando você permitir: {t.approval.summary}</p>}
-      {t.pending && !open && <p className="tcard-pending">Falta: {t.pending}</p>}
-      {text && <Summary text={text} />}
+      {t.approval && <p className="tcard-alert">Esperando você permitir: <PathText text={t.approval.summary} projectId={linkRoot(project)} /></p>}
+      {t.pending && !open && <p className="tcard-pending">Falta: <PathText text={t.pending} projectId={linkRoot(project)} /></p>}
+      {text && <Summary text={text} root={linkRoot(project)} />}
     </article>
   )
 }
 
-/** of the project a card reads `demo` and its id (fixed for a thread); its clock (useNow) is internal state and keeps ticking */
+/** of the project a card reads `demo`, its id and folder (fixed for a thread); its clock (useNow) is internal state and keeps ticking */
 export const ThreadCard = memo(
   Card,
   (a, b) => a.t === b.t && a.project.demo === b.project.demo && a.selected === b.selected && a.onSelect === b.onSelect && a.onCancel === b.onCancel

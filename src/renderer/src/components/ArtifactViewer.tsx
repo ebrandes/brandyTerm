@@ -5,6 +5,8 @@ import { viewerThreadFiles } from '../artifact-files'
 import { BigDiagram, Frame } from './ArtifactFrame'
 import { FileView, type FileTarget } from './ArtifactFile'
 import { MediaView } from './MediaView'
+import { DiskFile } from './DiskFile'
+import { ZoomText } from './ViewerZoom'
 import './artifact.css'
 import './artifact-viewer.css'
 
@@ -36,7 +38,9 @@ export function ArtifactViewer({ projects }: { projects: Project[] }) {
   if (!target) return null
   return (
     <ViewerBoundary target={target}>
-      {'path' in target ? (
+      {'disk' in target ? (
+        <DiskFile path={target.disk} />
+      ) : 'path' in target ? (
         <ThreadFileView target={target} projects={projects} />
       ) : 'url' in target ? (
         <Frame title={target.name}>
@@ -44,7 +48,9 @@ export function ArtifactViewer({ projects }: { projects: Project[] }) {
         </Frame>
       ) : (
         <Frame title="Diagrama">
-          <BigDiagram code={target.code} />
+          <ZoomText>
+            <BigDiagram code={target.code} />
+          </ZoomText>
         </Frame>
       )}
     </ViewerBoundary>

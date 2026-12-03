@@ -1,5 +1,7 @@
+import { messageModelLabel } from '../../../shared/model-prefix.ts'
 import { Sparkles, User } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { NO_PROJECT } from '../../../shared/file-links.ts'
 import type { GeneralMessage } from '../../../shared/general-chat.ts'
 import { AGENT_NAMES } from '../types'
 import { AgentBadge } from './AgentBadge'
@@ -10,7 +12,7 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour:
 /** A message of the general chat: like a project's, without anything that needs a project. */
 export function GeneralMessageView({ message: m, children }: { message: GeneralMessage; children?: ReactNode }) {
   if (m.author === 'system') {
-    return <div className={`notice${m.isError ? ' notice-error' : ''}`}><Rich text={m.text} /></div>
+    return <div className={`notice${m.isError ? ' notice-error' : ''}`}><Rich text={m.text} filesIn={NO_PROJECT} /></div>
   }
   const mine = m.author === 'user'
   return (
@@ -26,8 +28,9 @@ export function GeneralMessageView({ message: m, children }: { message: GeneralM
         <div className="msg-head">
           <span className="msg-author">{mine ? 'Você' : m.agent ? AGENT_NAMES[m.agent] : 'Chat geral'}</span>
           <span className="msg-time">{clock(m.time)}</span>
+          {m.model && <span className="msg-model">{messageModelLabel(m.model)}</span>}
         </div>
-        <div className={`bubble${m.isError ? ' msg-error' : ''}`}><Rich text={m.text} /></div>
+        <div className={`bubble${m.isError ? ' msg-error' : ''}`}><Rich text={m.text} filesIn={NO_PROJECT} /></div>
         {children}
       </div>
     </div>

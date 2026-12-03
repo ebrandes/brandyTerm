@@ -1,8 +1,11 @@
+import { messageModelLabel } from '../../../shared/model-prefix.ts'
 import { ListChecks, Sparkles, User } from 'lucide-react'
 import { Fragment, memo } from 'react'
 import { AGENT_NAMES, type AgentId, type Message, type Thread } from '../types'
 import { AgentBadge } from './AgentBadge'
 import { Rich } from './Rich'
+import { PathText } from './PathText'
+import { linkRoot } from '../file-link-actions'
 import { ThreadChip } from './ThreadChip'
 import { ThreadPlan } from './ThreadPlan'
 import { latestLinks } from '../chip-plan'
@@ -40,7 +43,7 @@ function View({ m, agent, thread, project, onOpenThread }: MessageProps) {
   if (m.author === 'system')
     return (
       <div className={`notice${m.isError ? ' notice-error' : ''}`}>
-        <Rich text={m.text} filesIn={artifacts ? project.id : undefined} />
+        <Rich text={m.text} filesIn={linkRoot(project)} />
       </div>
     )
   const label =
@@ -62,11 +65,12 @@ function View({ m, agent, thread, project, onOpenThread }: MessageProps) {
         <div className="msg-head">
           <span className="msg-author">{label}</span>
           <span className="msg-time">{time(m.time)}</span>
+          {m.model && <span className="msg-model">{messageModelLabel(m.model)}</span>}
         </div>
         {m.attachments?.length ? <MessageFiles items={m.attachments} projectId={project.id} /> : null}
         {text && (
           <div className={`bubble${m.isError ? ' msg-error' : ''}`}>
-            <Rich text={text} projectId={artifacts ? project.id : undefined} />
+            <Rich text={text} projectId={artifacts ? project.id : undefined} filesIn={linkRoot(project)} />
           </div>
         )}
         {linked.length > 0 && (
@@ -101,10 +105,10 @@ function View({ m, agent, thread, project, onOpenThread }: MessageProps) {
                   <div className="summary-title">
                     {AGENT_NAMES[s.agent]} <span className="sep">·</span> {s.title}
                   </div>
-                  <div className="summary-text">{s.text}</div>
+                  <div className="summary-text"><PathText text={s.text} projectId={linkRoot(project)} /></div>
                   {summaryLines(s).map((l) => (
                     <div className={`summary-line ${l.kind}`} key={l.kind}>
-                      <strong>{l.label}:</strong> {l.text}
+                      <strong>{l.label}:</strong> <PathText text={l.text} projectId={linkRoot(project)} />
                     </div>
                   ))}
                   {artifacts && s.threadId && <ArtifactCards projectId={project.id} files={runFiles(s.threadId)} />}

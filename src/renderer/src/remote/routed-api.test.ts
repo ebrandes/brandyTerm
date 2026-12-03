@@ -115,6 +115,15 @@ test('an older getState snapshot does not overwrite a newer onState', async () =
   assert.deepEqual((await p).projects.map(x => x.id), ['new'])
 })
 
+test('paths of a place without a project resolve on this machine; an offline host answers nothing', async () => {
+  const f = fake(async () => { throw new Error('offline') })
+  const asked: string[] = []
+  const api = createRoutedApi({ ...f.api, files: { ...f.api.files, resolve: async (a) => (asked.push(a.projectId), [null]) } })
+  assert.deepEqual(await api.files.resolve({ projectId: '-', paths: ['/x'] }), [null])
+  assert.deepEqual(asked, ['-'])
+  assert.deepEqual(await api.files.resolve({ projectId: '@m1/p1', paths: ['a.mp4'] }), [])
+})
+
 test('paths cited by a remote thread are resolved on its machine and never opened or revealed here', async () => {
   const f = fake(async () => [{ path: 'C:\\f\\a.mp4', kind: 'file', canOpen: true, remote: {} }, null])
   const api = createRoutedApi(f.api)

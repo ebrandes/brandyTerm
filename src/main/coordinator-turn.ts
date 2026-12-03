@@ -5,13 +5,14 @@ import type { Attachment, Message, Project, Thread } from '../shared/types.ts'
 import type { Plan, PlannedTask } from './coordinator.ts'
 import type { MemoryNote } from './memory.ts'
 import type { Override } from './router.ts'
+import type { ModelPick } from '../shared/model-prefix.ts'
 import { linkAfter } from './thread-peer.ts'
 import { dispatchReplies, retireReplaced, withNotes, type ThreadSender } from './plan-dispatch.ts'
 import { confirmsProposal, hasAction, unbacked } from './plan-check.ts'
 
 export interface TurnHost extends ThreadSender {
   msg(author: Message['author'], text: string, extra?: Partial<Message>): Message
-  askCoordinator(p: Project, prompt: string): Promise<{ plan: Plan } | { error: string }>
+  askCoordinator(p: Project, prompt: string, pick?: ModelPick): Promise<{ plan: Plan } | { error: string }>
   createThread(p: Project, task: PlannedTask, requestId: string, atts?: Attachment[]): Thread
   route(tasks: PlannedTask[], override: Override, p: Project): Promise<PlannedTask[]>
   pump(p: Project): void
@@ -45,12 +46,12 @@ export function lastProposal(p: Project): string | undefined {
 }
 
 /** One retry, in the same session, for an answer that should act and does not. */
-async function settle(host: TurnHost, p: Project, plan: Plan, confirmed: boolean): Promise<{ plan: Plan; warning?: string }> {
+async function settle(host: TurnHost, p: Project, plan: Plan, confirmed: boolean, pick?: ModelPick): Promise<{ plan: Plan; warning?: string }> {
   if (plan.invalid) return { plan, warning: INVALID }
   const gap = hasAction(plan) ? undefined : unbacked(plan) ? GAPS.promise : confirmed ? GAPS.confirmation : undefined
   if (!gap) return { plan }
   console.warn('[coordinator] resposta sem ação, pedindo de novo')
-  const res = await host.askCoordinator(p, retryPrompt(gap.said))
+  const res = await host.askCoordinator(p, retryPrompt(gap.said), pick)
   if ('error' in res || res.plan.invalid) return { plan, warning: gap.note }
   const second = { ...res.plan, memory: res.plan.memory.length ? res.plan.memory : plan.memory }
   return { plan: second, warning: hasAction(second) ? undefined : gap.note }
@@ -65,7 +66,7 @@ const onlyAnswers = (plan: Plan): boolean => plan.answers.length > 0 && !hasActi
  */
 export async function applyPlan(host: TurnHost, p: Project, answered: Plan, route: Override, atts: Attachment[], proposal = lastProposal(p), said: Message[] = []): Promise<void> {
   const confirmed = confirmsProposal(route.text, proposal)
-  const { plan, warning } = await settle(host, p, answered, confirmed)
+  const { plan, warning } = await settle(host, p, answered, confirmed, route.kind === 'pick' ? route.pick : undefined)
   const requestId = randomUUID()
   const reply = host.msg('coordinator', plan.reply)
   p.messages.push(reply)

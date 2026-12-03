@@ -10,6 +10,7 @@ import { dirname } from 'node:path'
 import { runSettings } from './claude-settings.ts'
 import { conciseStyle } from './claude-style.ts'
 import { readOnlyBashRules, rtkBin } from '../rtk.ts'
+import { resolveModel } from '../../shared/model-prefix.ts'
 
 function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
   return new Promise((resolve) => {
@@ -22,6 +23,12 @@ function versionOf(cmd: string, prefix: string[]): Promise<string | undefined> {
 /** the general chat's only tools: searching the web and reading pages */
 export const WEB_TOOLS = 'WebSearch,WebFetch'
 const noneTools = (opts: RunOpts): string => (opts.web ? WEB_TOOLS : '')
+
+/** a family name (fable, opus…) becomes its latest version here, at the CLI's edge */
+export function modelArgs({ model, effort }: Pick<RunOpts, 'model' | 'effort'>): string[] {
+  const id = resolveModel(model)
+  return [...(id ? ['--model', id] : []), ...(effort ? ['--effort', effort] : [])]
+}
 
 export const claudeAdapter: AgentAdapter = {
   id: 'claude',
@@ -64,8 +71,7 @@ export const claudeAdapter: AgentAdapter = {
     // scan: edits only inside its throwaway folder, every Bash call inside Claude Code's sandbox
     if (opts.tools === 'scan') args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'Workflow,Read,Glob,Grep')
     if (opts.sessionId) args.push('--resume', opts.sessionId)
-    if (opts.model) args.push('--model', opts.model)
-    if (opts.effort) args.push('--effort', opts.effort)
+    args.push(...modelArgs(opts))
     if (opts.schema) args.push('--json-schema', JSON.stringify(opts.schema))
     if (opts.autocompact) args.push('--autocompact', String(opts.autocompact))
     if (opts.appendSystem) args.push('--append-system-prompt', opts.appendSystem)

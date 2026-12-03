@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { api } from '../api'
 
-/** Header icon of "Skills": reads what is installed again. The list also updates by itself. */
+/** Button of the open "Skills" section: reads what is installed again. The list also updates by itself. */
 export function RefreshSkillsButton() {
   const [busy, setBusy] = useState(false)
   const refresh = async () => {
@@ -14,10 +14,12 @@ export function RefreshSkillsButton() {
       setBusy(false)
     }
   }
-  const label = busy ? 'Atualizando skills…' : 'Atualizar skills'
+  const label = busy ? 'Atualizando…' : 'Atualizar'
+  const tip = busy ? 'Atualizando skills…' : 'Atualizar skills'
   return (
-    <button className="icon-btn" onClick={() => void refresh()} disabled={busy} aria-label={label} aria-busy={busy} title={label}>
-      {busy ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />}
+    <button className="side-tool" onClick={() => void refresh()} disabled={busy} aria-label={tip} aria-busy={busy} title={tip}>
+      {busy && <Loader2 size={11} className="spin" aria-hidden />}
+      {label}
     </button>
   )
 }

@@ -12,7 +12,13 @@ export function countLine(p: { skills: number; commands: number; agents: number 
 /** The project Skills header: a warning while something on is missing (seen even collapsed). */
 export function skillsSummary(v: { rows: { on: boolean }[]; missing: string[] }): string {
   if (v.missing.length) return `⚠ ${v.missing.length} faltando`
-  return `${v.rows.filter((r) => r.on).length}/${v.rows.length} no projeto`
+  return `${v.rows.filter((r) => r.on).length}/${v.rows.length}`
+}
+
+/** Tooltip of that header: whose list it is and what the numbers count. */
+export function skillsHint(v: { rows: { on: boolean }[]; missing: string[] }, project: string): string {
+  const base = `${v.rows.filter((r) => r.on).length} de ${v.rows.length} ligadas no projeto ${project}`
+  return v.missing.length ? `${base}\nFalta instalar: ${v.missing.join(', ')}` : base
 }
 
 interface Listed {

@@ -55,6 +55,20 @@ test('clone runs git without a shell or prompts and reports its last line on fai
   assert.equal(calls.length, 1)
 })
 
+test('only a github.com https clone takes the credential from gh, when there is one', async (t) => {
+  const { h } = home(t)
+  const args = async (url: string, gh?: string) => {
+    const calls: [string, string[]][] = []
+    await cloneRepo(url, join(h, 'z'), { exec: fake(Promise.resolve(0), calls), path, gh: () => gh }).done
+    return calls[0][1]
+  }
+  const key = 'credential.https://github.com.helper='
+  assert.deepEqual((await args('https://github.com/a/b', 'C:\\Program Files\\gh.exe')).slice(0, 5), ['-c', key, '-c', `${key}!'C:/Program Files/gh.exe' auth git-credential`, 'clone'])
+  assert.equal((await args('https://github.com/a/b'))[0], 'clone')
+  assert.equal((await args('https://gitlab.com/a/b', '/bin/gh'))[0], 'clone')
+  assert.equal((await args('git@github.com:a/b.git', '/bin/gh'))[0], 'clone')
+})
+
 test('clone cancel and timeout stop git', async (t) => {
   const { h } = home(t)
   for (const timeoutMs of [60_000, 5]) {

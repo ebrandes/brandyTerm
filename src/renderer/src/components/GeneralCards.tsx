@@ -1,13 +1,17 @@
 import { ArrowRight, Loader2 } from 'lucide-react'
 import type { GeneralMessage, GeneralOption, GeneralProposal } from '../../../shared/general-chat.ts'
 
-const label = (o: GeneralOption): string => (o.kind === 'forward' ? o.name : o.kind === 'clone' ? o.repo : o.path)
+type CloneOption = Extract<GeneralOption, { kind: 'clone' }>
 
-const confirmLabel = (o: GeneralOption): string => (o.kind === 'forward' ? `Encaminhar a ${o.name}` : o.kind === 'create' ? 'Criar projeto' : 'Confirmar')
+const repoLabel = (o: CloneOption): string => [o.fullName ?? o.repo, o.private ? 'privado' : '', o.description].filter(Boolean).join(' · ')
+
+const label = (o: GeneralOption): string => (o.kind === 'forward' ? o.name : o.kind === 'clone' ? repoLabel(o) : o.path)
+
+const confirmLabel = (o: GeneralOption): string => (o.kind === 'forward' ? `Encaminhar a ${o.name}` : o.kind === 'create' ? 'Criar projeto' : o.kind === 'clone' ? 'Clonar e adicionar' : 'Abrir e adicionar')
 
 /** what the running proposal is doing */
 const busyLabel = (options: GeneralOption[]): string =>
-  options.some((o) => o.kind === 'clone') ? 'Clonando…' : options.some((o) => o.kind === 'create') ? 'Criando…' : 'Encaminhando…'
+  options.some((o) => o.kind === 'clone') ? 'Clonando…' : options.some((o) => o.kind === 'create') ? 'Criando…' : options.some((o) => o.kind === 'open') ? 'Abrindo…' : 'Encaminhando…'
 
 const STATUS = { cancelled: 'Cancelado.', failed: 'Não foi concluído.', done: 'Concluído.' } as const
 
@@ -29,7 +33,19 @@ function Detail({ option: o }: { option: GeneralOption }) {
   return (
     <dl className="gen-clone">
       <dt>Repositório</dt>
-      <dd>{o.repo}</dd>
+      <dd>{o.fullName ? `${o.fullName}${o.private ? ' · privado' : ''}` : o.repo}</dd>
+      {o.description && (
+        <>
+          <dt>Descrição</dt>
+          <dd>{o.description}</dd>
+        </>
+      )}
+      {o.fullName && (
+        <>
+          <dt>Endereço</dt>
+          <dd>{o.repo}</dd>
+        </>
+      )}
       <dt>Destino</dt>
       <dd>{o.dest}</dd>
     </dl>
@@ -102,6 +118,8 @@ export function GeneralCards({ message: m, canOpen, readOnly, onConfirm, onCance
           <ArrowRight size={14} />
           {route.created ? (
             <span>Projeto <strong>{route.projectName}</strong> criado</span>
+          ) : route.action ? (
+            <span>Projeto <strong>{route.projectName}</strong>{route.action === 'cloned' ? ' clonado e adicionado' : ' no app'}</span>
           ) : (
             <span>Encaminhado a <strong>{route.projectName}</strong></span>
           )}

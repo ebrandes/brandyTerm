@@ -40,10 +40,12 @@ export function RemotePanel({ machine, settings }: { machine?: MachineInfo; sett
   const status = useRemoteStatus(remote.enabled, remote.port)
   const failed = remote.enabled && status.state === 'failed'
   const dot = failed ? 'dot-err' : remote.enabled && status.state === 'on' ? 'dot-ok' : 'dot-off'
-  const summary = (
+  const label = remoteLabel(remote.enabled, status.state)
+  // off and on need no word (the switch and the green dot say it); anything else is spelled out
+  const summary = remote.enabled && (
     <>
-      <span className="rp-state">{remoteLabel(remote.enabled, status.state)}</span>
-      <span className={`dot ${dot}`} title={failed ? portFailed(status.port) : undefined} />
+      {status.state !== 'on' && <span className="rp-state">{label}</span>}
+      <span className={`dot ${dot}`} role="img" aria-label={label} />
     </>
   )
   const power = (
@@ -58,7 +60,7 @@ export function RemotePanel({ machine, settings }: { machine?: MachineInfo; sett
     />
   )
   return (
-    <SideSection id="remote" title="Acesso remoto" summary={summary} actions={power}>
+    <SideSection id="remote" title="Acesso remoto" summary={summary} hint={failed ? portFailed(status.port) : `Acesso remoto: ${label}`} actions={power}>
       <div className="rp-body">
         {failed && <p className="rp-error">{failedText(status.port, status.error)}</p>}
         <RemoteMachineName machine={machine} />

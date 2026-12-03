@@ -3,6 +3,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join, sep } from 'node:path'
 import type { Project } from '../shared/types.ts'
 import { spawnAction, type Exec } from './agent-actions.ts'
+import { resolveCli } from './adapters/proc.ts'
 import { loginPath } from './connectors/shell-path.ts'
 import { compact, eligible } from './general-route.ts'
 
@@ -78,10 +79,27 @@ interface CloneDeps {
   exec?: Exec
   path?: () => Promise<string>
   timeoutMs?: number
+  /** the gh executable on this PATH */
+  gh?: (path: string) => string | undefined
+}
+
+const findGh = (path: string) => {
+  const cli = resolveCli('gh', { path })
+  return cli && !cli.prefix.length ? cli.cmd : undefined
+}
+
+/**
+ * For github.com over https, git asks the user's gh for the credential, so private repositories
+ * clone. The empty helper first drops the inherited ones, for that host only.
+ */
+function credential(url: string, gh: string | undefined): string[] {
+  if (!gh || !url.startsWith('https://github.com/') || gh.includes("'")) return []
+  const key = 'credential.https://github.com.helper='
+  return ['-c', key, '-c', `${key}!'${gh.replace(/\\/g, '/')}' auth git-credential`]
 }
 
 /** no shell, never prompts; cancel and timeout reach everything git started */
-export function cloneRepo(url: string, dest: string, { exec = spawnAction, path = loginPath, timeoutMs = CLONE_TIMEOUT_MS }: CloneDeps = {}): CloneRun {
+export function cloneRepo(url: string, dest: string, { exec = spawnAction, path = loginPath, timeoutMs = CLONE_TIMEOUT_MS, gh = findGh }: CloneDeps = {}): CloneRun {
   let why = ''
   let stop: (() => void) | undefined
   const run = async () => {
@@ -89,7 +107,7 @@ export function cloneRepo(url: string, dest: string, { exec = spawnAction, path 
     if (why) return why
     if (existsSync(dest)) return `A pasta ${dest} já existe`
     let last = ''
-    const child = exec({ cmd: 'git', prefix: [] }, ['clone', '--', url, dest], (line) => (last = line.slice(0, 300)), {
+    const child = exec({ cmd: 'git', prefix: [] }, [...credential(url, gh(PATH)), 'clone', '--', url, dest], (line) => (last = line.slice(0, 300)), {
       path: PATH,
       env: { GIT_TERMINAL_PROMPT: '0' }
     })

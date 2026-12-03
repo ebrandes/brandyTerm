@@ -11,8 +11,12 @@ interface Props {
   title: string
   /** muted text on the right of the header, e.g. a count */
   summary?: ReactNode
-  /** icon buttons on the far right; clicking them never toggles the section */
+  /** tooltip of the header: the details the short summary leaves out */
+  hint?: string
+  /** controls on the far right of the header; clicking them never toggles the section */
   actions?: ReactNode
+  /** labeled buttons (`.side-tool`) on the first line of the open body */
+  tools?: ReactNode
   /** shows the body regardless of the remembered state (e.g. a pending login) */
   forceOpen?: boolean
   /** state while nothing is remembered; closed by default */
@@ -23,7 +27,7 @@ interface Props {
 }
 
 /** Collapsible sidebar section: title, summary, actions and chevron on one line. */
-export function SideSection({ id, title, summary, actions, forceOpen, defaultOpen, peek, children }: Props) {
+export function SideSection({ id, title, summary, hint, actions, tools, forceOpen, defaultOpen, peek, children }: Props) {
   const [stored, setStored] = useState(() => readOpen(store(), id, defaultOpen))
   const open = stored || !!forceOpen
   const toggle = () => {
@@ -34,7 +38,7 @@ export function SideSection({ id, title, summary, actions, forceOpen, defaultOpe
   return (
     <section className="side-sec">
       <div className="side-head side-sec-head">
-        <button className="side-sec-toggle" onClick={toggle} aria-expanded={open} aria-controls={`side-${id}`}>
+        <button className="side-sec-toggle" onClick={toggle} aria-expanded={open} aria-controls={`side-${id}`} title={hint}>
           <span className="side-title">{title}</span>
           {summary !== undefined && <span className="side-summary">{summary}</span>}
         </button>
@@ -50,6 +54,7 @@ export function SideSection({ id, title, summary, actions, forceOpen, defaultOpe
       </div>
       {(open || peek) && (
         <div className="side-body" id={`side-${id}`}>
+          {open && tools && <div className="side-tools">{tools}</div>}
           {open ? children : peek}
         </div>
       )}

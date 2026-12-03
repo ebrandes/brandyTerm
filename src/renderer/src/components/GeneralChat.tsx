@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { GeneralChatState, GeneralMessage } from '../../../shared/general-chat.ts'
+import { generalPrefix } from '../../../shared/model-prefix.ts'
 import { AGENT_NAMES, type AgentInfo, type Project } from '../types'
 import { api } from '../api'
 import { report } from '../notice'
@@ -26,6 +27,7 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
   const messages = chat?.messages ?? []
   const archivedCount = chat?.archived ?? 0
   const [showOld, setShowOld] = useState(false)
+  const [sendError, setSendError] = useState<string>()
   const [old, setOld] = useState<GeneralMessage[]>([])
 
   // read again when more messages move to the archive while the old ones are open
@@ -36,12 +38,12 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
     return () => { alive = false }
   }, [showOld, archivedCount])
 
-  // a project created here opens by itself, once; reading the history again never moves the user
+  // a project created, cloned or opened here opens by itself, once; reading the history again never moves the user
   const confirmed = useRef(new Set<string>())
   useEffect(() => {
     for (const m of messages) {
       const id = m.proposal?.id
-      if (!id || !confirmed.current.has(id) || !m.route?.created || m.proposal?.state !== 'done') continue
+      if (!id || !confirmed.current.has(id) || !(m.route?.created || m.route?.action) || m.proposal?.state !== 'done') continue
       const projectId = m.route.projectId
       if (!projects.some((p) => p.id === projectId)) continue
       confirmed.current.delete(id)
@@ -86,7 +88,7 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
               role="radio"
               aria-checked={chat?.agent === a.id}
               className={`gen-agent${chat?.agent === a.id ? ' active' : ''}`}
-              onClick={() => void api.general.setAgent(a.id).catch(report)}
+              onClick={() => { setSendError(undefined); void api.general.setAgent(a.id).catch(report) }}
             >
               <AgentBadge agent={a.id} size="sm" /> {AGENT_NAMES[a.id]}
             </button>
@@ -113,10 +115,15 @@ export function GeneralChat({ chat, agents, projects, draft, onDraft, onOpenProj
       {!installed.length && <p className="gen-status">Nenhum agente instalado nesta máquina.</p>}
       <GeneralComposer
         draft={draft}
-        onDraft={onDraft}
+        onDraft={(text) => { setSendError(undefined); onDraft(text) }}
+        error={sendError}
         disabled={!ready}
         onStop={running ? () => void api.general.stop().catch(report) : undefined}
         onSend={(text) => {
+          // a bad `!model-effort` prefix is refused here, with the draft kept
+          const prefix = chat && generalPrefix(text, chat.agent)
+          if (prefix?.kind === 'error') return setSendError(prefix.message)
+          setSendError(undefined)
           follow.toEnd()
           onDraft('')
           // a failed send gives the text back

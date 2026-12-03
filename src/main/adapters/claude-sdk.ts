@@ -15,6 +15,7 @@ import { claudeEnv } from './claude-env.ts'
 import { runSettings } from './claude-settings.ts'
 import { conciseStyle } from './claude-style.ts'
 import { readOnlyBashRules, rtkBin } from '../rtk.ts'
+import { resolveModel } from '../../shared/model-prefix.ts'
 
 /**
  * Claude runs through the Agent SDK. Same session files and flags as the CLI path, plus:
@@ -40,6 +41,7 @@ interface Live {
   session: SdkSession
   account: string
   model?: string
+  effort?: RunOpts['effort']
   timer?: ReturnType<typeof setTimeout>
 }
 const live = new Map<string, Live>()
@@ -53,6 +55,11 @@ export function closeSdkSessions(): void {
     l.session.close()
   }
   live.clear()
+}
+
+/** a kept-alive session is reused only while it is the same conversation on the same account, model and effort */
+export function sameLive(l: { session: { alive: boolean; sessionId?: string }; account: string; model?: string; effort?: RunOpts['effort'] }, opts: Pick<RunOpts, 'sessionId' | 'model' | 'effort'>, account: string): boolean {
+  return l.session.alive && l.account === account && l.model === opts.model && l.effort === opts.effort && !!opts.sessionId && l.session.sessionId === opts.sessionId
 }
 
 /** The user's own Claude Code when it is a native binary (it updates itself); else the SDK's bundled one. */
@@ -91,7 +98,7 @@ export function buildOptions(opts: RunOpts, env: Record<string, string | undefin
     cwd: opts.cwd,
     env: gw ? { ...env, MCP_TOOL_TIMEOUT: MCP_TOOL_TIMEOUT_MS } : env,
     pathToClaudeCodeExecutable: executable(),
-    model: opts.model,
+    model: resolveModel(opts.model),
     effort: opts.effort,
     resume: opts.sessionId,
     // threads: signs of life while the model writes, and the Code Mode script (claude-script.ts)
@@ -136,10 +143,9 @@ export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): R
     return { behavior: 'allow', updatedInput: input }
   }
 
-  // a kept-alive session is reused only while it is the same conversation on the same account and model
   const key = opts.keepAlive
   let l = key ? live.get(key) : undefined
-  if (l && (!l.session.alive || l.account !== account.id || l.model !== opts.model || !opts.sessionId || l.session.sessionId !== opts.sessionId)) {
+  if (l && !sameLive(l, opts, account.id)) {
     l.session.close()
     if (l.timer) clearTimeout(l.timer)
     live.delete(key!)
@@ -147,7 +153,7 @@ export function runClaudeSdk(opts: RunOpts, onEvent: (e: AgentEvent) => void): R
   }
   if (l?.timer) clearTimeout(l.timer)
   const session = l?.session ?? new SdkSession(buildOptions(opts, env, canUseTool))
-  if (key && !l) live.set(key, { session, account: account.id, model: opts.model })
+  if (key && !l) live.set(key, { session, account: account.id, model: opts.model, effort: opts.effort })
   const spent = costs.get(session) ?? { usd: 0 }
   costs.set(session, spent)
   const stream = claudeStream(onEvent, account.id, opts.sessionId ? opts.tasks : undefined, spent)

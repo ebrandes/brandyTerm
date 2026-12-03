@@ -1,36 +1,49 @@
 import { useSyncExternalStore } from 'react'
 import type { MediaKind } from '../../shared/artifact-types.ts'
 import type { ThreadFile } from './types'
+import { galleryStep, makeGallery, type Gallery } from './viewer-gallery.ts'
 
 /** What the artifact viewer shows: a project file, media from outside the project, or a diagram taken from an answer. */
 export type ArtifactTarget =
   | { projectId: string; path: string; threadId?: string }
+  /** a file or folder anywhere on this disk, by absolute path */
+  | { disk: string }
   | { url: string; name: string; media: MediaKind }
   | { inline: 'mermaid'; code: string }
 
 let current: ArtifactTarget | null = null
+let gallery: Gallery | null = null
 const subs = new Set<() => void>()
 const notify = () => subs.forEach((f) => f())
 
-export function showArtifact(target: ArtifactTarget): void {
+/** `block`: the files of the message, summary or list the click came from, to walk through */
+export function showArtifact(target: ArtifactTarget, block?: ArtifactTarget[]): void {
   current = target
+  gallery = makeGallery(target, block)
+  notify()
+}
+
+export function stepArtifact(delta: -1 | 1): void {
+  const next = gallery && galleryStep(gallery, delta)
+  if (!next) return
+  gallery = next
+  current = next.items[next.index]
   notify()
 }
 
 export function closeArtifact(): void {
   current = null
+  gallery = null
   notify()
 }
 
-export function useArtifact(): ArtifactTarget | null {
-  return useSyncExternalStore(
-    (f) => {
-      subs.add(f)
-      return () => subs.delete(f)
-    },
-    () => current
-  )
+const subscribe = (f: () => void) => {
+  subs.add(f)
+  return () => subs.delete(f)
 }
+
+export const useArtifact = (): ArtifactTarget | null => useSyncExternalStore(subscribe, () => current)
+export const useGallery = (): Gallery | null => useSyncExternalStore(subscribe, () => gallery)
 
 /** `brandy-art://` URL of a project file, for the sandboxed iframe and Markdown images. */
 export function artifactUrl(projectId: string, path: string): string {

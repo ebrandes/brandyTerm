@@ -12,6 +12,7 @@ import { cloneDest, cloneRepo, findFolders, inNotes, isDir, searchRoots } from '
 import { checkCreate, createFolder } from './general-create.ts'
 import { archiveGeneral, readGeneralArchive } from './general-archive.ts'
 import { createGeneralChat, type GeneralChatService } from './general-chat.ts'
+import { findRepos } from './general-repos.ts'
 import { registry } from './rpc/registry.ts'
 import { ruleOf } from './rpc/channels.ts'
 
@@ -38,6 +39,7 @@ export function registerGeneralIpc(engine: Engine, userData: string, archiveDir:
     run: (agent, opts, onEvent) => runOnce(ADAPTERS[agent], opts, onEvent),
     isDir,
     findFolders: (name) => findFolders(name, searchRoots(engine.state.projects, home), home),
+    findRepos: (query) => findRepos(query),
     forbidden: (path) => inNotes(path, home),
     cloneDest: (name) => cloneDest(name, engine.state.projects, home),
     checkCreate: (path) => checkCreate(path, { home, userData }),

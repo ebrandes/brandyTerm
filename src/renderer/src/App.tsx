@@ -1,3 +1,4 @@
+import { parseModelPrefix } from '../../shared/model-prefix.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MAX_FILES, type AppState } from './types'
@@ -157,6 +158,9 @@ export function App() {
     const text = (drafts[draftKey] ?? '').trim()
     if (!text && !pending.length) return
     if (pending.length > MAX_FILES) return setSendError(`Envie no máximo ${MAX_FILES} arquivos por mensagem.`)
+    // a bad `!model-effort` prefix is refused here, with the draft kept; a thread's chat takes no prefix
+    const prefix = thread ? undefined : parseModelPrefix(text, pending.length > 0)
+    if (prefix?.kind === 'error') return setSendError(prefix.message)
     setSending(true)
     setSendError(undefined)
     try {

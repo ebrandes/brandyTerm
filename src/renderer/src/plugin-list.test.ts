@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { countLine, marketplaceOf, matchesPlugin, skillsSummary, viewPlugins } from './plugin-list.ts'
+import { countLine, marketplaceOf, matchesPlugin, skillsHint, skillsSummary, viewPlugins } from './plugin-list.ts'
 
 const plugin = (n: number, on = false, market = 'oficial') => ({ id: `p${n}@${market}`, name: `plugin-${n}`, on })
 const many = (count: number, onAt: number[] = []) => Array.from({ length: count }, (_, i) => plugin(i, onAt.includes(i)))
@@ -65,8 +65,9 @@ test('countLine: skills, commands and agents, or "sem skills"', () => {
 
 test('skillsSummary: the collapsed header warns when something on is missing', () => {
   const rows = [{ on: true }, { on: true }, { on: false }]
-  assert.equal(skillsSummary({ rows, missing: [] }), '2/3 no projeto')
-  // short: the header shares one line with the project name
+  assert.equal(skillsSummary({ rows, missing: [] }), '2/3')
   assert.equal(skillsSummary({ rows, missing: ['a@x'] }), '⚠ 1 faltando')
   assert.equal(skillsSummary({ rows, missing: ['a@x', 'b'] }), '⚠ 2 faltando')
+  assert.equal(skillsHint({ rows, missing: [] }, 'demo'), '2 de 3 ligadas no projeto demo')
+  assert.equal(skillsHint({ rows, missing: ['a@x', 'b'] }, 'demo'), '2 de 3 ligadas no projeto demo\nFalta instalar: a@x, b')
 })

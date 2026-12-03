@@ -1,14 +1,18 @@
 import { memo, useMemo } from 'react'
-import Markdown, { type Components, type Options } from 'react-markdown'
+import Markdown, { defaultUrlTransform, type Components, type Options, type UrlTransform } from 'react-markdown'
 import { PreBlock } from './CodeBlock'
-import { InlineCode } from './CodeView'
 import { REHYPE, REMARK, Strong, TableWrap } from './rich-base'
 import { RichAnchor, RichCode } from './RichLinks'
+import { ViewerAnchor } from './ViewerAnchor'
 import remarkPathLinks from '../rich-links'
+import { hrefPath, isDiskHref } from '../path-detect'
 import { FileTargetsContext, useFileLinks } from '../useFileLinks'
 import './markdown.css'
 
 const REMARK_LINKED: Options['remarkPlugins'] = [...REMARK, remarkPathLinks]
+
+/** keeps "file:" and "C:\…" targets, which react-markdown would drop: RichAnchor never navigates to them */
+const keepDiskHrefs: UrlTransform = (url, key) => (key === 'href' && isDiskHref(url) && hrefPath(url) ? url : defaultUrlTransform(url))
 
 const STATIC: Components = {
   a: ({ node: _, ...props }) => <RichAnchor {...props} />,
@@ -27,33 +31,30 @@ type RichProps = {
   imageSrc?: (src: string) => string | undefined
   /** handles a link click instead of the default; return true when handled */
   onLink?: (href: string) => boolean
+  /** with onLink: the folder of the text's own file, where its relative links start */
+  linkBase?: string
 }
 
-export const Rich = memo(function Rich({ text, projectId, filesIn = projectId, imageSrc, onLink }: RichProps) {
+export const Rich = memo(function Rich({ text, projectId, filesIn = projectId, imageSrc, onLink, linkBase = '' }: RichProps) {
   const targets = useFileLinks(filesIn, text)
   const components = useMemo<Components>(
     () => ({
       ...STATIC,
       pre: ({ children }) => <PreBlock projectId={projectId}>{children}</PreBlock>,
       ...(imageSrc ? { img: ({ src, alt }) => <img src={imageSrc(String(src ?? ''))} alt={alt ?? ''} loading="lazy" /> } : {}),
-      // the artifact viewer handles its own links and keeps plain code
+      // the artifact viewer handles its own web and anchor links
       ...(onLink
         ? {
-            code: ({ className, children }) => <InlineCode className={className}>{children}</InlineCode>,
-            a: ({ href, children }) => (
-              <a href={href} target="_blank" rel="noreferrer" title={href} onClick={(e) => onLink(String(href ?? '')) && e.preventDefault()}>
-                {children}
-              </a>
-            )
+            a: ({ node: _, ...props }) => <ViewerAnchor {...props} filesIn={filesIn} base={linkBase} onLink={onLink} />
           }
         : {})
     }),
-    [projectId, imageSrc, onLink]
+    [projectId, filesIn, imageSrc, onLink, linkBase]
   )
   return (
     <div className="rich">
       <FileTargetsContext.Provider value={targets}>
-        <Markdown remarkPlugins={filesIn ? REMARK_LINKED : REMARK} rehypePlugins={REHYPE} components={components}>
+        <Markdown urlTransform={keepDiskHrefs} remarkPlugins={filesIn ? REMARK_LINKED : REMARK} rehypePlugins={REHYPE} components={components}>
           {text}
         </Markdown>
       </FileTargetsContext.Provider>

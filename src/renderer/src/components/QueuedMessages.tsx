@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Clock, Pencil, Send, TriangleAlert, X } from 'lucide-react'
 import type { QueuedMessage } from '../../../shared/queued-message.ts'
+import { parseModelPrefix } from '../../../shared/model-prefix.ts'
 import { MessageFiles } from './MessageFiles'
 import { api } from '../api'
 import { report } from '../notice'
@@ -20,9 +21,12 @@ function Item({ item, projectId, threadId, running }: { item: QueuedMessage; pro
   const ref = { projectId, threadId, id: item.id }
   const held = item.state === 'held'
   const canSave = !!editing?.trim() || !!item.attachments?.length
+  // the coordinator's queue reads the `!model-effort` prefix again when the message goes out
+  const prefix = !threadId && editing !== null ? parseModelPrefix(editing, !!item.attachments?.length) : undefined
+  const error = prefix?.kind === 'error' ? prefix.message : undefined
 
   const save = () => {
-    if (editing === null || !canSave) return
+    if (editing === null || !canSave || error) return
     void api.editQueued({ ...ref, text: editing }).catch(report)
     setEditing(null)
   }
@@ -75,8 +79,9 @@ function Item({ item, projectId, threadId, running }: { item: QueuedMessage; pro
               }
             }}
           />
+          {error && <div className="composer-error" role="alert">{error}</div>}
           <span className="qm-actions">
-            <button className="qm-main" disabled={!canSave} onClick={save}>
+            <button className="qm-main" disabled={!canSave || !!error} onClick={save}>
               Salvar
             </button>
             <button onClick={() => setEditing(null)}>Descartar edição</button>

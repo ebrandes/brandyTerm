@@ -13,13 +13,13 @@ import { blockedBy, resetPeers, wakeIdle } from './thread-peer.ts'
 import { enqueueMessage, holdAll } from './message-queue.ts'
 import { chainJob } from './coordinator-queue.ts'
 import { CANCELLED, CoordinatorRuns, coordinatorFailed } from './coordinator-cancel.ts'
-import { batchText } from './coordinator-batch.ts'
 import { maybeSynthesize, reportDirect } from './synthesis.ts'
 import { ThreadApprovals } from './approvals.ts'
-import { COORDINATOR_RULES } from './coordinator-rules.ts'
 import { stableBlock } from './memory.ts'
-import { coordinatorAutocompact, coordinatorContext, holdStable, knowSession, rotateSession, stableChanged } from './coordinator-memory.ts'
-import { parseOverride } from './router.ts'
+import { coordinatorContext, holdStable, knowSession, rotateSession, stableChanged } from './coordinator-memory.ts'
+import { prefixProblem, readBatch } from './coordinator-pick.ts'
+import { coordinatorRunOpts } from './coordinator-run.ts'
+import type { ModelPick } from '../shared/model-prefix.ts'
 import { applyPlan, lastProposal } from './coordinator-turn.ts'
 import { pruneAnsweredAsks } from './coordinator-asks.ts'
 import { turnHost } from './coordinator-turn-host.ts'
@@ -34,7 +34,6 @@ import { removeProjectAttachments } from './attachments.ts'
 import { discoverCommands, parseSlash } from './commands.ts'
 import { runSlash } from './slash.ts'
 import {
-  PLAN_SCHEMA,
   buildPlanPrompt,
   parsePlan,
   type PlannedTask
@@ -208,6 +207,14 @@ export class Engine extends EventEmitter {
     }
     const slash = parseSlash(text)
     if (slash) return runSlash(this, p, slash, threadId ? p.threads.find((t) => t.id === threadId) : undefined, attachments)
+    // an invalid prefix stops here: nothing is asked (the composers refuse it first, keeping the draft)
+    const problem = threadId ? undefined : prefixProblem(text, attachments.length > 0, this.installed())
+    if (problem) {
+      p.messages.push(this.msg('user', text))
+      this.fail(p, problem)
+      this.touch()
+      return
+    }
     if (threadId) {
       resetPeers(p, p.threads.find((t) => t.id === threadId))
       this.sendToThread(p, threadId, text, attachments)
@@ -231,23 +238,11 @@ export class Engine extends EventEmitter {
     return (['claude', 'codex'] as AgentId[]).find((a) => inst.has(a))
   }
 
-  async askCoordinator(p: Project, prompt: string, attachments?: Attachment[]): Promise<{ plan: ReturnType<typeof parsePlan> } | { error: string }> {
+  async askCoordinator(p: Project, prompt: string, attachments?: Attachment[], pick?: ModelPick): Promise<{ plan: ReturnType<typeof parsePlan> } | { error: string }> {
     const agent = this.coordAgent(p)
     if (!agent) return { error: 'Nenhum agente instalado para ser o coordenador (precisa de Claude ou Codex).' }
     if (p.coordinator.agent !== agent) p.coordinator = { agent, usage: p.coordinator.usage, turns: 1 }
-    const { handle, result } = runOnce(ADAPTERS[agent], {
-      cwd: p.path!,
-      prompt,
-      sessionId: p.coordinator.sessionId,
-      tools: 'none',
-      keepAlive: p.id,
-      appendSystem: agent === 'claude' ? COORDINATOR_RULES : undefined,
-      autocompact: coordinatorAutocompact(),
-      effort: agent === 'claude' ? 'medium' : 'low',
-      schema: PLAN_SCHEMA,
-      attachments,
-      tag: { kind: 'coordinator', projectId: p.id }
-    })
+    const { handle, result } = runOnce(ADAPTERS[agent], coordinatorRunOpts(p, agent, prompt, attachments, pick))
     this.coord.track(p.id, handle)
     const r = await result.finally(() => this.coord.release(p.id, handle))
     if (r.sessionId) p.coordinator.sessionId = r.sessionId
@@ -270,11 +265,10 @@ export class Engine extends EventEmitter {
   /** one coordinator turn for what the user sent; each message stays its own chat entry */
   private deliverToCoordinator(p: Project, items: { text: string; attachments?: Attachment[] }[]): void {
     const proposal = lastProposal(p)
-    const said = items.map((m) => this.msg('user', m.text, { attachments: m.attachments?.length ? m.attachments : undefined }))
+    const { said: kept, pick, route, asked } = readBatch(items, this.coordAgent(p))
+    const said = items.map((m, i) => this.msg('user', kept[i].text, { model: kept[i].model, attachments: m.attachments?.length ? m.attachments : undefined }))
     p.messages.push(...said)
     const atts = items.flatMap((m) => m.attachments ?? [])
-    const route = parseOverride(items[0].text)
-    const asked = batchText([{ text: route.text }, ...items.slice(1)]) || '(veja os anexos)'
     const extra = atts.length ? '\n\n(As threads criadas para este pedido, ou que receberem um complemento por "forward", recebem os mesmos anexos.)' : ''
     this.enqueue(p, async () => {
       const skills = this.commands(p.id).flatMap((c) => (c.skill ? [c.name] : []))
@@ -283,7 +277,7 @@ export class Engine extends EventEmitter {
       const memory = stableBlock(p.path!)
       const options = { rules: agent !== 'claude', stable: stableChanged(p, p.path!) }
       const prompt = buildPlanPrompt(p, [...this.installed().keys()], asked + extra, skills, fresh, Date.now(), options)
-      const res = await this.askCoordinator(p, prompt, atts)
+      const res = await this.askCoordinator(p, prompt, atts, pick)
       if ('error' in res) return coordinatorFailed(this, p, res.error)
       holdStable(p, memory)
       await applyPlan(turnHost(this), p, res.plan, route, atts, proposal, said)

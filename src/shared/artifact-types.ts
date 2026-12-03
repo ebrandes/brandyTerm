@@ -17,5 +17,7 @@ export interface CitedMedia {
 export type ArtifactContent =
   | { kind: 'missing' }
   | { kind: 'too-big'; size: number }
-  | { kind: MediaKind; size: number }
+  | { kind: MediaKind | 'pdf'; size: number }
+  /** nothing the viewer can show: a binary file or a folder */
+  | { kind: 'none'; size: number; folder?: boolean }
   | { kind: ArtifactKind; text: string; lang?: string }

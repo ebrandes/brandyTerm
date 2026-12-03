@@ -1,15 +1,19 @@
 // The general chat's turns and proposals. The agent only answers with a decision; anything that
 // creates, clones, registers or opens a folder waits for the user's click, with values kept here.
 // Its only tools are web search and reading pages (Claude and Codex): nothing on this computer.
+// Looking for a repository by name is the app's own fixed gh query, not a tool of the agent.
 import { randomUUID } from 'node:crypto'
 import type { GeneralChatState, GeneralMessage, GeneralOption, GeneralProposal } from '../shared/general-chat.ts'
 import { AUTOCOMPACT } from '../shared/context-limit.ts'
+import { carry, generalPrefix, threadModel, type ModelPick } from '../shared/model-prefix.ts'
 import type { AgentId, Project } from '../shared/types.ts'
 import type { AgentEvent, RunHandle, RunOpts } from './adapters/types.ts'
 import type { CloneRun } from './general-actions.ts'
 import { DECISION_SCHEMA, decisionPrompt, GENERAL_SYSTEM, PROMPT_VERSION } from './general-prompt.ts'
 import { basename } from 'node:path'
-import { decideRoute, eligible, onlyLocator, parseDecision, pathsIn, type Decision } from './general-route.ts'
+import { lookFor, workFor } from './general-find.ts'
+import type { RepoSearch } from './general-repos.ts'
+import { decideRoute, eligible, onlyLocator, parseDecision, pathsIn, type Decision, type RepoQuery } from './general-route.ts'
 import type { RunResult } from './run.ts'
 
 export interface GeneralHost {
@@ -27,6 +31,8 @@ export interface GeneralHost {
   run(agent: AgentId, opts: RunOpts, onEvent: (e: AgentEvent) => void): { handle: RunHandle; result: Promise<RunResult> }
   isDir(path: string): boolean
   findFolders(name: string): string[]
+  /** repositories on GitHub called like this, from the user's own gh */
+  findRepos(query: RepoQuery): Promise<RepoSearch>
   /** a folder that may not be searched, opened or cloned into */
   forbidden(path: string): boolean
   cloneDest(name: string): string
@@ -42,8 +48,9 @@ export interface GeneralHost {
 export const webAgent = (agent: AgentId): boolean => agent === 'claude' || agent === 'codex'
 
 /** the single place that says how the general chat runs an agent: web only, no project folder */
-export function generalRunOpts(cwd: string, prompt: string, sessionId?: string, web = false): RunOpts {
-  return { cwd, prompt, sessionId, tools: 'none', locked: true, web, schema: DECISION_SCHEMA, appendSystem: GENERAL_SYSTEM, autocompact: AUTOCOMPACT, tag: { kind: 'general' } }
+export function generalRunOpts(cwd: string, prompt: string, sessionId?: string, web = false, pick?: ModelPick): RunOpts {
+  const chosen = pick && { model: threadModel(pick), effort: pick.effort }
+  return { cwd, prompt, sessionId, tools: 'none', locked: true, web, ...chosen, schema: DECISION_SCHEMA, appendSystem: GENERAL_SYSTEM, autocompact: AUTOCOMPACT, tag: { kind: 'general' } }
 }
 
 /** codex reports every tool call as activity; only its web search is allowed here */
@@ -94,62 +101,63 @@ export function createGeneralChat(host: GeneralHost) {
     return say(d.reply || 'Posso criar o projeto:', { agent, proposal: proposal([option], '') })
   }
 
-  function unregistered(name: string, d: Decision, text: string, request: string, agent: AgentId): void {
+  /** a name that is not registered: offers what was found for it, or asks where it is */
+  async function unregistered(q: RepoQuery, d: Decision, text: string, request: string, asked: string | undefined, agent: AgentId, mine: number, tag: (t: string) => string): Promise<void> {
+    const found = await lookFor(host, q, agent, d.project ? text : undefined)
+    // stopped while GitHub was being searched
+    if (mine !== generation) return
     const g = host.state()
-    const written = d.project ? pathsIn(text, host.home).filter((p) => host.isDir(p) && !host.forbidden(p)) : []
-    const folders = written.length ? written : host.findFolders(name)
-    const allowed = folders.filter((p) => !host.blocked(agent, p))
-    if (allowed.length) {
-      const options = allowed.map((path): GeneralOption => ({ kind: 'open', name, path }))
-      const intro = allowed.length === 1 ? `${name} não está cadastrado. Achei esta pasta:` : `${name} não está cadastrado e há mais de uma pasta possível. Qual é?`
-      say(withReply(d, intro), { agent, proposal: proposal(options, request) })
-      return
+    const work = workFor(q.name, request, asked)
+    if ('blocked' in found) fail(found.blocked)
+    else if ('options' in found) say(withReply(d, found.intro), { agent, proposal: proposal(found.options, tag(work)) })
+    else {
+      g.asked = tag(work || request)
+      const note = [`Não achei ${q.name} nos projetos cadastrados nem nas pastas de projetos.`, found.why, 'Informe o caminho da pasta ou o endereço do repositório git.']
+      say(withReply(d, note.filter(Boolean).join(' ')), { agent })
     }
-    if (folders.length) {
-      fail(host.blocked(agent, folders[0])!)
-      return
-    }
-    g.asked = request
-    say(withReply(d, `Não achei ${name} nos projetos cadastrados nem nas pastas de projetos. Informe o caminho da pasta ou o endereço do repositório git.`), { agent })
   }
 
-  function apply(d: Decision, msg: GeneralMessage, userTexts: string[], agent: AgentId, asked: string | undefined): GeneralMessage | undefined {
+  async function apply(d: Decision, msg: GeneralMessage, userTexts: string[], agent: AgentId, waiting: string | undefined, mine: number, pick?: ModelPick): Promise<void> {
     const g = host.state()
+    const { asked, tag } = carry(waiting, pick)
     const request = asked && onlyLocator(msg.text) ? asked : msg.text
     const route = decideRoute(d, userTexts, host.projects())
     if (route.kind === 'answer') {
       const options = route.suggest.map(forwardOption)
       // a plain answer in between keeps the earlier question open
-      g.asked = asked
+      g.asked = waiting
       const text = route.taken ? withReply(d, `Já existe um projeto chamado ${route.taken}.`) : d.reply
-      return say(text, { agent, ...(options.length ? { proposal: proposal(options, request) } : {}) })
+      say(text, { agent, ...(options.length ? { proposal: proposal(options, tag(request)) } : {}) })
+    } else if (route.kind === 'create') proposeNew(route.name, d, msg.text, agent)
+    else if (route.kind === 'forward') {
+      const to = deliver(route.project, tag(request))
+      if (to) say(d.reply, { agent, route: to })
+    } else if (route.kind === 'ambiguous') {
+      say('Mais de um projeto corresponde. Para qual encaminho?', { agent, proposal: proposal(route.projects.map(forwardOption), tag(request)) })
+    } else if (route.kind === 'open') {
+      const { id, name } = route.project
+      say(withReply(d, `${name} já está no app.`), { agent, route: { projectId: id, projectName: name, action: 'opened' } })
+    } else if (route.kind === 'find') {
+      await unregistered({ name: route.name, ...(route.owner ? { owner: route.owner } : {}) }, d, msg.text, request, asked, agent, mine, tag)
+    } else if (route.refused) {
+      g.asked = tag(request)
+      say('Só clono um endereço que você mesmo escreveu (https://, ssh:// ou git@host:org/repo). Cole o endereço do repositório.', { agent })
+    } else if (!route.repo) {
+      await unregistered({ name: route.name }, d, msg.text, request, asked, agent, mine, tag)
+    } else {
+      const dest = host.cloneDest(route.name)
+      const why = host.blocked(agent, dest)
+      if (why) fail(why)
+      else {
+        say(`${route.name} não está cadastrado. Posso clonar e cadastrar como projeto:`, {
+          agent,
+          proposal: proposal([{ kind: 'clone', name: route.name, repo: route.repo, dest }], tag(workFor(route.name, request, asked)))
+        })
+      }
     }
-    if (route.kind === 'create') return proposeNew(route.name, d, msg.text, agent)
-    if (route.kind === 'forward') {
-      const to = deliver(route.project, request)
-      return to && say(d.reply, { agent, route: to })
-    }
-    if (route.kind === 'ambiguous') {
-      return say('Mais de um projeto corresponde. Para qual encaminho?', { agent, proposal: proposal(route.projects.map(forwardOption), request) })
-    }
-    if (route.refused) {
-      g.asked = request
-      return say('Só clono um endereço que você mesmo escreveu (https://, ssh:// ou git@host:org/repo). Cole o endereço do repositório.', { agent })
-    }
-    if (!route.repo) {
-      unregistered(route.name, d, msg.text, request, agent)
-      return undefined
-    }
-    const dest = host.cloneDest(route.name)
-    const why = host.blocked(agent, dest)
-    if (why) return fail(why)
-    return say(`${route.name} não está cadastrado. Posso clonar e cadastrar como projeto:`, {
-      agent,
-      proposal: proposal([{ kind: 'clone', name: route.name, repo: route.repo, dest }], request)
-    })
   }
 
-  async function turn(msg: GeneralMessage, mine: number): Promise<void> {
+  async function turn(msg: GeneralMessage, mine: number, pick?: ModelPick): Promise<void> {
     if (mine !== generation) return
     const g = host.state()
     const agent = g.agent
@@ -168,7 +176,7 @@ export function createGeneralChat(host: GeneralHost) {
     const userTexts = g.messages.filter((m, i) => m.author === 'user' && i <= upTo).map((m) => m.text)
 
     let leaked = false
-    const run = host.run(agent, generalRunOpts(host.cwd(), prompt, session?.id, web), (e) => {
+    const run = host.run(agent, generalRunOpts(host.cwd(), prompt, session?.id, web, pick), (e) => {
       // codex only reports activity for tool calls: if the lock ever fails, the answer is thrown away
       if (agent !== 'codex' || !leaks(e, web)) return
       leaked = true
@@ -192,7 +200,8 @@ export function createGeneralChat(host: GeneralHost) {
     }
     const asked = g.asked
     g.asked = undefined
-    apply(parseDecision(r.done.structured, r.done.text), msg, userTexts, agent, asked)
+    await apply(parseDecision(r.done.structured, r.done.text), msg, userTexts, agent, asked, mine, pick)
+    if (mine !== generation) return
     const last = g.messages.filter((m) => !unanswered.has(m.id)).at(-1)
     if (r.sessionId && agent !== 'antigravity' && last) g.sessions[agent] = { id: r.sessionId, seen: last.id, v: PROMPT_VERSION }
   }
@@ -201,9 +210,18 @@ export function createGeneralChat(host: GeneralHost) {
     const g = host.state()
     text = text.trim()
     if (!text) return queue
-    const msg: GeneralMessage = { id: randomUUID(), author: 'user', time: new Date().toISOString(), text }
+    const prefix = generalPrefix(text, g.agent)
+    const pick = prefix.kind === 'pick' ? prefix.pick : undefined
+    const msg: GeneralMessage = { id: randomUUID(), author: 'user', time: new Date().toISOString(), text: prefix.kind === 'pick' ? prefix.text : text }
+    if (pick) msg.model = { label: pick.label, effort: pick.effort }
     g.messages.push(msg)
     unanswered.add(msg.id)
+    // an invalid prefix runs nothing, and neither it nor the error goes into the agent's context
+    if (prefix.kind === 'error') {
+      unanswered.add(fail(prefix.message).id)
+      host.changed()
+      return queue
+    }
     g.waiting++
     g.busy = true
     host.changed()
@@ -211,7 +229,7 @@ export function createGeneralChat(host: GeneralHost) {
     queue = queue.then(async () => {
       unanswered.delete(msg.id)
       try {
-        await turn(msg, mine)
+        await turn(msg, mine, pick)
       } catch (e) {
         fail(`Falha no chat geral: ${e instanceof Error ? e.message : String(e)}`)
       }
@@ -286,8 +304,15 @@ export function createGeneralChat(host: GeneralHost) {
       const project = host.projects().find((x) => x.id === id)
       // the user just asked to open it again
       if (project && o.kind !== 'forward') project.archivedAt = undefined
-      const to = project && eligible([project]).length ? deliver(project, p.request) : undefined
-      if (!to && (!project || !eligible([project]).length)) fail('Esse projeto não está mais disponível.')
+      if (!project || !eligible([project]).length) {
+        p.state = 'failed'
+        fail('Esse projeto não está mais disponível.')
+        return
+      }
+      // only the project was asked for: its coordinator gets no message
+      const to = p.request
+        ? deliver(project, p.request)
+        : { projectId: project.id, projectName: project.name, action: o.kind === 'clone' ? ('cloned' as const) : ('opened' as const) }
       p.state = to ? 'done' : 'failed'
       if (to) m.route = to
     } catch (e) {

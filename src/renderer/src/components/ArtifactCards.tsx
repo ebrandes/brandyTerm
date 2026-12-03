@@ -58,7 +58,7 @@ export function ArtifactCards({ projectId, files }: { projectId: string; files: 
     const path = f.path
     const c = await api.readArtifact({ projectId, path }).catch(() => ({ kind: 'missing' }) as const)
     if (c.kind === 'missing') setGone((g) => new Set(g).add(key(f)))
-    else showArtifact({ projectId, path })
+    else showArtifact({ projectId, path }, list.filter((o) => !gone.has(key(o))).map((o) => ({ projectId, path: o.path })))
   }
   const shown = list.slice(0, Math.max(1, fit))
   const hidden = list.length - shown.length

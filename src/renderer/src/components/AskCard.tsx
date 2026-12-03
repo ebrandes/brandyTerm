@@ -8,6 +8,8 @@ import { AskApply } from './AskApply'
 import { AskFooter } from './AskContext'
 import { AskOptions, onOptionKeys } from './AskOptions'
 import { AskStepper } from './AskStepper'
+import { PathText } from './PathText'
+import { linkRoot } from '../file-link-actions'
 import './ask-card.css'
 
 type Ask = NonNullable<Message['ask']>
@@ -100,9 +102,9 @@ export function AskCard({ project, ask, stale, onOpenThread }: Props) {
       {head}
       <div className="ask-q" id={qid}>
         <MessageCircleQuestion size={16} aria-hidden />
-        <span>{askHeadline(ask.question)}</span>
+        <span><PathText text={askHeadline(ask.question)} projectId={linkRoot(project)} /></span>
       </div>
-      {why && <p className="ask-why">{why}</p>}
+      {why && <p className="ask-why"><PathText text={why} projectId={linkRoot(project)} /></p>}
       <AskApply projectId={project.id} threadId={ask.threadId} ask={ask} />
       <AskOptions options={options} recommended={ask.recommended} effects={ask.effects} disabled={sent} onPick={(o) => void answer(o)} />
       <form

@@ -50,8 +50,8 @@ export function createRoutedApi(
         return f ? { ...f, canOpen: false, remote: { ...f.remote, machineId } } : null
       })
     } catch {
-      // an offline host, or one on a version without the viewer: no links
-      return a.paths.map(() => null)
+      // an offline host, or one on a version without the viewer: nothing known, so nothing linked or marked missing
+      return []
     }
   }
 
