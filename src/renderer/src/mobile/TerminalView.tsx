@@ -4,6 +4,7 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import type { Project } from '../../../shared/types.ts'
 import { readVar } from '../themes/read-var.ts'
+import { remeasureOnFont } from '../fonts/load.ts'
 import { terminalTheme } from '../themes/terminal-theme.ts'
 import type { HostLink } from './link.ts'
 import { Header, Offline, messageOf } from './ui.tsx'
@@ -38,6 +39,7 @@ export function TerminalView({ link, project, onBack }: { link: HostLink; projec
     t.loadAddon(fit)
     t.open(box.current!)
     fit.fit()
+    remeasureOnFont(t, () => { if (t.element?.isConnected) fit.fit() })
     term.current = t
     const ro = new ResizeObserver(() => fit.fit())
     ro.observe(box.current!)

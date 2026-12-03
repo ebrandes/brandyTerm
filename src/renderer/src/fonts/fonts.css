@@ -1,0 +1,21 @@
+/* OpenMono (SIL OFL 1.1, ver OFL.txt). The one place that names font families. */
+@font-face { font-family: 'OpenMono UI'; font-weight: 400; font-style: normal; font-display: swap; src: url('./OpenMono-SemiCondensed.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono UI'; font-weight: 400; font-style: italic; font-display: swap; src: url('./OpenMono-SemiCondensedItalic.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono UI'; font-weight: 500; font-style: normal; font-display: swap; src: url('./OpenMono-SemiCondensedMedium.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono UI'; font-weight: 600; font-style: normal; font-display: swap; src: url('./OpenMono-SemiCondensedSemiBold.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono UI'; font-weight: 700; font-style: normal; font-display: swap; src: url('./OpenMono-SemiCondensedBold.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono UI'; font-weight: 700; font-style: italic; font-display: swap; src: url('./OpenMono-SemiCondensedBoldItalic.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono'; font-weight: 400; font-style: normal; font-display: swap; src: url('./OpenMono-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono'; font-weight: 400; font-style: italic; font-display: swap; src: url('./OpenMono-Italic.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono'; font-weight: 700; font-style: normal; font-display: swap; src: url('./OpenMono-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'OpenMono'; font-weight: 700; font-style: italic; font-display: swap; src: url('./OpenMono-BoldItalic.woff2') format('woff2'); }
+
+:root {
+  --font-ui: 'OpenMono UI', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, 'SF Pro Text', system-ui, sans-serif;
+  --mono: 'OpenMono', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+  font-family: var(--font-ui);
+}
+
+/* code ligatures (!=, =>) belong in code; in prose and in what is being typed they stay as written */
+body { font-variant-ligatures: none; }
+pre, code { font-variant-ligatures: contextual; }

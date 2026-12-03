@@ -1,8 +1,6 @@
 /* The phone page: the desktop's theme tokens and type, with touch sizes. Colors come from ../themes. */
 :root {
-  font-family: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, 'SF Pro Text', system-ui, sans-serif;
   font-size: 15px;
-  --mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }

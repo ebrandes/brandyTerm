@@ -35,5 +35,5 @@
 .fchips-item:disabled { opacity: .45; cursor: default; }
 .fchips-item-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .fchips-item-name, .fchips-item-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fchips-item-path { color: var(--faint); font-size: 11px; font-family: 'JetBrains Mono','Cascadia Code',Menlo,monospace; }
+.fchips-item-path { color: var(--faint); font-size: 11px; font-family: var(--mono); }
 .fchips-item-state { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }

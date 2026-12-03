@@ -7,6 +7,7 @@ import { exitNotice } from './terminal-exit'
 import { themeStore } from './theme.ts'
 import { terminalTheme } from './themes/terminal-theme.ts'
 import { readVar } from './themes/read-var.ts'
+import { remeasureOnFont } from './fonts/load.ts'
 
 /**
  * xterm instances live outside React, one per project, so the scrollback
@@ -48,7 +49,7 @@ export function terminalFor(id: string): Entry {
   let e = entries.get(id)
   if (e) return e
   const term = new Terminal({
-    fontFamily: "'JetBrains Mono','Cascadia Code',Menlo,Consolas,monospace",
+    fontFamily: readVar('--mono'),
     fontSize: 12.5,
     cursorBlink: true,
     scrollback: 5000,
@@ -61,6 +62,7 @@ export function terminalFor(id: string): Entry {
   host.className = 'term-host'
   term.open(host)
   wireClipboard(term, host)
+  remeasureOnFont(term, () => { if (host.isConnected) fit.fit() })
   const entry: Entry = { term, fit, host, started: false, alive: false }
   term.onData((data) => {
     if (!entry.alive) {

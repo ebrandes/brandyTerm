@@ -1,5 +1,4 @@
 :root {
-  font-family: 'Inter','Segoe UI Variable Text','Segoe UI',-apple-system,'SF Pro Text',system-ui,sans-serif;
   font-size: 14px;
 }
 * { box-sizing: border-box; }
@@ -41,7 +40,7 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 .dot-ok { background: var(--green); }
 .dot-off { background: var(--dot-off); }
 .side-section { margin-top: 18px; }
-.side-section h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); font-weight: 600; margin-bottom: 8px; }
+.side-section h3 { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); font-weight: 600; margin-bottom: 8px; }
 .agent-row { display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 4px 0; color: var(--text-soft); min-width: 0; }
 .agent-row > :nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-note { margin-left: auto; flex: none; font-size: 11.5px; color: var(--faint); white-space: nowrap; }
@@ -136,7 +135,7 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 .steps[open] .chev { transform: rotate(90deg); }
 .steps ul { list-style: none; padding: 6px 0 0 18px; border-left: 1px solid var(--line); margin-left: 6px; display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow-y: auto; }
 /* flex: none — overflow: hidden zeroes the min-height, so in the capped list 60 items shrank to <1px instead of scrolling */
-.steps li { flex: none; font-family: 'JetBrains Mono','Cascadia Code',Consolas,monospace; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.steps li { flex: none; font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .working { display: flex; align-items: center; gap: 9px; color: var(--yellow); font-size: 13px; }
 .working.pad { padding-left: 44px; }
 
@@ -189,7 +188,7 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 /* processes */
 .procs { border-top: 1px solid var(--line); padding: 12px 0 8px; max-height: 40%; overflow-y: auto; }
 .procs-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.procs-head h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+.procs-head h3 { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
 .icon-btn.sm { width: 24px; height: 24px; }
 .proc { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; }
 .proc-top { display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -197,13 +196,13 @@ html[data-platform='win32'] .titlebar { right: 140px; }
 .proc.detected strong { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .proc.detected .proc-state { margin-left: auto; flex: none; }
 .proc-actions { margin-left: auto; display: flex; gap: 2px; }
-.proc-cmd { display: block; margin-top: 4px; font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proc-cmd { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ports { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .port { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); color: var(--green); background: color-mix(in srgb, var(--green) 7%, transparent); }
 .port:hover { background: color-mix(in srgb, var(--green) 16%, transparent); }
 .proc-log { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .proc-log summary { cursor: pointer; user-select: none; }
-.proc-log pre { margin: 6px 0 0; max-height: 150px; overflow: auto; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; font-size: 11px; line-height: 1.45; color: var(--code-dim); white-space: pre-wrap; }
+.proc-log pre { margin: 6px 0 0; max-height: 150px; overflow: auto; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 11px; line-height: 1.45; color: var(--code-dim); white-space: pre-wrap; }
 .proc-form { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .proc-form input { background: var(--bg); border: 1px solid var(--line-hi); border-radius: 8px; padding: 7px 10px; font-size: 13px; outline: 0; }
 .proc-form input:focus { border-color: var(--accent-line); }
