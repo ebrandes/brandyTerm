@@ -17,6 +17,8 @@ import { terminalAccess } from '../machine-groups'
 import { QueuedMessages } from './QueuedMessages'
 import { RunPanel } from './RunPanel'
 import { panelAnchor } from '../run-progress'
+import { api } from '../api'
+import { report } from '../notice'
 import { useMessageWindow } from '../useMessageWindow'
 import type { LoadoutSource } from '../../../shared/thread-loadout'
 
@@ -76,8 +78,12 @@ export function Chat(props: Props) {
   )
 
   const offline = project.machine?.online === false ? `${project.machine.name} está offline` : undefined
-  // Esc in the message box only stops a thread that is running; the button also covers queued and waiting ones
-  const stop = thread?.state === 'running' && !project.demo ? { id: thread.id, run: () => props.onCancelThread(thread.id) } : undefined
+  // the message box only stops what is running; the thread panel's button also covers queued and waiting threads
+  const stop = project.demo || offline
+    ? undefined
+    : thread
+      ? thread.state === 'running' ? { id: thread.id, label: 'a thread', run: () => props.onCancelThread(thread.id) } : undefined
+      : project.busy ? { id: `coord:${project.id}`, label: 'o coordenador', run: () => void api.cancelCoordinator({ projectId: project.id }).catch(report) } : undefined
   const target = thread ? `a thread “${thread.title}”` : `o coordenador do ${project.name}`
 
   return (

@@ -7,6 +7,7 @@ export const RULES = {
   'commands:list': 'pass',
   'fs:list': 'pass',
   'thread:cancel': 'pass',
+  'coordinator:cancel': 'pass',
   'thread:interrupt': 'pass',
   'thread:approve': 'pass',
   'thread:resolve': 'pass',

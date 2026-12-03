@@ -78,6 +78,8 @@ export interface BrandyApi {
   /** files/folders for an "@" mention: project paths matching `query`, or one level of a "~/" or "/" folder (max 50; [] for demo projects) */
   listFiles(args: { projectId: string; query: string }): Promise<FsEntry[]>
   cancelThread(args: { projectId: string; threadId: string }): Promise<void>
+  /** stops the coordinator turn (or synthesis) in progress; nothing happens when it is idle */
+  cancelCoordinator(args: { projectId: string }): Promise<void>
   /** stops the turn in progress and starts another in the same session with the queued messages (with none: resume) */
   interruptThread(args: { projectId: string; threadId: string }): Promise<void>
   /** answer the tool approval card of a running thread */

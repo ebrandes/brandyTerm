@@ -12,6 +12,7 @@ import { deliverToThread } from './thread-queue.ts'
 import { blockedBy, resetPeers, wakeIdle } from './thread-peer.ts'
 import { enqueueMessage, holdAll } from './message-queue.ts'
 import { chainJob } from './coordinator-queue.ts'
+import { CANCELLED, CoordinatorRuns, coordinatorFailed } from './coordinator-cancel.ts'
 import { batchText } from './coordinator-batch.ts'
 import { maybeSynthesize, reportDirect } from './synthesis.ts'
 import { ThreadApprovals } from './approvals.ts'
@@ -62,6 +63,7 @@ export class Engine extends EventEmitter {
   readonly procs = new ProcessManager()
   readonly handles = new Map<string, RunHandle>()
   private chains = new Map<string, Promise<void>>()
+  readonly coord = new CoordinatorRuns()
   readonly approvals = new ThreadApprovals(() => this.touch())
   readonly reporter = createReporter(this, (path) => this.pluginsFor(path))
 
@@ -108,7 +110,7 @@ export class Engine extends EventEmitter {
     this.store.schedule(() => ({ version: 1, projects: this.state.projects, general: this.state.general }))
   }
 
-  private project(id: string): Project | undefined {
+  project(id: string): Project | undefined {
     return this.state.projects.find((p) => p.id === id)
   }
 
@@ -215,7 +217,7 @@ export class Engine extends EventEmitter {
       deliver: (q, items) => {
         if (this.project(q.id)) this.deliverToCoordinator(q, items)
       }
-    }, p, job)
+    }, p, () => (this.coord.begin(p.id), job()))
   }
 
   coordAgent(p: Project): AgentId | undefined {
@@ -228,7 +230,7 @@ export class Engine extends EventEmitter {
     const agent = this.coordAgent(p)
     if (!agent) return { error: 'Nenhum agente instalado para ser o coordenador (precisa de Claude ou Codex).' }
     if (p.coordinator.agent !== agent) p.coordinator = { agent, usage: p.coordinator.usage, turns: 1 }
-    const { result } = runOnce(ADAPTERS[agent], {
+    const { handle, result } = runOnce(ADAPTERS[agent], {
       cwd: p.path!,
       prompt,
       sessionId: p.coordinator.sessionId,
@@ -241,12 +243,14 @@ export class Engine extends EventEmitter {
       attachments,
       tag: { kind: 'coordinator', projectId: p.id }
     })
-    const r = await result
+    this.coord.track(p.id, handle)
+    const r = await result.finally(() => this.coord.release(p.id, handle))
     if (r.sessionId) p.coordinator.sessionId = r.sessionId
     knowSession(p)
     // the CLI reports the model's 1M window; the coordinator is held to coordinatorContextLimit
     if (r.context) p.coordinator.context = coordinatorContext(r.context, p.coordinator.context)
     addUsage(p.coordinator.usage, r.usage)
+    if (this.coord.stopped(p.id)) return { error: CANCELLED }
     if (!r.done?.ok) return { error: `${agent}: ${r.done?.error ?? 'sem resposta'}` }
     return { plan: parsePlan(r.done.structured, r.done.text, this.installed()) }
   }
@@ -275,10 +279,7 @@ export class Engine extends EventEmitter {
       const options = { rules: agent !== 'claude', stable: stableChanged(p, p.path!) }
       const prompt = buildPlanPrompt(p, [...this.installed().keys()], asked + extra, skills, fresh, Date.now(), options)
       const res = await this.askCoordinator(p, prompt, atts)
-      if ('error' in res) {
-        holdAll(p)
-        return this.fail(p, `O coordenador falhou. ${res.error}`)
-      }
+      if ('error' in res) return coordinatorFailed(this, p, res.error)
       holdStable(p, memory)
       await applyPlan(turnHost(this), p, res.plan, route, atts, proposal, said)
     })

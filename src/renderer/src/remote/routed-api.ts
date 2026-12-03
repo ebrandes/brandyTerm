@@ -81,6 +81,7 @@ export function createRoutedApi(
     listCommands: id => via('commands:list', id, x => local.listCommands(x)),
     listFiles: a => via('fs:list', a, x => local.listFiles(x)),
     cancelThread: a => via('thread:cancel', a, x => local.cancelThread(x)),
+    cancelCoordinator: a => via('coordinator:cancel', a, x => local.cancelCoordinator(x)),
     interruptThread: a => via('thread:interrupt', a, x => local.interruptThread(x)),
     approveTool: a => via('thread:approve', a, x => local.approveTool(x)),
     reportThread: a => via('thread:report', a, x => local.reportThread(x)),

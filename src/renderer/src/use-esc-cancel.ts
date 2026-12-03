@@ -3,6 +3,8 @@ import { ESC_WINDOW_MS, escPress, type EscArmed } from './esc-cancel'
 
 export interface StopTarget {
   id: string
+  /** what the hint says Esc would cancel */
+  label?: string
   run: () => void
 }
 

@@ -41,6 +41,7 @@ const api: BrandyApi = {
   listCommands: (id) => ipcRenderer.invoke('commands:list', id),
   listFiles: (a) => ipcRenderer.invoke('fs:list', a),
   cancelThread: (a) => ipcRenderer.invoke('thread:cancel', a),
+  cancelCoordinator: (a) => ipcRenderer.invoke('coordinator:cancel', a),
   interruptThread: (a) => ipcRenderer.invoke('thread:interrupt', a),
   approveTool: (a) => ipcRenderer.invoke('thread:approve', a),
   reportThread: (a) => ipcRenderer.invoke('thread:report', a),

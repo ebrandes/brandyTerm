@@ -13,6 +13,7 @@ export function turnHost(engine: Engine): TurnHost {
     createThread: (p, task, requestId, atts) => engine.createThread(p, task, requestId, atts),
     route: (tasks, override, p) => routeThreadTasks(tasks, override, p, engine.installed()),
     pump: (p) => engine.pump(p),
+    stopped: (p) => engine.coord.stopped(p.id),
     remember: (p, notes) => remember(engine, p, notes)
   }
 }

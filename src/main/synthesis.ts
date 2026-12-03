@@ -8,6 +8,7 @@ import { withNotes } from './plan-dispatch.ts'
 import { stableBlock } from './memory.ts'
 import { holdStable, remember, rotateSession, stableChanged } from './coordinator-memory.ts'
 import { threadSummary } from './summary-parts.ts'
+import { CANCELLED } from './coordinator-cancel.ts'
 
 const TERMINAL = new Set(['done', 'failed', 'cancelled', 'interrupted'])
 
@@ -51,10 +52,12 @@ export function maybeSynthesize(engine: Engine, p: Project, requestId: string): 
       const res = await engine.askCoordinator(p, buildSynthesisPrompt(group, p.path, !p.path || stableChanged(p, p.path)))
       if (!('error' in res)) holdStable(p, memory)
       if ('error' in res) {
-        const message = engine.msg('coordinator', 'As threads terminaram, mas não consegui montar a síntese. Resultado parcial abaixo.', { summaries })
+        const cancelled = res.error === CANCELLED
+        const message = engine.msg('coordinator', cancelled ? 'Síntese cancelada. Resultado das threads abaixo.' : 'As threads terminaram, mas não consegui montar a síntese. Resultado parcial abaixo.', { summaries })
         p.messages.push(message)
         sending.sent(message)
-        return engine.fail(p, `O coordenador falhou na síntese. ${res.error}`)
+        if (!cancelled) engine.fail(p, `O coordenador falhou na síntese. ${res.error}`)
+        return
       }
       const message = engine.msg('coordinator', synthesisText(res.plan.reply), { summaries })
       p.messages.push(message)

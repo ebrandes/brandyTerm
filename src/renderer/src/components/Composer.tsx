@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, FileText, ImagePlus, Loader2, Paperclip, PenLine, X } from 'lucide-react'
+import { FileText, ImagePlus, Paperclip, PenLine, X } from 'lucide-react'
 import type { SlashCommand } from '../types'
 import { filesOf, formatSize, type PendingFile } from '../attach'
 import { ImageMarkup } from './ImageMarkup'
@@ -10,6 +10,8 @@ import { panelOfSuggestion, parsePanelCommand, withPanelCommands, type PanelKind
 import { useMention } from '../mention'
 import { api } from '../api'
 import { useEscCancel, type StopTarget } from '../use-esc-cancel'
+import { sendMode } from '../send-mode'
+import { SendButton } from './SendButton'
 import './attach.css'
 
 interface Props {
@@ -26,7 +28,7 @@ interface Props {
   onSend: () => void
   /** the owning machine is unreachable: the box is locked and shows this instead of the placeholder */
   offline?: string
-  /** the running thread this box talks to: Esc twice cancels it */
+  /** the run this box talks to, a thread or the coordinator: the stop button, or Esc twice, cancels it */
   stop?: StopTarget
   /** enables "/plugins", "/skills" and "/mcps": a window listing what is at hand, nothing is sent */
   panels?: PanelContext
@@ -79,8 +81,9 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`
   }, [draft])
 
-  // the menus own Esc while open, and a draft being typed is never next to a cancel
-  const esc = useEscCancel(menuOpen || mentionOpen || draft.trim() ? undefined : stop)
+  const mode = sendMode({ stoppable: !!stop, draft, files: files.length })
+  // the menus and the window own Esc while open, and a draft being typed is never next to a cancel
+  const esc = useEscCancel(mode === 'stop' && !menuOpen && !mentionOpen && !panel ? stop : undefined)
 
   const complete = (c: SlashCommand) => {
     onDraft(`/${c.name} `)
@@ -216,14 +219,12 @@ export function Composer({ projectId, target, draft, onDraft, files, onAddFiles,
         <button type="button" className="icon-btn" aria-label="Anexar imagem" title="Anexar imagem (ou cole com ⌘V)" disabled={!!offline} onClick={() => imageFile.current?.click()}>
           <ImagePlus size={16} />
         </button>
-        <button type="submit" className="send-btn" aria-label="Enviar" disabled={!canSend}>
-          {sending ? <Loader2 size={16} className="spin" /> : <ArrowUp size={17} />}
-        </button>
+        <SendButton mode={mode} sending={sending} canSend={canSend} onStop={stop?.run} />
       </form>
       {error && <div className="composer-error">{error}</div>}
       {esc.armed && (
         <div className="composer-hint" role="status">
-          Esc de novo para cancelar a thread
+          Esc de novo para cancelar {stop?.label ?? 'a thread'}
         </div>
       )}
       {marked && (

@@ -57,6 +57,14 @@ test('a reply promising action without tasks is asked again, and only the second
   assert.equal(s.replies()[0].threads?.length, 2)
 })
 
+test('stopped while the tasks were being routed: no thread opens', async () => {
+  const s = setup()
+  s.host.stopped = () => true
+  await run(s, two('Abri duas threads: vozes e vídeo.'), 'sim, 2 threads separadas')
+  assert.equal(s.p.threads.length, 0)
+  assert.match(s.replies()[0].text, /Cancelado antes de abrir as threads\./)
+})
+
 test('when the second answer is still empty, the chat shows a warning', async () => {
   const s = setup(empty('Abri sim.'))
   await run(s, empty('Abri duas threads.'))

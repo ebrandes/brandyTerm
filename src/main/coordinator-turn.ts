@@ -15,8 +15,12 @@ export interface TurnHost extends ThreadSender {
   createThread(p: Project, task: PlannedTask, requestId: string, atts?: Attachment[]): Thread
   route(tasks: PlannedTask[], override: Override, p: Project): Promise<PlannedTask[]>
   pump(p: Project): void
+  /** the user cancelled this coordinator job */
+  stopped?(p: Project): boolean
   remember(p: Project, notes: MemoryNote[]): void
 }
+
+const STOPPED = 'Cancelado antes de abrir as threads.'
 
 const INVALID = 'A resposta do coordenador veio fora do formato; nenhuma ação foi executada.'
 
@@ -67,11 +71,15 @@ export async function applyPlan(host: TurnHost, p: Project, answered: Plan, rout
   p.messages.push(reply)
   host.remember(p, plan.memory)
   const sent = dispatchReplies(host, p, plan, atts)
-  const tasks = await host.route(plan.tasks, route, p)
+  const routed = await host.route(plan.tasks, route, p)
+  // cancelled meanwhile: nothing new opens (nor replaces a thread)
+  const stopped = !!host.stopped?.(p)
+  const tasks = stopped ? [] : routed
   const opened = tasks.map((task) => host.createThread(p, task, requestId, atts))
   const unresolved = [...sent.notes, ...retireReplaced(p, tasks, opened), ...linkAfter(p, tasks, opened)]
   if (unresolved.length) console.warn('[coordinator] títulos não resolvidos:', unresolved)
-  reply.text = withNotes(reply.text, warning ? [warning, ...unresolved] : unresolved)
+  const notice = stopped && (routed.length || warning) ? STOPPED : warning
+  reply.text = withNotes(reply.text, notice ? [notice, ...unresolved] : unresolved)
   const shown = [...new Set([...opened.map((t) => t.id), ...sent.resumed, ...sent.forwarded])]
   if (shown.length) reply.threads = shown
   // an answer that arrived stays only in the thread; with files it stays here, they are not passed on
