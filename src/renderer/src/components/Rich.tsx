@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react'
 import Markdown, { type Components, type Options } from 'react-markdown'
 import { PreBlock } from './CodeBlock'
 import { InlineCode } from './CodeView'
-import { REHYPE, REMARK, TableWrap } from './rich-base'
+import { REHYPE, REMARK, Strong, TableWrap } from './rich-base'
 import { RichAnchor, RichCode } from './RichLinks'
 import remarkPathLinks from '../rich-links'
 import { FileTargetsContext, useFileLinks } from '../useFileLinks'
@@ -13,7 +13,8 @@ const REMARK_LINKED: Options['remarkPlugins'] = [...REMARK, remarkPathLinks]
 const STATIC: Components = {
   a: ({ node: _, ...props }) => <RichAnchor {...props} />,
   code: ({ className, children }) => <RichCode className={className}>{children}</RichCode>,
-  table: TableWrap
+  table: TableWrap,
+  strong: Strong
 }
 
 /** Markdown for agent output: GFM (tables, task lists, links), soft line breaks, highlighted code, runnable shell blocks. */

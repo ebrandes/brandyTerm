@@ -1,10 +1,9 @@
 /* Markdown in chat bubbles (Rich.tsx). Dark theme, tokens from styles.css :root. */
 .rich {
-  --md-gap: 10px;
-  --md-mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
-  max-width: 70ch;
+  --md-gap: 14px;
+  max-width: 76ch; /* ch of a monospace is narrower: this keeps the old column width */
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.75;
   color: var(--md-text);
   overflow-wrap: break-word;
 }
@@ -18,14 +17,14 @@
 .rich blockquote,
 .rich .table-wrap { margin: 0 0 var(--md-gap); }
 
-/* Headings: discreet, they label sections rather than shout */
+/* Headings: a clear step above the text, with air above so each section reads apart */
 .rich h1,
 .rich h2,
 .rich h3,
-.rich h4 { margin: 18px 0 6px; line-height: 1.35; font-weight: 650; color: var(--text); letter-spacing: -.005em; }
-.rich h1 { font-size: 16px; }
-.rich h2 { font-size: 15px; }
-.rich h3 { font-size: 14px; color: var(--md-h3); }
+.rich h4 { margin: 26px 0 10px; line-height: 1.4; font-weight: 700; color: var(--text); letter-spacing: -.005em; }
+.rich h1 { font-size: 19px; }
+.rich h2 { font-size: 17.5px; }
+.rich h3 { font-size: 16px; }
 .rich h4 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .rich h1 + *,
 .rich h2 + *,
@@ -34,30 +33,36 @@
 
 /* Lists: indented, markers in the accent tone, nested lists tighter */
 .rich ul,
-.rich ol { padding-left: 1.5em; }
+.rich ol { padding-left: 2em; }
 .rich ul { list-style: disc; }
 .rich ul ul { list-style: circle; }
-.rich li { margin: 0; padding-left: .2em; }
-.rich li + li { margin-top: 4px; }
+.rich li { margin: 0; padding-left: .35em; }
+.rich li + li { margin-top: 8px; }
 .rich li::marker { color: var(--md-marker); }
 .rich ol > li::marker { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .92em; }
 .rich li > ul,
-.rich li > ol { margin: 4px 0 0; }
-.rich li > p { margin: 0 0 6px; }
+.rich li > ol { margin: 8px 0 0; }
+.rich li > p { margin: 0 0 8px; }
 .rich li > p:last-child { margin-bottom: 0; }
+/* a line that introduces a list stays close to it */
+.rich p:has(+ ul),
+.rich p:has(+ ol) { margin-bottom: 8px; }
 .rich li:has(> input[type='checkbox']) { list-style: none; margin-left: -1.3em; }
 .rich input[type='checkbox'] { margin: 0 6px 0 0; vertical-align: -1px; accent-color: var(--accent); }
 
 /* Inline text */
-.rich strong { color: var(--md-strong); font-weight: 650; }
+.rich strong { color: var(--md-strong); font-weight: 700; }
+/* "**Falta:**" and the like (rich-base.tsx): tinted, so the eye finds each section */
+.rich strong.md-label { color: color-mix(in srgb, var(--accent) 60%, var(--text)); }
 .rich em { color: var(--md-em); }
 .rich del { color: var(--muted); }
 .rich a { color: var(--md-link); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--md-link) 35%, transparent); }
 .rich a:hover { color: var(--md-link-hover); border-bottom-color: var(--md-link-hover); }
 .rich :not(pre) > code {
-  font-family: var(--md-mono);
-  font-size: .875em;
-  padding: 1px 5px;
+  font-family: var(--mono);
+  font-size: .9em;
+  padding: 2px 6px;
+  margin: 0 1px;
   border-radius: 5px;
   background: var(--card-hi);
   border: 1px solid var(--line);
@@ -90,10 +95,11 @@
 .rich th { background: var(--md-th-bg); font-weight: 600; color: var(--text); white-space: nowrap; }
 .rich tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--overlay) 1.5%, transparent); }
 
-.msg-error .rich { color: var(--red-text); }
+.msg-error .rich,
+.msg-error .rich strong.md-label { color: var(--red-text); }
 
 /* Fenced code blocks (CodeBlock.tsx) */
-.code-block { margin: 4px 0 var(--md-gap, 10px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--code-bg); }
+.code-block { margin: 6px 0 var(--md-gap, 14px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--code-bg); }
 .rich > .code-block:last-child { margin-bottom: 0; }
 .code-head { display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); background: var(--code-head-bg); font-size: 11.5px; color: var(--muted); }
 .code-head span { margin-right: auto; text-transform: lowercase; letter-spacing: .03em; }
@@ -104,11 +110,11 @@
 .code-head button.code-run:hover { background: color-mix(in srgb, var(--green) 14%, transparent); }
 .code-block pre {
   margin: 0;
-  padding: 11px 14px;
+  padding: 14px 16px;
   overflow-x: auto;
-  font-family: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
   color: var(--code-text);
   white-space: pre;
   overflow-wrap: normal;
