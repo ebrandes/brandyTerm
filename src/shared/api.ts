@@ -82,6 +82,8 @@ export interface BrandyApi {
   cancelCoordinator(args: { projectId: string }): Promise<void>
   /** stops the turn in progress and starts another in the same session with the queued messages (with none: resume) */
   interruptThread(args: { projectId: string; threadId: string }): Promise<void>
+  /** "Interromper e retomar depois": stops a running thread and puts it back in line until memory frees */
+  parkThread(args: { projectId: string; threadId: string }): Promise<void>
   /** answer the tool approval card of a running thread */
   approveTool(args: { projectId: string; threadId: string; id: string; decision: ApprovalDecision }): Promise<void>
   /** full report of a done thread, posted in the main chat */

@@ -171,6 +171,8 @@ export interface Thread {
   after?: { id: string; title: string }
   /** queued: why the last pump did not start it */
   wait?: WaitReason
+  /** queued: the user paused it to free memory ("Interromper e retomar depois"); it resumes in its session */
+  parked?: boolean
   tier?: Tier
   /** `pesado+`: a `pesado` thread that failed was replaced by this one */
   boost?: boolean

@@ -83,6 +83,7 @@ export function createRoutedApi(
     cancelThread: a => via('thread:cancel', a, x => local.cancelThread(x)),
     cancelCoordinator: a => via('coordinator:cancel', a, x => local.cancelCoordinator(x)),
     interruptThread: a => via('thread:interrupt', a, x => local.interruptThread(x)),
+    parkThread: a => via('thread:park', a, x => local.parkThread(x)),
     approveTool: a => via('thread:approve', a, x => local.approveTool(x)),
     reportThread: a => via('thread:report', a, x => local.reportThread(x)),
     resolveThread: a => via('thread:resolve', a, x => local.resolveThread(x)),

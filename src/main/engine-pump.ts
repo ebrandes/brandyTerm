@@ -3,6 +3,7 @@ import type { RunHandle } from './adapters/types.ts'
 import { pumpThreads, runningCount } from './thread-pump.ts'
 import type { MemoryGate } from './memory-gate.ts'
 import { firstPrompt } from './phases.ts'
+import { resumeParked } from './thread-park.ts'
 import { blockedBy, wakeIdle } from './thread-peer.ts'
 import { holdAll } from './message-queue.ts'
 import { maybeSynthesize } from './synthesis.ts'
@@ -45,7 +46,8 @@ export function pumpProject(host: EnginePumpHost, p: Project): void {
     {
       handles: host.handles,
       admit,
-      start: (q, t) => host.startThread(q, t, firstPrompt(q, t), false, t.attachments),
+      // a thread the user parked goes on in its session; any other starts from its first prompt
+      start: (q, t) => (t.parked ? resumeParked(host, q, t) : host.startThread(q, t, firstPrompt(q, t), false, t.attachments)),
       started,
       fail: (q, text, t) => void q.messages.push(host.msg('system', text, t ? { threads: [t.id] } : undefined)),
       touch: () => host.touch(),
@@ -64,6 +66,7 @@ export function pumpProject(host: EnginePumpHost, p: Project): void {
 export function cancelThreadRun(host: EnginePumpHost & Parameters<typeof maybeSynthesize>[0], p: Project, t: Thread): void {
   t.state = 'cancelled'
   t.note = 'Cancelado'
+  t.parked = undefined
   t.watch = undefined
   host.approvals.drop(t)
   host.handles.get(t.id)?.cancel()

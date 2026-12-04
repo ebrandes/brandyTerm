@@ -1,8 +1,10 @@
-import type { AppState, Project } from '../shared/types.ts'
+import type { AppState, Message, Project } from '../shared/types.ts'
+import type { MemoryView } from '../shared/memory-admit.ts'
 import type { RunHandle } from './adapters/types.ts'
 import { MemoryGate } from './memory-gate.ts'
 import { createMemoryProbe, type MemoryProbe } from './memory-probe.ts'
 import { runningCount } from './thread-pump.ts'
+import { MANAGER_HEAD } from './thread-manager.ts'
 
 /** What the memory gate needs from the engine. */
 export interface GateHost {
@@ -10,6 +12,8 @@ export interface GateHost {
   handles: Map<string, RunHandle>
   pump(p: Project): void
   emit(event: 'change'): boolean
+  msg(author: Message['author'], text: string, extra?: Partial<Message>): Message
+  touch(): void
 }
 
 export interface GateOptions {
@@ -24,19 +28,41 @@ const live = (projects: Project[]): boolean => projects.some((p) => p.threads.so
 
 /** The engine's gate: one for the whole machine, so every project's threads count together. */
 export function createThreadGate(host: GateHost, o: GateOptions): MemoryGate {
+  // one warning per critical spell: a sample that cannot read memory does not end the spell
+  let warned = false
   const gate: MemoryGate = new MemoryGate({
     probe: o.probe ?? createMemoryProbe(),
     reservePct: o.reservePct,
     now: o.now,
     onChange: () => {
+      const level = gate.view().level
+      if (level === 'ok' || level === 'tight') warned = false
       showMemory(host, gate)
       host.emit('change')
     },
-    onCritical: () => {},
+    onCritical: (heaviest) => {
+      if (!warned) warned = warnCritical(host, gate.view(), heaviest)
+    },
     repumpAll: () => pumpAll(host),
     running: () => runningCount(host.handles, host.state.projects)
   })
   return gate
+}
+
+/**
+ * The manager's warning, whatever its setting: in the chat of the heaviest thread's project, pointing
+ * to the button that parks it. Only the user parks a thread.
+ */
+function warnCritical(host: GateHost, view: MemoryView, heaviest: { threadId: string; mb: number }): boolean {
+  const p = host.state.projects.find((x) => x.threads.some((t) => t.id === heaviest.threadId))
+  const t = p?.threads.find((x) => x.id === heaviest.threadId)
+  if (!p || !t || !view.totalMB) return false
+  const free = Math.round((view.availableMB / view.totalMB) * 100)
+  const gb = (heaviest.mb / 1024).toFixed(1).replace('.', ',')
+  const text = `Memória crítica (${free}% livre). A thread “${t.title}” usa ${gb} GB. Para aliviar, use “Interromper e retomar depois” no indicador de memória.`
+  p.messages.push(host.msg('system', `${MANAGER_HEAD}\n${text}`, { threads: [t.id] }))
+  host.touch()
+  return true
 }
 
 /** after every change: sample while a thread is queued or running, and show what was read */

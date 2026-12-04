@@ -21,3 +21,15 @@ test('restoreProjects clears a report that was running when the app closed', () 
   assert.ok(!t.reporting)
   assert.equal(t.state, 'done')
 })
+
+test('restoreProjects ends a pause to free memory and drops the reasons a thread waited', () => {
+  const thread = (extra: Partial<Thread>) => ({ todos: [], steps: [], messages: [], ...extra }) as unknown as Thread
+  const parked = thread({ state: 'queued', parked: true, wait: 'memory' })
+  const waiting = thread({ state: 'queued', wait: 'warming' })
+  const stale = thread({ state: 'done', wait: 'memory' })
+  const p = saved({ threads: [parked, waiting, stale] })
+  restoreProjects([p])
+  assert.deepEqual([parked.state, parked.parked, parked.wait], ['interrupted', undefined, undefined])
+  assert.deepEqual([waiting.state, waiting.wait], ['interrupted', undefined])
+  assert.equal(stale.wait, undefined)
+})

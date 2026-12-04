@@ -29,6 +29,8 @@ function setup(projects = [proj('A', [th('a1'), th('a2')]), proj('B', [th('b1'),
     handles,
     emit: () => (changes++, true),
     pump: (p: Project) => pumpProject(pumpHost, p),
+    msg: (author: Message['author'], text: string, extra?: Partial<Message>) => ({ id: text, author, time: '', text, ...extra }) as Message,
+    touch: () => syncMemory(host, host.gate),
     gate: undefined as unknown as MemoryGate
   }
   const pumpHost: EnginePumpHost = {
@@ -149,6 +151,51 @@ test('a user message resumes a concluded thread at once, and the gate tracks it 
     s.host.pump(p)
     assert.deepEqual(s.started, ['d'])
     assert.equal(s.wait('q'), 'warming')
+  } finally {
+    s.host.gate.setLive(false)
+  }
+})
+
+/** a1 (3 GB) and b1 (1 GB) running and measured, with the memory read at `availableMB` of 16 GB */
+async function measured(availableMB: number) {
+  const s = setup([proj('A', [th('a1', 'running')]), proj('B', [th('b1', 'running')])])
+  const procs = [{ pid: 11, ppid: 1, rssKB: 3 * GB * 1024 }, { pid: 22, ppid: 1, rssKB: GB * 1024 }]
+  s.clock.reading = { totalMB: 16 * GB, availableMB, procs }
+  s.host.gate.started('a1', () => 11)
+  s.host.gate.started('b1', () => 22)
+  await s.host.gate.sample()
+  const warnings = () => s.host.state.projects.flatMap((p) => p.messages.map((m) => `${p.id}: ${m.text}`))
+  return { ...s, procs, warnings }
+}
+
+test('memory turning critical: the manager points to the heaviest thread, in its project, and parks nothing', async () => {
+  const s = await measured(GB)
+  try {
+    assert.deepEqual(s.warnings(), [
+      'A: [Mensagem do gerente de threads]\nMemória crítica (6% livre). A thread “a1” usa 3,0 GB. Para aliviar, use “Interromper e retomar depois” no indicador de memória.'
+    ])
+    assert.deepEqual(s.host.state.projects[0].messages[0].threads, ['a1'])
+    assert.deepEqual(s.host.state.projects.flatMap((p) => p.threads.map((t) => t.state)), ['running', 'running'])
+  } finally {
+    s.host.gate.setLive(false)
+  }
+})
+
+test('one warning per critical spell: an unreadable sample does not end it, getting back to ok does', async () => {
+  const s = await measured(GB)
+  try {
+    await s.host.gate.sample()
+    const reading = s.clock.reading
+    s.clock.reading = null
+    await s.host.gate.sample()
+    s.clock.reading = reading
+    await s.host.gate.sample()
+    assert.equal(s.warnings().length, 1)
+    s.clock.reading = { totalMB: 16 * GB, availableMB: 8 * GB, procs: s.procs }
+    await s.host.gate.sample()
+    s.clock.reading = reading
+    await s.host.gate.sample()
+    assert.equal(s.warnings().length, 2)
   } finally {
     s.host.gate.setLive(false)
   }
