@@ -12,6 +12,7 @@ import { RemoteOpenPath } from './RemoteOpenPath'
 import { api } from '../api'
 import { report } from '../notice'
 import { remoteLabel } from '../side-summary'
+import { remoteFailed } from '../drawer-attention'
 import { SideSection } from './SideSection'
 import './machine.css'
 import './remote-panel.css'
@@ -38,7 +39,7 @@ function useRemoteStatus(enabled: boolean, port: number): RemoteStatus {
 export function RemotePanel({ machine, settings }: { machine?: MachineInfo; settings?: AppSettings }) {
   const remote = { ...DEFAULT_REMOTE, ...settings?.remote }
   const status = useRemoteStatus(remote.enabled, remote.port)
-  const failed = remote.enabled && status.state === 'failed'
+  const failed = remoteFailed(remote.enabled, status)
   const dot = failed ? 'dot-err' : remote.enabled && status.state === 'on' ? 'dot-ok' : 'dot-off'
   const label = remoteLabel(remote.enabled, status.state)
   // off and on need no word (the switch and the green dot say it); anything else is spelled out
@@ -60,9 +61,9 @@ export function RemotePanel({ machine, settings }: { machine?: MachineInfo; sett
     />
   )
   return (
-    <SideSection id="remote" title="Acesso remoto" summary={summary} hint={failed ? portFailed(status.port) : `Acesso remoto: ${label}`} actions={power}>
+    <SideSection id="remote" title="Acesso remoto" summary={summary} hint={failed && status.state === 'failed' ? portFailed(status.port) : `Acesso remoto: ${label}`} actions={power}>
       <div className="rp-body">
-        {failed && <p className="rp-error">{failedText(status.port, status.error)}</p>}
+        {failed && status.state === 'failed' && <p className="rp-error">{failedText(status.port, status.error)}</p>}
         <RemoteMachineName machine={machine} />
         <RemotePairing />
         <RemoteNetwork />

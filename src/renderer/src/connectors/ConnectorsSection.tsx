@@ -16,6 +16,7 @@ import { LogsModal } from './LogsModal'
 import { onlyElsewhere } from './elsewhere'
 import { goneTerminals } from './login-terminals'
 import { useHostConnectors } from './useHostConnectors'
+import { hasPendingLogin } from '../drawer-attention'
 import './connectors.css'
 
 interface Props {
@@ -64,7 +65,7 @@ export function ConnectorsSection({ state, projects, viewing, active }: Props) {
   )
   return (
     <>
-      <SideSection id="connectors" title="Conectores" summary={list.length} hint={plural(list.length, 'conector', 'conectores')} tools={tools} forceOpen={logins.length > 0}>
+      <SideSection id="connectors" title="Conectores" summary={list.length} hint={plural(list.length, 'conector', 'conectores')} tools={tools} forceOpen={hasPendingLogin(state)}>
         {state?.fault && <p className="conn-error" role="alert">{state.fault}</p>}
         {list.length === 0 && !state?.fault && <p className="conn-hint">Nenhum conector.</p>}
         {logins.map((l) => <LoginCard key={l.connectorId} login={l} remote={false} />)}

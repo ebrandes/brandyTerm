@@ -43,6 +43,12 @@ function ageText(checkedAt: string | undefined, nowMs: number): string | undefin
   return hours < 48 ? `lido há ${hours} h` : `lido há ${Math.floor(hours / 24)} dias`
 }
 
+/** Why an account row is flagged, if it is: a stored error or an active limit. */
+export function accountFlag(a: Pick<ClaudeAccount, 'error' | 'limitedUntil'>, nowMs: number): 'erro' | 'limite' | undefined {
+  if (a.error) return 'erro'
+  return (a.limitedUntil ?? 0) > nowMs / 1000 ? 'limite' : undefined
+}
+
 export function accountView(a: ClaudeAccount, all: ClaudeAccount[], nowMs: number): AccountView {
   const now = nowMs / 1000
   const five = liveWindow(a.fiveHour, now)
@@ -66,7 +72,7 @@ export function accountView(a: ClaudeAccount, all: ClaudeAccount[], nowMs: numbe
   }
   const twin = seven && seven.utilization > 0 ? all.find(sameWeek)?.label : undefined
 
-  const flag = a.error ? 'erro' : limited ? 'limite' : undefined
+  const flag = accountFlag(a, nowMs)
   return { lines, week: seven ? pct(seven) : undefined, limited, flag, age: read ? ageText(a.checkedAt, nowMs) : undefined, twin }
 }
 
