@@ -45,7 +45,8 @@ function status(t: Thread, health?: RunHealth): { label: string; tone: Tone } {
   if (health?.state === 'ativo-quieto')
     return { label: `Rodando há ${Math.floor((health.toolSecs ?? health.silentSecs) / 60)} min · processo ativo`, tone: 'run' }
   if (health?.state === 'longo') return { label: `Comando longo · ${Math.floor(health.toolSecs! / 60)} min`, tone: 'run' }
-  if (t.state === 'done' && t.pending) return { label: 'Pendente', tone: 'wait' }
+  if (t.state === 'done' && t.pending) return { label: 'Precisa de você', tone: 'wait' }
+  if (t.state === 'done' && t.review) return { label: 'Concluída · conferir', tone: 'done' }
   return STATE[t.state]
 }
 
@@ -204,6 +205,8 @@ function Card({ t, project, selected, onSelect, onCancel }: Props) {
       )}
       {t.approval && <p className="tcard-alert">Esperando você permitir: <PathText text={t.approval.summary} projectId={linkRoot(project)} /></p>}
       {t.pending && !open && <p className="tcard-pending">Falta: <PathText text={t.pending} projectId={linkRoot(project)} /></p>}
+      {t.kept && t.pending && !open && <p className="tcard-pending">Coordenador manteve aberta: <PathText text={t.kept} projectId={linkRoot(project)} /></p>}
+      {t.review && !t.pending && !open && <p className="tcard-pending">Conferir: <PathText text={t.review} projectId={linkRoot(project)} /></p>}
       {text && <Summary text={text} root={linkRoot(project)} />}
     </article>
   )

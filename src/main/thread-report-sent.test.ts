@@ -13,7 +13,7 @@ function setup(t: Thread = thread({ summary: 'feito' })) {
   const reporter = new ThreadReporter(f.host)
   const p = Object.assign(project(t), { synthesized: [] as string[], threads: [t], coordinator: {} })
   const jobs: (() => Promise<void>)[] = []
-  const state = { coordinator: { plan: { reply: 'síntese', memory: [] } } as unknown }
+  const state = { coordinator: { plan: { reply: 'síntese', memory: [], close: [], keep: [] } } as unknown }
   const engine = {
     state: { projects: [p] },
     reporter,
@@ -63,7 +63,7 @@ test('a click that cannot start throws instead of doing nothing', () => {
 })
 
 test('synthesis: sending while the coordinator writes, sent after, and a click adds nothing', async () => {
-  for (const coordinator of [{ plan: { reply: 'síntese', memory: [] } }, { error: 'caiu' }]) {
+  for (const coordinator of [{ plan: { reply: 'síntese', memory: [], close: [], keep: [] } }, { error: 'caiu' }]) {
     const s = setup()
     s.state.coordinator = coordinator
     maybeSynthesize(s.engine, s.p, 'r1')

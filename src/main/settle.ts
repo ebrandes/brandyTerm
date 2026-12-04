@@ -4,7 +4,7 @@ import { pendingDecision } from '../shared/ask-detect.ts'
 import { contextFailure, contextFailText, type ContextFailure } from '../shared/context-fail.ts'
 import type { Message, Thread } from '../shared/types.ts'
 import type { AgentEvent } from './adapters/types.ts'
-import { extractPending, extractQuestion, extractSummary } from './coordinator.ts'
+import { extractPending, extractReview, extractQuestion, extractSummary } from './coordinator.ts'
 import { nextQueued } from './message-queue.ts'
 import { halfway, leftRunning, stoppedHalfway } from './settle-halfway.ts'
 import { buildHandoff } from './thread-handoff.ts'
@@ -65,6 +65,7 @@ export function settleThread(t: Thread, done: Extract<AgentEvent, { kind: 'done'
   // auto-resolve: nothing left to do closes the thread; anything pending keeps it open
   t.pending = pending ?? leftRunning(done)
   t.resolved = !t.pending
+  t.review = extractReview(done.text)
   return undefined
 }
 

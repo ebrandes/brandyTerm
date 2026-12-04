@@ -34,6 +34,7 @@ export function concludeThread(host: ConcludeHost, p: Project, t: Thread, decisi
     t.summary ??= decision ? [lastSummary(t), decision].filter(Boolean).join(' · ') : CLOSED_NOTE
   }
   t.pending = undefined
+  t.kept = undefined
   t.resolved = true
   // messages other threads left for after its answer would wake it again: they wait for the user
   holdAll(t)

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { threadLine } from './thread-status.ts'
+import { applyClosings } from './thread-close.ts'
 import { COORDINATOR_RULES } from './coordinator-rules.ts'
 import type { Thread } from '../shared/types.ts'
 
@@ -91,4 +92,12 @@ test('the fixed rules tell the coordinator how to report each thread and how to 
   for (const label of ['**Fazendo agora:**', '**Já mudou:**', '**A seguir:**', '**Falta ou precisa de você:**']) assert.ok(rules.includes(label), label)
   assert.match(rules, /para cada thread[\s\S]*sem jargão interno/)
   assert.match(rules, /pergunta[\s\S]*qual thread[\s\S]*objetivo[\s\S]*por que[\s\S]*recomendada primeiro/)
+})
+
+test('a thread closed by the coordinator says it can be reopened and shows what to check', () => {
+  const t = thread('done', { pending: 'falta revisar', resolved: false })
+  applyClosings([t], { close: [{ threadTitle: 'Pagamento', text: 'conferir o volume' }], keep: [] })
+  const l = threadLine(t, NOW)
+  assert.match(l, /pode reabrir com forward/)
+  assert.match(l, /conferir: conferir o volume/)
 })

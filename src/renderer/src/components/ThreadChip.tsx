@@ -16,7 +16,7 @@ function Icon({ t }: { t: Thread }) {
 export function ThreadChip({ t, onOpen }: { t: Thread; onOpen: (id: string) => void }) {
   const st = threadStatus(t)
   return (
-    <button className="thread-chip" onClick={() => onOpen(t.id)} title={t.pending ? `Pendente: ${t.pending}` : t.retired ? t.note : t.objective}>
+    <button className="thread-chip" onClick={() => onOpen(t.id)} title={t.pending ? `Precisa de você: ${t.pending}` : t.retired ? t.note : t.objective}>
       <AgentBadge agent={t.agent} size="sm" />
       <span className="thread-chip-title">{t.title}</span>
       <span className={`thread-chip-state ${st.cls}`}>

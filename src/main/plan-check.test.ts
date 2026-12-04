@@ -4,7 +4,7 @@ import { confirmsProposal, hasAction, promisesAction, unbacked } from './plan-ch
 import { synthesisText } from './synthesis.ts'
 import type { Plan } from './coordinator.ts'
 
-const empty = (reply: string): Plan => ({ reply, tasks: [], answers: [], ask: [], resume: [], forward: [], memory: [] })
+const empty = (reply: string): Plan => ({ reply, tasks: [], answers: [], ask: [], resume: [], forward: [], close: [], keep: [], memory: [] })
 
 const PROMISES = [
   '**Próximo passo:** assim que as duas threads entregarem, eu abro a montagem da demo de ~2 min para você validar.',

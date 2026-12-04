@@ -44,7 +44,7 @@ const REPORT_LINES =
   'ONDE: … (arquivos principais)\n' +
   'VERIFICADO: … (ou "não verificado")\n' +
   'FALTA: …\n' +
-  'PRECISA DE VOCÊ: … (aprovar, testar, decidir)\n' +
+  'PRECISA DE VOCÊ: … (aprovar, decidir)\n' +
   'PRÓXIMO PASSO: …\n' +
   'DECIDIDO: … (vale daqui em diante)\n' +
   NO_CHANGES

@@ -8,7 +8,7 @@ export function threadStatus(t: Thread): { label: string; cls: string } {
   if (t.state === 'running') return { label: 'rodando', cls: 'st-running' }
   if (t.state === 'queued') return { label: queuedLabel(t), cls: 'st-queued' }
   if (t.state === 'waiting') return { label: 'aguardando você', cls: 'st-waiting' }
-  if (t.state === 'done') return t.pending ? { label: 'pendente', cls: 'st-waiting' } : { label: 'resolvida', cls: 'st-done' }
+  if (t.state === 'done') return t.pending ? { label: 'precisa de você', cls: 'st-waiting' } : { label: 'resolvida', cls: 'st-done' }
   if (t.state === 'cancelled') return { label: 'cancelada', cls: 'st-queued' }
   if (t.state === 'interrupted') return { label: 'interrompida', cls: 'st-failed' }
   return { label: 'falhou', cls: 'st-failed' }

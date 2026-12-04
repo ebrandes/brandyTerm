@@ -22,11 +22,9 @@ export function Overview(props: Props) {
   const count = (s: Thread['state']) => project.threads.filter((t) => t.state === s).length
   const parts: string[] = []
   if (count('running')) parts.push(`${count('running')} em execução`)
-  const asking = project.threads.filter((t) => t.state === 'waiting' || t.approval).length
-  if (asking) parts.push(`${asking} aguardando você`)
+  const needsYou = project.threads.filter((t) => t.state === 'waiting' || t.approval || (t.state === 'done' && t.pending)).length
+  if (needsYou) parts.push(`${needsYou} ${needsYou === 1 ? 'precisa' : 'precisam'} de você`)
   if (count('queued')) parts.push(`${count('queued')} em fila`)
-  const pending = project.threads.filter((t) => t.state === 'done' && t.pending).length
-  if (pending) parts.push(`${pending} ${pending === 1 ? 'pendente' : 'pendentes'}`)
   const resolvedCount = project.threads.filter((t) => t.state === 'done' && !t.pending).length
   if (resolvedCount) parts.push(`${resolvedCount} ${resolvedCount === 1 ? 'resolvida' : 'resolvidas'}`)
   const threads = [...project.threads].reverse()

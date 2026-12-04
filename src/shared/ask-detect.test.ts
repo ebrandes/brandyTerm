@@ -82,3 +82,8 @@ test('a summary without an open decision is left alone', () => {
   for (const s of ['nada', 'usar SQLite', 'o usuário escolheu a opção (b)', 'aguardando a resposta do servidor', 'testar no Windows', 'o usuário vai poder escolher o tema nas preferências'])
     assert.equal(pendingDecision(s), undefined, s)
 })
+
+test('the user having to validate is not an open decision', () => {
+  assert.equal(pendingDecision('o usuário precisa validar no app'), undefined)
+  assert.ok(pendingDecision('aguardando sua decisão'))
+})

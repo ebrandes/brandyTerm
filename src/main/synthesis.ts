@@ -9,6 +9,7 @@ import { stableBlock } from './memory.ts'
 import { holdStable, remember, rotateSession, stableChanged } from './coordinator-memory.ts'
 import { threadSummary } from './summary-parts.ts'
 import { CANCELLED } from './coordinator-cancel.ts'
+import { applyClosings } from './thread-close.ts'
 
 const TERMINAL = new Set(['done', 'failed', 'cancelled', 'interrupted'])
 
@@ -59,7 +60,8 @@ export function maybeSynthesize(engine: Engine, p: Project, requestId: string): 
         if (!cancelled) engine.fail(p, `O coordenador falhou na síntese. ${res.error}`)
         return
       }
-      const message = engine.msg('coordinator', synthesisText(res.plan.reply), { summaries })
+      const notes = applyClosings(group, res.plan, sending.sameTurn())
+      const message = engine.msg('coordinator', withNotes(synthesisText(res.plan.reply), notes), { summaries })
       p.messages.push(message)
       sending.sent(message)
       remember(engine, p, res.plan.memory)
@@ -76,6 +78,7 @@ function trackSending(engine: Engine, threads: Thread[]) {
   if (threads.length) engine.touch()
   const sameTurn = () => turns.filter((x) => x.t.runAt === x.runAt).map((x) => x.t)
   return {
+    sameTurn,
     sent(message: Message): void {
       for (const t of sameTurn()) markSent(t, message.time)
     },

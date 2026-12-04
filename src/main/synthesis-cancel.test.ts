@@ -25,3 +25,24 @@ test('a cancelled synthesis posts the thread results without reporting a failure
   assert.equal(errors.length, 0)
   assert.equal(t.reporting, undefined)
 })
+
+test('a close from the synthesis resolves the pending thread', async () => {
+  const t = { id: 't', requestId: 'r', title: 'Revisar vozes', objective: 'x', state: 'done', pending: 'falta conferir', summary: 'feito', agent: 'claude', messages: [] } as unknown as Thread
+  const p = { id: 'p', name: 'Demo', threads: [t], processes: [], messages: [] as Message[], synthesized: [], coordinator: { usage: {}, turns: 0 } } as unknown as Project
+  let job: Promise<void> | undefined
+  const plan = { reply: 'Pronto.', tasks: [], answers: [], ask: [], resume: [], forward: [], close: [{ threadTitle: 'Revisar vozes', text: 'conferir o volume' }], keep: [], memory: [] }
+  const engine = {
+    enqueue: (_p: Project, run: () => Promise<void>) => void (job = run()),
+    coordAgent: () => undefined,
+    askCoordinator: async () => ({ plan }),
+    msg: (author: Message['author'], text: string, extra?: Partial<Message>) => ({ id: 'm', author, time: new Date().toISOString(), text, ...extra }),
+    fail: () => {},
+    touch: () => {},
+    reporter: { writing: () => false }
+  } as unknown as Engine
+  maybeSynthesize(engine, p, 'r')
+  await job
+  assert.equal(t.resolved, true)
+  assert.equal(t.pending, undefined)
+  assert.equal(t.review, 'conferir o volume')
+})
