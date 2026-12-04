@@ -77,7 +77,7 @@ export function extractQuestions(text: string): AskQuestion[] {
   return found.slice(0, MAX_QUESTIONS)
 }
 
-const ACT = '(?:escolher|decidir|definir|confirmar|aprovar|responder|validar)'
+const ACT = '(?:escolher|decidir|definir|confirmar|aprovar|responder)'
 const DECISION = '(?:decis[ãa]o|resposta|escolha|confirma[çc][ãa]o|aprova[çc][ãa]o)'
 const PENDING = [
   `(?:o )?usu[áa]rio (?:ainda )?(?:vai|precisa|deve|tem (?:que|de)|ter[áa] (?:que|de)) (?:ainda )?${ACT}`,

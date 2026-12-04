@@ -137,8 +137,9 @@ function Attention({ t, projectId, onOpenThread }: AttentionProps) {
     return (
       <div className="attn pending">
         <div className="attn-head">
-          <CircleDot size={14} /> Pendente: {t.pending}
+          <CircleDot size={14} /> Precisa de você: {t.pending}
         </div>
+        {t.kept && <p className="attn-hint">Coordenador manteve aberta: {t.kept}</p>}
         <p className="attn-hint">Responda aqui para a thread continuar, ou feche se já resolveu.</p>
         <div className="attn-actions">
           <button onClick={() => void api.resolveThread({ projectId, threadId: t.id })}>

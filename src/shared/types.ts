@@ -208,6 +208,10 @@ export interface Thread {
   summary?: string
   /** what the thread says is still open (its PENDENTE: line); a done thread without it is resolved */
   pending?: string
+  /** what the user may want to check (its CONFERIR: line); does not hold the thread open */
+  review?: string
+  /** why the coordinator kept a pending thread open (set when it decides to keep it) */
+  kept?: string
   /** auto-resolved: done with nothing pending, folded away in the overview */
   resolved?: boolean
   /** set while the run waits for the user to allow a tool call */

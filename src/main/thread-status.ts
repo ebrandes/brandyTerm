@@ -1,5 +1,6 @@
 // How each thread is listed in the coordinator's prompt: what it is for, what it is doing now,
 // what already changed, what comes next and what is missing or the user's to do. No model call.
+import { COORDINATOR_CLOSED_NOTE } from './thread-close.ts'
 import { AGENT_NAMES, type Thread, type Todo } from '../shared/types.ts'
 import { isAlert } from '../shared/thread-watch.ts'
 import type { AskQuestion } from '../shared/ask-types.ts'
@@ -66,8 +67,10 @@ function doneFields(t: Thread): string {
     part('já mudou', cut(t.summary ?? t.note)),
     part('a seguir', labelled(last.split('\n'), 'Próximo passo') ?? ''),
     part('falta', cut(t.pending ?? answerParts(last).missing)),
+    part('conferir', cut(t.review)),
+    part('situação', t.resolved && t.note === COORDINATOR_CLOSED_NOTE ? 'fechada pelo coordenador, pode reabrir com forward' : ''),
     // once the user answered or approved, the action is no longer theirs to take
-    part('precisa de você', t.askClosed ? '' : (answerParts(last).needsYou ?? ''))
+    part('precisa de você', t.askClosed || t.resolved ? '' : (answerParts(last).needsYou ?? ''))
   ].join('')
 }
 

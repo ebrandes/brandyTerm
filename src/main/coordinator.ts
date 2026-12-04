@@ -40,6 +40,10 @@ export interface Plan {
   resume: Answer[]
   /** what completes or corrects a request that already has a thread, instead of a new task */
   forward: Answer[]
+  /** pending threads the synthesis judged done: text = what the user may check */
+  close: Answer[]
+  /** pending threads the synthesis judged to really need the user: text = why */
+  keep: Answer[]
   /** notes for the project memory */
   memory: MemoryNote[]
   /** the answer was not the JSON asked for: nothing in it can run */
@@ -64,6 +68,8 @@ export const PLAN_SCHEMA = {
     ask: REPLY_LIST,
     resume: REPLY_LIST,
     forward: REPLY_LIST,
+    close: REPLY_LIST,
+    keep: REPLY_LIST,
     tasks: {
       type: 'array',
       maxItems: 3,
@@ -146,12 +152,19 @@ const TAIL_CHARS = 1500
 const excerpt = (text: string): string =>
   text.length > HEAD_CHARS + TAIL_CHARS ? `${text.slice(0, HEAD_CHARS)}\n[…]\n${text.slice(-TAIL_CHARS)}` : text
 
+const CLOSE_KEEP_RULE = `Para cada thread marcada PENDENTE, decida e liste pelo título exato, no formato "close": [{"threadTitle","text"}], "keep": [{"threadTitle","text"}]: em "close" se o que falta é só revisão, teste ou conferência, ou não bloqueia de verdade (text = o que vale conferir, curto); em "keep" se precisa mesmo do usuário (pergunta, decisão, acesso, bloqueio; text = o motivo, curto).`
+
 export function buildSynthesisPrompt(done: Thread[], root?: string | null, stable = true): string {
-  const body = done
-    .map((t) => `### ${t.title} (${AGENT_NAMES[t.agent]}, ${t.state === 'interrupted' ? 'PAROU NO MEIO, pode ser retomada' : t.state}${t.pending ? `, PENDENTE: ${t.pending}` : t.resolved ? ', resolvida' : ''})\n${excerpt(t.messages.at(-1)?.text ?? t.summary ?? '(sem resultado)')}`)
-    .join('\n\n')
-  return `As threads do pedido terminaram. Em "reply", escreva para quem só vai ler o coordenador: o desfecho numa frase e itens, só os que tiverem conteúdo: **O que mudou:**, **Onde:**, **Verificado:** (ou "não verificado"), **Falta:**, **Precisa de você:** (aprovar, testar), **Próximo passo:** (o que pedir). Linguagem clara, sem jargão interno, IDs ou processo; não repita as threads. Se uma falhou, o resultado é parcial. tasks=[]. Somente JSON.
-Esta síntese não executa nada: não diga que abriu ou delegou algo, nem prometa abrir.
+  const line = (t: Thread): string => {
+    const state = t.state === 'interrupted' ? 'PAROU NO MEIO, pode ser retomada' : t.state
+    const mark = t.pending ? `, PENDENTE: ${t.pending}` : t.resolved ? ', resolvida' : ''
+    const review = t.review ? `, CONFERIR: ${t.review}` : ''
+    return `### ${t.title} (${AGENT_NAMES[t.agent]}, ${state}${mark}${review})\n${excerpt(t.messages.at(-1)?.text ?? t.summary ?? '(sem resultado)')}`
+  }
+  const body = done.map(line).join('\n\n')
+  const decide = done.some((t) => t.pending) ? `\n${CLOSE_KEEP_RULE}` : ''
+  return `As threads do pedido terminaram. Em "reply", escreva para quem só vai ler o coordenador: o desfecho numa frase e itens, só os que tiverem conteúdo: **O que mudou:**, **Onde:**, **Verificado:** (ou "não verificado"), **Falta:**, **Precisa de você:** (aprovar; só o que bloqueia), **Próximo passo:** (o que pedir). Linguagem clara, sem jargão interno, IDs ou processo; não repita as threads. Se uma falhou, o resultado é parcial. tasks=[]. Somente JSON.
+Esta síntese não executa nada: não diga que abriu ou delegou algo, nem prometa abrir.${decide}
 ${REPLY_FORMAT}
 Atualize a memória do projeto em "memory" com o que estas threads descobriram ou decidiram.
 ${MEMORY_RULES}
@@ -189,7 +202,7 @@ export function parsePlan(
 ): Plan {
   const raw = (structured ?? extractJson(text)) as { reply?: unknown; tasks?: unknown } | undefined
   if (!raw || typeof raw.reply !== 'string') {
-    return { reply: text.trim() || 'Não consegui interpretar a resposta do coordenador.', tasks: [], answers: [], ask: [], resume: [], forward: [], memory: [], invalid: true }
+    return { reply: text.trim() || 'Não consegui interpretar a resposta do coordenador.', tasks: [], answers: [], ask: [], resume: [], forward: [], close: [], keep: [], memory: [], invalid: true }
   }
   const tasks: PlannedTask[] = []
   const fallback = [...installed.keys()][0]
@@ -213,7 +226,7 @@ export function parsePlan(
       })
     }
   }
-  const lists = raw as { answers?: unknown; ask?: unknown; resume?: unknown; forward?: unknown; memory?: unknown }
+  const lists = raw as { answers?: unknown; ask?: unknown; resume?: unknown; forward?: unknown; close?: unknown; keep?: unknown; memory?: unknown }
   return {
     reply: unescapeReply(raw.reply),
     tasks,
@@ -221,6 +234,8 @@ export function parsePlan(
     ask: replyList(lists.ask),
     resume: replyList(lists.resume),
     forward: replyList(lists.forward),
+    close: replyList(lists.close),
+    keep: replyList(lists.keep),
     memory: parseNotes(lists.memory)
   }
 }
@@ -237,7 +252,7 @@ ${MEMORY_HINT}
 
 ANTES de agir, planeje. ${plan} Trabalhe direto e em silêncio: sem narrar cada passo. Poupe contexto: leia arquivos grandes por trechos ou busca e filtre saídas longas de comandos.
 
-${finalAnswer('', 'aprovar na fila, testar no app')}
+${finalAnswer('', 'aprovar na fila')}
 
 ${threadEnding()}
 
@@ -260,12 +275,14 @@ export const MEMORY_HINT = `A memória do projeto (contexto, decisões, onde fic
 
 /** What a thread answers at the end: read in the coordinator by who will not open the thread. */
 const finalAnswer = (where: string, actions: string) =>
-  `Ao terminar, dê uma resposta FINAL de até 12 linhas para quem só vai ler o coordenador: linguagem clara, sem jargão interno, IDs ou etapas do seu processo. Itens "-", só os que tiverem conteúdo: **O que mudou:** (efeito para quem usa, ou a conclusão), **Onde:**${where}, **Verificado:** (ou "não verificado"), **Falta:**, **Precisa de você:** (${actions}), **Próximo passo:**. Código entre crases; de logs, só a linha decisiva.`
+  `Ao terminar, dê uma resposta FINAL de até 12 linhas para quem só vai ler o coordenador: linguagem clara, sem jargão interno, IDs ou etapas do seu processo. Itens "-", só os que tiverem conteúdo: **O que mudou:** (efeito para quem usa, ou a conclusão), **Onde:**${where}, **Verificado:** (ou "não verificado"), **Falta:**, **Precisa de você:** (${actions}; só o que bloqueia), **Próximo passo:**. Código entre crases; de logs, só a linha decisiva.`
 
 /** How every thread ends: a question, what stayed open, the summary line. */
 const threadEnding = () => `Se faltar uma decisão do usuário que bloqueia o trabalho, NÃO adivinhe e NÃO faça a pergunta no meio do texto: encerre a resposta assim: ${ASK_RULE} Para dúvidas pequenas, escolha o padrão mais razoável e registre a suposição.
 
-Se ficar algo que você realmente não conseguiu concluir (o usuário negou uma ação, falta acesso ou uma decisão para depois), escreva uma linha "PENDENTE: <o que falta, curto>". Se o objetivo foi cumprido por inteiro, NÃO escreva essa linha.
+Se ficar algo que você realmente não conseguiu concluir (o usuário negou uma ação, falta acesso ou uma decisão para depois), escreva uma linha "PENDENTE: <o que falta, curto>". PENDENTE é só para bloqueio real: revisar, testar ou conferir o resultado NÃO é pendência. Se o objetivo foi cumprido por inteiro, NÃO escreva essa linha.
+
+Se houver algo que o usuário pode querer olhar (abrir o app, ver a tela, revisar o diff), escreva uma linha "CONFERIR: <o que olhar, curto>". Ela não trava a thread; sem nada a olhar, não escreva.
 
 Se NÃO houver pergunta, termine com uma última linha: "RESUMO: <o que mudou e se foi verificado, numa frase>". Responda no idioma do objetivo.`
 
@@ -292,6 +309,14 @@ export function extractSummary(text: string): string {
 /** A thread lists what is still open with a PENDENTE: line; "nenhum"/"nada" counts as nothing. */
 export function extractPending(text: string): string | undefined {
   const m = text.match(/^\s*PENDENTE:\s*(.+)$/im)
+  const v = m?.[1].trim()
+  if (!v || /^(nenhum|nenhuma|nada|n\/a|-)\.?$/i.test(v)) return undefined
+  return v.slice(0, 240)
+}
+
+/** A thread says what the user may want to look at with a CONFERIR: line; it never holds the thread. */
+export function extractReview(text: string): string | undefined {
+  const m = text.match(/^\s*CONFERIR:\s*(.+)$/im)
   const v = m?.[1].trim()
   if (!v || /^(nenhum|nenhuma|nada|n\/a|-)\.?$/i.test(v)) return undefined
   return v.slice(0, 240)

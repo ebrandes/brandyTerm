@@ -12,10 +12,13 @@ import './board.css'
 /** capped columns show the newest FIRST cards; "Mostrar mais" adds MORE at a time */
 const FIRST = 10
 const MORE = 20
+const WAITING = 'Aguardando você'
+/** a finished thread with something pending still needs the user, so it sits in the waiting column */
+const pendingDone = (t: Thread): boolean => t.state === 'done' && !!t.pending
 const COLUMNS: { title: string; states: Thread['state'][]; capped?: boolean }[] = [
   { title: 'Em fila', states: ['queued'] },
   { title: 'Em execução', states: ['running'] },
-  { title: 'Aguardando você', states: ['waiting'] },
+  { title: WAITING, states: ['waiting'] },
   { title: 'Concluídas', states: ['done'], capped: true },
   { title: 'Falhas e canceladas', states: ['failed', 'interrupted', 'cancelled'], capped: true }
 ]
@@ -85,7 +88,8 @@ export function Board({ projects, currentId, onOpenThread, onClose }: Props) {
   const items: BoardItem[] = scope.flatMap((project) => project.threads.map((thread) => ({ project, thread })))
   const selected = items.find((i) => i.thread.id === pick)
   const count = (s: Thread['state']) => items.filter((i) => i.thread.state === s).length
-  const head = [`${count('running')} em execução`, `${count('waiting')} aguardando você`, `${count('queued')} em fila`].join(' · ')
+  const waiting = items.filter((i) => i.thread.state === 'waiting' || pendingDone(i.thread)).length
+  const head = [`${count('running')} em execução`, `${waiting} aguardando você`, `${count('queued')} em fila`].join(' · ')
   const archived = scope.reduce((n, p) => n + (p.archived?.count ?? 0), 0)
   const switchScope = (v: boolean) => {
     setAll(v)
@@ -134,7 +138,7 @@ export function Board({ projects, currentId, onOpenThread, onClose }: Props) {
         <div className={`board-body${selected || archive ? ' with-detail' : ''}`}>
           <div className="board-cols">
             {COLUMNS.map((c) => {
-              const col = items.filter((i) => c.states.includes(i.thread.state)).sort((a, b) => b.thread.updatedAt.localeCompare(a.thread.updatedAt))
+              const col = items.filter((i) => (c.title === WAITING ? i.thread.state === 'waiting' || pendingDone(i.thread) : c.states.includes(i.thread.state) && !pendingDone(i.thread))).sort((a, b) => b.thread.updatedAt.localeCompare(a.thread.updatedAt))
               const cap = c.capped ? (limits[c.title] ?? FIRST) : col.length
               // the selected thread stays reachable even when it falls past the cap
               const extra = col.slice(cap).find((i) => i.thread.id === pick)

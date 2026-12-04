@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildThreadPrompt, extractQuestion } from './coordinator.ts'
+import { buildThreadPrompt, extractQuestion, extractReview } from './coordinator.ts'
 import { ASK_RULE } from './ask-rule.ts'
 import { REPLY_FORMAT } from './coordinator-rules.ts'
 import type { Project } from '../shared/types.ts'
@@ -251,4 +251,40 @@ test('parsePlan keeps the task a task waits for; the rules and the thread prompt
   for (const word of ['message_thread', 'read_thread', '"after"']) assert.ok(COORDINATOR_RULES.includes(word), word)
   const prompt = buildThreadPrompt({ name: 'Demo' } as Project, 'obj', 'claude')
   assert.ok(prompt.includes('read_thread') && prompt.includes('message_thread'))
+})
+
+test('extractReview reads the CONFERIR line and ignores nothing', () => {
+  assert.equal(extractReview('RESUMO: x\nCONFERIR: abrir o app e ver a lista'), 'abrir o app e ver a lista')
+  assert.equal(extractReview('CONFERIR: nada'), undefined)
+  assert.equal(extractReview('sem a linha'), undefined)
+  assert.equal(extractReview(`CONFERIR: ${'a'.repeat(300)}`)!.length, 240)
+})
+
+test('thread prompt keeps PENDENTE for blockers and sends checking to CONFERIR', () => {
+  const p = buildThreadPrompt({ name: 'Demo' } as Project, 'obj', 'claude')
+  assert.match(p, /CONFERIR:/)
+  assert.match(p, /só para bloqueio real/)
+})
+
+test('parsePlan reads close and keep, absent gives empty lists', () => {
+  const plan = parsePlan(
+    { reply: 'r', close: [{ threadTitle: 'A', text: 'olhar X' }], keep: [{ threadTitle: 'B', text: 'falta acesso' }] },
+    '',
+    installed
+  )
+  assert.deepEqual(plan.close, [{ threadTitle: 'A', text: 'olhar X' }])
+  assert.deepEqual(plan.keep, [{ threadTitle: 'B', text: 'falta acesso' }])
+  const bare = parsePlan({ reply: 'r' }, '', installed)
+  assert.deepEqual([bare.close, bare.keep], [[], []])
+  assert.ok(PLAN_SCHEMA.properties.close && PLAN_SCHEMA.properties.keep)
+})
+
+test('synthesis prompt asks close/keep only when a thread is pending', () => {
+  const mk = (extra: Partial<Thread>): Thread =>
+    ({ id: 't', title: 'Uma', agent: 'claude', state: 'done', messages: [], ...extra }) as unknown as Thread
+  const withPending = buildSynthesisPrompt([mk({ pending: 'testar no app', review: 'abrir a tela' })])
+  assert.ok(withPending.includes('"close"') && withPending.includes('"keep"'))
+  assert.ok(withPending.includes('CONFERIR: abrir a tela'))
+  const without = buildSynthesisPrompt([mk({})])
+  assert.ok(!without.includes('"close"') && !without.includes('"keep"'))
 })

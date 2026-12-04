@@ -130,6 +130,14 @@ test('forward reaches a running, queued or finished thread and lists it as forwa
   }
 })
 
+test('forward reopens a done thread closed by the coordinator', () => {
+  const closed = { ...th('a', 'Logs MCP', 'done'), resolved: true, note: 'Fechada pelo coordenador', review: 'rodar o teste' } as Thread
+  const s = sender()
+  const r = dispatchReplies(s, project([closed]), { ...none, forward: [{ threadTitle: 'Logs MCP', text: 'ajuste o stderr' }] })
+  assert.deepEqual(s.sent, [{ threadId: 'a', text: 'ajuste o stderr' }])
+  assert.deepEqual(r.forwarded, ['a'])
+})
+
 test('forward leaves alone threads that are waiting, interrupted, failed, cancelled or retired', () => {
   const retired = { ...th('a', 'Logs MCP', 'done'), retired: { reason: 'discarded', at: 'x' } } as Thread
   const others = (['waiting', 'interrupted', 'failed', 'cancelled'] as const).map((state) => th('a', 'Logs MCP', state))

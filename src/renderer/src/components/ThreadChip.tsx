@@ -10,7 +10,7 @@ export function threadStatus(t: Thread): { label: string; cls: string } {
   if (t.state === 'running') return { label: 'rodando', cls: 'st-running' }
   if (t.state === 'queued') return { label: 'na fila', cls: 'st-queued' }
   if (t.state === 'waiting') return { label: 'aguardando você', cls: 'st-waiting' }
-  if (t.state === 'done') return t.pending ? { label: 'pendente', cls: 'st-waiting' } : { label: 'resolvida', cls: 'st-done' }
+  if (t.state === 'done') return t.pending ? { label: 'precisa de você', cls: 'st-waiting' } : { label: 'resolvida', cls: 'st-done' }
   if (t.state === 'cancelled') return { label: 'cancelada', cls: 'st-queued' }
   if (t.state === 'interrupted') return { label: 'interrompida', cls: 'st-failed' }
   return { label: 'falhou', cls: 'st-failed' }
@@ -29,7 +29,7 @@ function Icon({ t }: { t: Thread }) {
 export function ThreadChip({ t, onOpen }: { t: Thread; onOpen: (id: string) => void }) {
   const st = threadStatus(t)
   return (
-    <button className="thread-chip" onClick={() => onOpen(t.id)} title={t.pending ? `Pendente: ${t.pending}` : t.retired ? t.note : t.objective}>
+    <button className="thread-chip" onClick={() => onOpen(t.id)} title={t.pending ? `Precisa de você: ${t.pending}` : t.retired ? t.note : t.objective}>
       <AgentBadge agent={t.agent} size="sm" />
       <span className="thread-chip-title">{t.title}</span>
       <span className={`thread-chip-state ${st.cls}`}>

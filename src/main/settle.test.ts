@@ -107,3 +107,9 @@ test('a question wins over a promise, and a queued message goes on to the next t
   settleThread(queued, answered(PROMISE), msg)
   assert.equal(queued.state, 'done')
 })
+
+test('CONFERIR is kept for the user without holding the thread', () => {
+  const t = thread()
+  settleThread(t, answered('RESUMO: x\nCONFERIR: y'), msg)
+  assert.deepEqual([t.state, t.resolved, t.review, t.pending], ['done', true, 'y', undefined])
+})

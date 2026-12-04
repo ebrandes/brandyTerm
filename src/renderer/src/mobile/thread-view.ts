@@ -14,7 +14,7 @@ export const STATE_LABEL: Record<ThreadState, string> = {
 }
 
 /** the same rule as the desktop's needsUser, which lives in a component the phone does not load */
-export const needsYou = (t: Thread): boolean => t.state === 'waiting' || !!t.approval
+export const needsYou = (t: Thread): boolean => t.state === 'waiting' || !!t.approval || (t.state === 'done' && !!t.pending)
 
 export type ThreadMarkKind = 'waiting' | 'running' | 'idle'
 

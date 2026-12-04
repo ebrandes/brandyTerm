@@ -6,7 +6,7 @@ import { parseOverride } from './router.ts'
 import type { Plan } from './coordinator.ts'
 import type { Attachment, Message, Project, Thread } from '../shared/types.ts'
 
-const empty = (reply: string): Plan => ({ reply, tasks: [], answers: [], ask: [], resume: [], forward: [], memory: [] })
+const empty = (reply: string): Plan => ({ reply, tasks: [], answers: [], ask: [], resume: [], forward: [], close: [], keep: [], memory: [] })
 const task = (title: string) => ({ title, objective: `faça ${title}`, agent: 'claude' as const, effort: 'low' as const })
 const two = (reply: string): Plan => ({ ...empty(reply), tasks: [task('Vozes'), task('Vídeo')] })
 

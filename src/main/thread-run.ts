@@ -61,6 +61,8 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
   t.askClosed = undefined
   t.resolved = false
   t.pending = undefined
+  t.review = undefined
+  t.kept = undefined
   t.retired = undefined
   t.note = planning ? 'Planejando…' : 'Iniciando…'
   t.aliveAt = t.activityAt = t.runAt = new Date().toISOString()
