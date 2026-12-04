@@ -11,7 +11,7 @@ import { RailRename } from './RailRename'
 import { projectMenuItems, type ProjectAsk } from './project-menu-items'
 import { busyReason } from '../../../shared/project-busy.ts'
 import { copyablePath, folderOs } from '../../../shared/project-menu-labels.ts'
-import { errorText, report, showNotice } from '../notice'
+import { errorText, report, reportRefusal, showNotice } from '../notice'
 import { api } from '../api'
 
 interface Props {
@@ -23,10 +23,6 @@ interface Props {
   onSelect: (id: string) => void
   /** opens a confirmation (App owns the dialogs) */
   onAsk: (kind: ProjectAsk, id: string) => void
-}
-
-const failed = (r: { ok: boolean; error?: string } | undefined) => {
-  if (r && !r.ok) showNotice(r.error ?? 'Não deu para concluir a ação.')
 }
 
 /** A project in the rail: click opens it; right-click, Shift+F10 or the menu key opens its actions; F2 renames. */
@@ -73,9 +69,9 @@ function Tile({ project: p, tip, active, lastSeen, onSelect, onAsk }: Props) {
     rename: () => setRenaming(true),
     icon: () => setPicking(true),
     ask: (kind) => onAsk(kind, p.id),
-    archive: () => void api.setProjectArchived({ projectId: p.id, archived: true }).then(failed, report),
-    allowAll: (on) => void api.setProjectAllowAll({ projectId: p.id, on }).then(failed, report),
-    reveal: () => void api.revealProject({ projectId: p.id }).then(failed, report),
+    archive: () => void api.setProjectArchived({ projectId: p.id, archived: true }).then(reportRefusal, report),
+    allowAll: (on) => void api.setProjectAllowAll({ projectId: p.id, on }).then(reportRefusal, report),
+    reveal: () => void api.revealProject({ projectId: p.id }).then(reportRefusal, report),
     copy: () => void api.term.writeClipboard(copyablePath(p.path ?? '', folderOs(p.machine, api.platform)))
       .then(() => showNotice('Caminho copiado.', 'ok'), (e) => showNotice(errorText(e))),
     platform: api.platform

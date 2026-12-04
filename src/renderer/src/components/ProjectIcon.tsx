@@ -3,7 +3,6 @@ import {
   Gem, Globe, Heart, Leaf, Moon, Mountain, Music, Palette, Puzzle, Rocket, Star, Zap, type LucideIcon
 } from 'lucide-react'
 import type { ProjectIconName, TileLook } from '../project-look.ts'
-import { useTileLook, type IconProject } from '../useTileLook'
 import './project-icon.css'
 
 export const ICONS: Record<ProjectIconName, LucideIcon> = {
@@ -29,10 +28,4 @@ export function TileGlyph({ look, url, size = 15 }: { look: TileLook; url: strin
       {text}
     </span>
   )
-}
-
-/** the project's icon: the owner's choice, else its folder's logo, else its initials */
-export function ProjectIcon({ project, size = 15 }: { project: IconProject; size?: number }) {
-  const { look, url } = useTileLook(project)
-  return <TileGlyph look={look} url={url} size={size} />
 }

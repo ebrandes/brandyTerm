@@ -3,7 +3,7 @@ import type { AppSettings, Project } from '../types'
 import { THEMES, themeOf, type ThemeId } from '../../../shared/themes.ts'
 import type { SettingsPatch } from '../../../shared/types.ts'
 import { api } from '../api'
-import { report, showNotice } from '../notice'
+import { report, reportRefusal } from '../notice'
 import { themeStore, useTheme } from '../theme.ts'
 import { platformTexts } from '../settings-labels.ts'
 import { SettingsCheck } from './SettingsCheck'
@@ -12,10 +12,6 @@ import { SettingsCheck } from './SettingsCheck'
 const REMOTE_TIP =
   'Desligado: os computadores pareados não veem este projeto nem abrem arquivos dele pelo app. ' +
   'Se um projeto visível contém esta pasta, o coordenador e os comandos de lá ainda alcançam os arquivos'
-
-const failed = (r: { ok: boolean; error?: string }) => {
-  if (!r.ok) showNotice(r.error ?? 'Não deu para concluir a ação.')
-}
 
 const save = (patch: SettingsPatch) => void api.setSettings(patch).catch(report)
 
@@ -117,7 +113,7 @@ export function SettingsOptions({ project, settings, showRemote }: Props) {
             label="Permitir tudo neste projeto"
             hint="As threads deste projeto não pedem aprovação: comandos, edições e conectores; o Codex ganha acesso à internet. Mudanças no núcleo do app continuam passando pela fila. Vale só neste computador."
             checked={!!project.allowAll}
-            onChange={(on) => void api.setProjectAllowAll({ projectId: project.id, on }).then(failed, report)}
+            onChange={(on) => void api.setProjectAllowAll({ projectId: project.id, on }).then(reportRefusal, report)}
           />
           {showRemote && (
             <SettingsCheck

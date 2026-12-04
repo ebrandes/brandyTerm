@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import type { Project, ProjectLookChoice } from '../types'
 import { initials, projectLook, type ProjectIconName, type TileLook } from '../project-look.ts'
 import { projectImages } from '../useTileLook'
-import { report, showNotice } from '../notice'
+import { report, reportRefusal } from '../notice'
 import { api } from '../api'
 import { TileGlyph } from './ProjectIcon'
 import { ColorRow, IconGrid, PickOption, Thumb, type PickKind } from './IconPickerParts'
@@ -14,10 +14,6 @@ interface Props {
   anchor: HTMLElement | null
   /** the popover is gone; refocus: give focus back to the button (not on a click elsewhere) */
   onDone: (refocus: boolean) => void
-}
-
-const failed = (r: { ok: boolean; error?: string } | undefined) => {
-  if (r && !r.ok) showNotice(r.error ?? 'Não deu para concluir a ação.')
 }
 
 /** "Mudar ícone…": initials, the folder's logo, a picture or a list icon, plus the color. Enter saves, Esc closes. */
@@ -111,12 +107,12 @@ export function ProjectIconPicker({ project: p, anchor, onDone }: Props) {
   const save = () => {
     if (kind === 'set' && !icon) return setError('Escolha um ícone da lista.')
     onDone(true)
-    if (dirty) void api.setProjectLook({ projectId: p.id, look: choice() }).then(failed, report)
+    if (dirty) void api.setProjectLook({ projectId: p.id, look: choice() }).then(reportRefusal, report)
   }
 
   const reset = () => {
     onDone(true)
-    if (p.look) void api.setProjectLook({ projectId: p.id, look: undefined }).then(failed, report)
+    if (p.look) void api.setProjectLook({ projectId: p.id, look: undefined }).then(reportRefusal, report)
   }
 
   const onKeyDown = (e: KeyboardEvent) => {

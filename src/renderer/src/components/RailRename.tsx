@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react'
 import type { Project } from '../types'
-import { report, showNotice } from '../notice'
+import { report, reportRefusal } from '../notice'
 import { api } from '../api'
 
 interface Props {
@@ -9,10 +9,6 @@ interface Props {
   anchor: HTMLElement | null
   /** the popover is gone; refocus: give focus back to the button (not on a click elsewhere) */
   onDone: (refocus: boolean) => void
-}
-
-const failed = (r: { ok: boolean; error?: string } | undefined) => {
-  if (r && !r.ok) showNotice(r.error ?? 'Não deu para concluir a ação.')
 }
 
 /** Rename in a popover beside the project's icon: Enter saves, Esc cancels, an empty name is marked and kept open. */
@@ -30,7 +26,7 @@ export function RailRename({ project: p, anchor, onDone }: Props) {
     const name = draft.trim()
     if (!name) return setInvalid(true)
     onDone(true)
-    if (name !== p.name) void api.renameProject({ projectId: p.id, name }).then(failed, report)
+    if (name !== p.name) void api.renameProject({ projectId: p.id, name }).then(reportRefusal, report)
   }
 
   return (
