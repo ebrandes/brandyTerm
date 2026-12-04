@@ -148,3 +148,21 @@
 - [ ] `grep -rni "browser" src --include=*.ts --include=*.tsx | grep -vi "remote/browse\|hosts\|address-search\|codex-lock\|openExternal\|browser-cleanup\|BrowserWindow\|media-events.test"` — só sobras justificadas.
 - [ ] Rodar o app (`npm run dev`) e conferir com print: trilho, gaveta em cada seção, Esc, ⌘B com foco no campo, ⌥⌘2, menu Ver, link web numa mensagem abre fora, Review Focus 1, 4 e 5.
 - [ ] Atualizar a memória do projeto em `docs/` se o repositório tiver uma (commit `docs:`), e anotar na pasta de notas da sessão o slot `data-slot="memory"` para quem mesclar a `feat/fila-memoria`.
+
+### Task 9: Ícone do projeto (iniciais, logo da pasta ou escolha própria)
+
+Spec: "Adendo: ícone do projeto". Mockup: quadro `Icones.dc.html`.
+
+**Files:**
+- Modify: `src/renderer/src/project-look.ts` (+test) — `initials(name: string): string`; `PROJECT_ICONS` fica (vira a lista de "Ícone da lista").
+- Modify: `src/shared/types.ts` — `Project.look?: ProjectLookChoice`, `type ProjectLookChoice = { kind: 'initials'; text?: string; color?: number } | { kind: 'logo'; color?: number } | { kind: 'image'; color?: number } | { kind: 'set'; icon: ProjectIconName; color?: number }` (mova `PROJECT_ICONS`/`ProjectIconName` para `src/shared/` se o main precisar validar).
+- Create: `src/main/project-logo.ts` (+test) — `LOGO_CANDIDATES` (a lista do spec, nessa ordem), `findLogo(dir, deps?): string | null` (primeiro que existe, é arquivo e tem até 512 KB), `iconDataUrl(file): string | null` (data URL com o MIME pela extensão; nada acima de 512 KB).
+- Modify: `src/main/project-actions.ts` + `project-actions-ipc.ts` — `setProjectLook(p, choice: unknown): ActionResult` valida (kind conhecido, `text` limpo com até 2 caracteres, `color` inteiro 1..8, `icon` da lista; `undefined` apaga); IPC `project:look`. IPC `project:pickIcon` abre o diálogo de arquivo, copia para `userData/project-icons/<projectId>.<ext>` (até 1 MB, tipos do spec), grava `look = {kind:'image'}`. IPC `project:iconImage(projectId) → string | null`: data URL da imagem própria (se `look.kind==='image'`) ou do logo achado (se automático ou `kind==='logo'`), com cache por caminho+mtime. Projeto removido apaga a imagem própria. Mantenha `RULES` do registry em sincronia com o preload.
+- Modify: `src/renderer/src/components/ProjectIcon.tsx` — recebe o `Project` (ou `{id,name,path,look,remote}`) e desenha imagem, ícone da lista ou iniciais com a cor; usado no trilho e onde mais `ProjectIcon` aparece.
+- Create: `src/renderer/src/components/ProjectIconPicker.tsx` (+ CSS) — popover como no mockup, aberto por "Mudar ícone…" no menu do projeto (`project-menu-items.ts`, só para projeto local, mesmo critério de "Renomear"). Enter/Salvar grava, Esc fecha com `preventDefault`, foco volta ao botão do projeto.
+
+- [ ] **Step 1: Testes** — `initials('brandyTerm')==='Br'`, `initials('vivo-p3')==='VP'`, `initials('dedeti zap')==='DZ'`, `initials('a')==='A'`, `initials('  ')==='?'`; `findLogo` acha `public/favicon.svg` quando só ele existe, prefere `logo.svg` a `public/favicon.svg`, ignora pasta chamada `logo.png` e arquivo acima de 512 KB; `setProjectLook` recusa `color: 9`, `kind:'x'`, `icon:'naoexiste'`, corta `text` em 2 caracteres e apaga com `undefined`; `project-menu-items` tem "Mudar ícone…" para local e não para remoto.
+- [ ] **Step 2: Rodar** — FAIL. **Step 3: Implementar.**
+- [ ] **Step 4:** `npm run typecheck && npm test && npm run build` — PASS; nenhum arquivo acima de 400 linhas; cores só por variáveis de tema.
+- [ ] **Step 5: Ver no app** (build de produção numa cópia dos dados, como na Task 8): iniciais, um projeto com `public/favicon.svg`, escolher imagem, escolher ícone da lista e cor, voltar ao automático; print.
+- [ ] **Step 6: Commit** `feat: ícone do projeto com iniciais, logo da pasta ou escolha própria`

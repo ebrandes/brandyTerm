@@ -247,6 +247,33 @@ Sai tudo o que só existe para ele:
 - **Docs**: as notas de pesquisa sobre o navegador ficam como histórico; o
   `docs/remote-mobile.md` perde a parte do espelho.
 
+## Adendo: ícone do projeto (aprovado no mockup, quadro "Ícone do projeto")
+
+O ícone sorteado de uma lista fixa sai. Cada projeto mostra o primeiro que
+existir, nesta ordem:
+
+1. **O que o dono escolheu** em "Mudar ícone…" (menu de contexto do projeto):
+   iniciais (texto editável, até 2 caracteres), logo da pasta, uma imagem
+   própria (PNG, SVG, JPG, WebP, ICO) ou um ícone da lista atual, mais a cor
+   (as 8 `--proj-N`). "Voltar ao automático" apaga a escolha.
+2. **Logo achado na pasta do projeto**, na ordem: `logo.svg`, `logo.png`,
+   `icon.svg`, `icon.png`, `public/logo.svg`, `public/logo.png`,
+   `public/favicon.svg`, `public/favicon.png`, `public/favicon.ico`,
+   `assets/logo.svg`, `assets/logo.png`, `assets/icon.svg`, `assets/icon.png`,
+   `build/icon.png`, `resources/icon.png`. Fundo neutro, para o logo manter as
+   cores dele.
+3. **Iniciais com cor** (padrão). Duas letras: com separador (espaço, `-`,
+   `_`, `.`), a primeira letra das duas primeiras palavras em maiúscula
+   ("vivo-p3" → "VP"); sem separador, a primeira em maiúscula e a segunda em
+   minúscula ("brandyTerm" → "Br"). A cor continua a mesma de hoje
+   (`projectLook(id).color`).
+
+Ponto de status, escudo de "Permitir tudo", pílula do ativo e esmaecido de
+máquina offline não mudam. Projetos de outra máquina usam iniciais e não
+oferecem "Mudar ícone…" (o logo remoto fica para depois). A imagem própria é
+copiada para os dados do app (sobrevive se a pasta mudar). O renderer nunca lê
+arquivo do disco: o main devolve a imagem pronta para exibir.
+
 ## Deixado para quem implementar
 
 - Medidas finas (largura exata do trilho entre 52 e 60 px, tamanho dos ícones,
