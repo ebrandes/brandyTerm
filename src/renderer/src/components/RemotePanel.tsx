@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import type { AppSettings } from '../../../shared/types.ts'
 import type { MachineInfo } from '../../../shared/remote/machine.ts'
 import { DEFAULT_REMOTE } from '../../../shared/remote/remote-settings.ts'
@@ -12,33 +11,24 @@ import { RemoteOpenPath } from './RemoteOpenPath'
 import { api } from '../api'
 import { report } from '../notice'
 import { remoteLabel } from '../side-summary'
+import { remoteFailed } from '../drawer-attention'
 import { SideSection } from './SideSection'
 import './machine.css'
 import './remote-panel.css'
 
 const TIP = 'Acesso remoto (rede local): deixa os aparelhos pareados verem e comandarem os projetos desta máquina; parear dois computadores liga isto nos dois. Só aceita aparelhos que você pareou'
 
-/** What the server really does (the switch only says what was asked): asked again on a change and while on. */
-function useRemoteStatus(enabled: boolean, port: number): RemoteStatus {
-  const [status, setStatus] = useState<RemoteStatus>({ state: 'off' })
-  useEffect(() => {
-    let alive = true
-    const load = () => void api.remote.status().then((s) => alive && setStatus(s)).catch(() => {})
-    load()
-    const t = enabled ? setInterval(load, 3000) : undefined
-    return () => {
-      alive = false
-      clearInterval(t)
-    }
-  }, [enabled, port])
-  return status
+interface Props {
+  machine?: MachineInfo
+  settings?: AppSettings
+  /** what the server really does, asked for once in App (useRemoteStatus) and shared with the rail */
+  status: RemoteStatus
 }
 
-/** Sidebar block "Acesso remoto": opens this machine to paired computers and manages the pairing. */
-export function RemotePanel({ machine, settings }: { machine?: MachineInfo; settings?: AppSettings }) {
+/** Drawer section "Acesso remoto": opens this machine to paired computers and manages the pairing. */
+export function RemotePanel({ machine, settings, status }: Props) {
   const remote = { ...DEFAULT_REMOTE, ...settings?.remote }
-  const status = useRemoteStatus(remote.enabled, remote.port)
-  const failed = remote.enabled && status.state === 'failed'
+  const failed = remoteFailed(remote.enabled, status)
   const dot = failed ? 'dot-err' : remote.enabled && status.state === 'on' ? 'dot-ok' : 'dot-off'
   const label = remoteLabel(remote.enabled, status.state)
   // off and on need no word (the switch and the green dot say it); anything else is spelled out
@@ -60,9 +50,9 @@ export function RemotePanel({ machine, settings }: { machine?: MachineInfo; sett
     />
   )
   return (
-    <SideSection id="remote" title="Acesso remoto" summary={summary} hint={failed ? portFailed(status.port) : `Acesso remoto: ${label}`} actions={power}>
+    <SideSection id="remote" summary={summary} hint={failed && status.state === 'failed' ? portFailed(status.port) : `Acesso remoto: ${label}`} actions={power}>
       <div className="rp-body">
-        {failed && <p className="rp-error">{failedText(status.port, status.error)}</p>}
+        {failed && status.state === 'failed' && <p className="rp-error">{failedText(status.port, status.error)}</p>}
         <RemoteMachineName machine={machine} />
         <RemotePairing />
         <RemoteNetwork />

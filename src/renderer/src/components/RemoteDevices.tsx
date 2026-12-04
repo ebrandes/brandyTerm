@@ -40,12 +40,11 @@ export function RemoteDevices() {
     }
   }
 
-  const allow = async (set: 'setTerminal' | 'setBrowser', pub: string, on: boolean) => {
-    if (set === 'setTerminal' && on && !window.confirm(TERMINAL_WARNING)) return
+  const allow = async (pub: string, on: boolean) => {
+    if (on && !window.confirm(TERMINAL_WARNING)) return
     try {
-      await api.remote[set]({ pub, on })
-      const key = set === 'setTerminal' ? 'terminal' : 'browser'
-      setDevices((d) => d.map((x) => (x.pub === pub && x.role === 'client' ? { ...x, [key]: on } : x)))
+      await api.remote.setTerminal({ pub, on })
+      setDevices((d) => d.map((x) => (x.pub === pub && x.role === 'client' ? { ...x, terminal: on } : x)))
     } catch (e) {
       report(e)
     }
@@ -60,7 +59,7 @@ export function RemoteDevices() {
         <div key={g.role}>
           <h5 className="rp-group">{g.role === 'client' ? 'Controlam esta máquina' : 'Esta máquina controla'}</h5>
           {g.list.map((d) => (
-            <RemoteDeviceRow key={d.pub} device={d} link={deviceLink(d, hosts)} onAllow={(set, on) => void allow(set, d.pub, on)} onRemove={() => void remove(d)} />
+            <RemoteDeviceRow key={d.pub} device={d} link={deviceLink(d, hosts)} onAllow={(on) => void allow(d.pub, on)} onRemove={() => void remove(d)} />
           ))}
         </div>
       ))}

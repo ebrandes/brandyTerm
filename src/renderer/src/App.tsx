@@ -4,7 +4,8 @@ import { MAX_FILES, type AppState } from './types'
 import { Chat } from './components/Chat'
 import { GeneralChat } from './components/GeneralChat'
 import { Overview } from './components/Overview'
-import { Sidebar } from './components/Sidebar'
+import { Rail } from './components/Rail'
+import { Drawer } from './components/Drawer'
 import { Board } from './components/Board'
 import { upload } from './attach'
 import { useDraftFiles } from './useDraftFiles'
@@ -17,6 +18,9 @@ import { ArtifactViewer } from './components/ArtifactViewer'
 import { RemoteViewHost } from './components/RemoteViewHost'
 import { closeArtifact, useArtifact } from './artifacts'
 import { useNotifications } from './useNotifications'
+import { useShell } from './useShell'
+import { useMenuCommands } from './useMenuCommands'
+import { railItems } from './rail-items'
 import { api } from './api'
 import { Perf, countRender } from './perf'
 import { ApplyItems } from './apply-items'
@@ -31,11 +35,10 @@ import { RemoteFolderHost } from './components/RemoteFolderHost'
 import { ProjectDialogs } from './components/ProjectDialogs'
 import { SettingsModal } from './components/SettingsModal'
 import { syncTheme } from './theme'
-import type { ProjectAsk } from './components/ProjectRow'
+import type { ProjectAsk } from './components/project-menu-items'
 
 const NO_AGENTS: AppState['agents'] = []
 const PANEL = { storageKey: 'brandy:overview-width', defaultWidth: 420, minWidth: 280, maxRatio: 0.5 }
-const SIDE = { storageKey: 'brandy:sidebar-width', defaultWidth: 272, minWidth: 232, maxWidth: 380, side: 'left' } as const
 
 export function App() {
   const [state, setState] = useState<AppState | null>(null)
@@ -62,15 +65,11 @@ export function App() {
   const [revealed, setRevealed] = useState<string>()
   const closeBoard = useCallback(() => setBoard(false), [])
 
-  // Cmd/Ctrl+B opens the agents board, also when the side panel is hidden on narrow windows
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === '`' && activeRef.current) {
         e.preventDefault()
         toggleTerminal(activeRef.current)
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
-        e.preventDefault()
-        setBoard((v) => !v)
       }
     }
     window.addEventListener('keydown', key)
@@ -87,7 +86,7 @@ export function App() {
     return () => window.removeEventListener('brandy:terminal', open)
   }, [])
   const panel = useResizablePanel(PANEL)
-  const side = useResizablePanel(SIDE)
+  const shell = useShell(state)
   const activeRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -185,12 +184,26 @@ export function App() {
     if (id) selectProject(id)
   }
 
+  useMenuCommands({
+    open: shell.drawer.open,
+    toggle: shell.drawer.toggle,
+    general: () => setGeneral(true),
+    openFolder: () => void openFolder(),
+    settings: openSettings
+  })
+
   const askProject = ask ? state?.projects.find((p) => p.id === ask.id) : undefined
   const connectorNames = useMemo(
     () => Object.fromEntries((state?.connectors?.list ?? []).map((c) => [c.id, c.name])),
     [state?.connectors?.list]
   )
   const groups = state ? groupProjects(listed.length ? state.projects.filter((p) => !p.archivedAt) : [], hosts, state.machine) : []
+  // an archived project opened from a notification stays in the rail while it is the one shown
+  const shownArchived = project?.archivedAt && project.id === revealed ? project.id : undefined
+  const items = !state ? [] : railItems(
+    shownArchived ? groupProjects(state.projects.filter((p) => !p.archivedAt || p.id === shownArchived), hosts, state.machine) : groups,
+    shownArchived
+  )
   if (!state) return <div className="app" />
   const showRemote = showRemoteToggle(state.settings?.remote?.enabled === true, groups)
   if (!project && !general) {
@@ -209,31 +222,26 @@ export function App() {
 
   return (
     <ApplyItems.Provider value={state.applyQueue?.items}>
-      <div className="app" style={{ ['--panel-w' as string]: `${panel.width}px`, ['--side-w' as string]: `${side.width}px` }}>
+      <div className="app" style={{ ['--panel-w' as string]: `${panel.width}px` }}>
         <div className="titlebar" />
-        <Perf id="Sidebar"><Sidebar
-          projects={state.projects}
-          groups={groups}
-          agents={state.agents}
-          plugins={state.plugins}
-          accounts={state.accounts}
-          userPlugins={state.userPlugins}
-          projectSkills={general || !project ? undefined : state.projectSkills?.[project.id]}
-          connectors={state.connectors}
-          applyQueue={state.applyQueue}
-          machine={state.machine}
-          settings={state.settings}
-          memory={state.memory}
-          activeId={general ? '' : project?.id ?? ''}
+        <Perf id="Rail"><Rail
+          items={items}
+          remotes={groups.filter((g) => !g.local && g.online).map((g) => ({ id: g.id, name: g.name }))}
           generalActive={general}
-          onGeneral={() => setGeneral(true)}
+          activeId={general ? '' : project?.id ?? ''}
           lastSeen={state.settings?.lastSeen}
+          onGeneral={() => setGeneral(true)}
           onSelect={selectProject}
           onOpen={(machineId) => void openFolder(machineId)}
           onAsk={openAsk}
           onSettings={openSettings}
+          drawer={shell.drawer}
+          attention={shell.flagged}
+          applyCount={state.applyQueue?.items.length ?? 0}
+          account={state.accounts}
+          memory={state.memory}
+          projects={state.projects}
         /></Perf>
-        <ResizeHandle handle={side.handleProps} dragging={side.dragging} label="Redimensionar o menu lateral" controls="sidebar" />
         {general || !project ? (
           <GeneralChat
             chat={state.general}
@@ -277,6 +285,7 @@ export function App() {
           onBoard={() => setBoard(true)}
         /></Perf>
         </>}
+        <Drawer state={state} project={project} general={general} drawer={shell.drawer} flagged={shell.flagged} remote={shell.remote} />
         <ProjectDialogs ask={ask && askProject ? { kind: ask.kind, project: askProject } : null} onClose={closeAsk} />
         {board && project && (
           <Board

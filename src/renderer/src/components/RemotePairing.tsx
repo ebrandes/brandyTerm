@@ -37,7 +37,11 @@ export function RemotePairing() {
   }
   const error = phone.error ?? computer.error
   return (
-    <div className="rp-pair" onKeyDown={(e) => e.key === 'Escape' && setChoosing(false)}>
+    <div className="rp-pair" onKeyDown={(e) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      setChoosing(false)
+    }}>
       <div className="rp-pair-bar">
         <button className="rp-btn rp-pair-btn" onClick={() => setChoosing((v) => !v)} aria-expanded={choosing}>
           <Plus size={13} />

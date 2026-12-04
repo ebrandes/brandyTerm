@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { THEMES } from '../../shared/themes.ts'
-import { PROJECT_COLORS, PROJECT_ICONS, projectLook } from './project-look.ts'
+import { PROJECT_COLORS, PROJECT_ICONS, initials, projectLook, tileLook, wantsImage } from './project-look.ts'
 import { contrast, rgb } from './themes/color-math.ts'
 import { readThemeCss } from './themes/read-theme-css.ts'
 
@@ -49,4 +49,37 @@ test('a paleta é legível em todos os temas', () => {
       assert.ok(ratio >= 3, `${t.id} ${color} sobre --${bg}: ${ratio.toFixed(2)}`)
     }
   }
+})
+
+test('iniciais: duas letras do nome', () => {
+  assert.equal(initials('brandyTerm'), 'Br')
+  assert.equal(initials('vivo-p3'), 'VP')
+  assert.equal(initials('dedeti zap'), 'DZ')
+  assert.equal(initials('a'), 'A')
+  assert.equal(initials('  '), '?')
+  assert.equal(initials('loja_aurora.api'), 'LA')
+  assert.equal(initials('  ária  '), 'Ár')
+})
+
+test('o que o ícone desenha: escolha, logo da pasta, iniciais', () => {
+  const auto = projectLook('p1').color
+  const p = { id: 'p1', name: 'vivo-p3' }
+  assert.deepEqual(tileLook(p, false), { kind: 'initials', text: 'VP', color: auto })
+  assert.deepEqual(tileLook(p, true), { kind: 'image', color: auto })
+  assert.deepEqual(tileLook({ ...p, look: { kind: 'initials', text: 'Zz', color: 3 } }, true), { kind: 'initials', text: 'Zz', color: 3 })
+  assert.deepEqual(tileLook({ ...p, look: { kind: 'set', icon: 'zap' } }, true), { kind: 'icon', icon: 'zap', color: auto })
+  // a chosen logo or image that is not there (yet) falls back to initials
+  assert.deepEqual(tileLook({ ...p, look: { kind: 'logo', color: 2 } }, false), { kind: 'initials', text: 'VP', color: 2 })
+  assert.deepEqual(tileLook({ ...p, look: { kind: 'image' } }, true), { kind: 'image', color: auto })
+  // another machine's project: always initials
+  assert.deepEqual(tileLook({ ...p, remote: true, look: { kind: 'set', icon: 'zap', color: 4 } }, true), { kind: 'initials', text: 'VP', color: 4 })
+})
+
+test('só pede imagem ao main quando ela pode aparecer', () => {
+  assert.equal(wantsImage({}), true)
+  assert.equal(wantsImage({ look: { kind: 'logo' } }), true)
+  assert.equal(wantsImage({ look: { kind: 'image' } }), true)
+  assert.equal(wantsImage({ look: { kind: 'initials' } }), false)
+  assert.equal(wantsImage({ look: { kind: 'set', icon: 'zap' } }), false)
+  assert.equal(wantsImage({ remote: true }), false)
 })

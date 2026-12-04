@@ -1,5 +1,5 @@
-import { app, BrowserWindow, nativeImage, powerSaveBlocker, protocol, shell } from 'electron'
-import { existsSync, mkdirSync } from 'node:fs'
+import { app, BrowserWindow, Menu, nativeImage, powerSaveBlocker, protocol, session, shell } from 'electron'
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Engine } from './engine.ts'
 import { JsonStore } from './store.ts'
@@ -38,7 +38,8 @@ import { registerAgentLatest } from './agent-latest-ipc.ts'
 import { registerAgentActionsIpc } from './agent-actions-ipc.ts'
 import { registry } from './rpc/registry.ts'
 import { bindIpc } from './rpc/ipc.ts'
-import { configureDiagLog } from './diag-log.ts'
+import { configureDiagLog, diagLog } from './diag-log.ts'
+import { cleanBrowserData, OLD_PARTITION } from './browser-cleanup.ts'
 import { configureLedger } from './usage-ledger.ts'
 import { startConnectors } from './connectors/index.ts'
 import { registerConnectorsIpc } from './connectors/connectors-ipc.ts'
@@ -56,9 +57,7 @@ import { hiddenOn, hideApp, keepHidden } from './hidden.ts'
 import { createStatePush } from './state-push.ts'
 import { loadWindowTheme } from './window-theme.ts'
 import { registerWindowThemeIpc } from './window-theme-ipc.ts'
-import { registerBrowserIpc } from './browser/ipc.ts'
-import { registerMirrorIpc } from './browser/mirror-ipc.ts'
-import { agentBrowser } from './browser/agent-wiring.ts'
+import { menuTemplate } from './app-menu.ts'
 
 const isMac = process.platform === 'darwin'
 
@@ -81,9 +80,6 @@ const statePush = createStatePush({
 })
 const pushState = statePush.push
 
-// a phone mirrors the internal browser while this computer is locked or the window covered: without this Chromium
-// paints no frames then. It has to be set before the app is ready, so it can't wait for remote access to be turned on
-app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 perfSwitches()
 hideApp(app, powerSaveBlocker)
 
@@ -103,7 +99,7 @@ function createWindow(): void {
     icon: iconPath(),
     titleBarStyle: 'hidden',
     ...(isMac
-      ? { trafficLightPosition: { x: 18, y: 16 } }
+      ? { trafficLightPosition: { x: 6, y: 16 } }
       : { titleBarOverlay: { color: colors.background, symbolColor: colors.symbol, height: 40 } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -170,6 +166,17 @@ app.whenReady().then(async () => {
   perfMark('start')
   const debugLogs = !app.isPackaged || process.env.BRANDYTERM_DEBUG === '1'
   configureDiagLog({ dir: app.getPath('logs'), debug: debugLogs })
+  // leftovers of the removed built-in browser; fire and forget, never delays the window
+  void cleanBrowserData(app.getPath('userData'), {
+    list: (dir) => { try { return readdirSync(dir) } catch { return [] } },
+    remove: (p) => rmSync(p, { recursive: true, force: true }),
+    clearPartition: async () => {
+      const ses = session.fromPartition(OLD_PARTITION)
+      await ses.clearStorageData()
+      await ses.clearCache()
+    },
+    log: (msg) => diagLog('update', 'warn', msg),
+  }).catch((e) => diagLog('update', 'warn', `browser cleanup: ${String(e)}`))
   const stateFile = join(app.getPath('userData'), 'brandyterm-state.json')
   const usageDir = join(app.getPath('userData'), 'usage')
   // before the engine starts: it may resume queued threads
@@ -219,8 +226,6 @@ app.whenReady().then(async () => {
   registerUpdateIpc(() => win)
   registerAgentActionsIpc(() => win, engine)
   registerAgentLatest(engine)
-  const browserPage = registerBrowserIpc({ getWin: () => win })
-  if (remote) registerMirrorIpc(browserPage, remote)
   const projectRoot = (id: string) => {
     const p = engine.state.projects.find((x) => x.id === id)
     return p && !p.demo ? p.path : null
@@ -253,8 +258,7 @@ app.whenReady().then(async () => {
   }))
   const connectors = await startConnectors({
     engine, userData: app.getPath('userData'), hosts: hosts ?? undefined, getWin: () => win?.webContents,
-    app: appGateway(applyQueue, engine), ...skills,
-    browser: agentBrowser({ engine, page: browserPage, getWin: () => win })
+    app: appGateway(applyQueue, engine), ...skills
   })
   perfMark('startConnectors')
   app.once('before-quit', () => void connectors.stop())
@@ -265,6 +269,13 @@ app.whenReady().then(async () => {
   if (isMac && icon && !hiddenOn) app.dock?.setIcon(nativeImage.createFromPath(icon))
   createWindow()
   perfMark('createWindow')
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({
+    mac: isMac,
+    dev: !app.isPackaged,
+    send: (c) => {
+      if (win && !win.isDestroyed()) win.webContents.send('menu:command', c)
+    }
+  })))
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

@@ -33,3 +33,16 @@ test('restoreProjects ends a pause to free memory and drops the reasons a thread
   assert.deepEqual([waiting.state, waiting.wait], ['interrupted', undefined])
   assert.equal(stale.wait, undefined)
 })
+
+test('restoreProjects drops an invalid icon choice and keeps a valid one', () => {
+  const bad = saved({ look: { kind: 'set', icon: 'nope' } as never })
+  const badText = saved({ look: { kind: 'initials', text: 42 } as never })
+  const good = saved({ look: { kind: 'set', icon: 'rocket', color: 3 } })
+  const none = saved({})
+  restoreProjects([bad, badText, good, none])
+  assert.equal(bad.look, undefined)
+  assert.equal(badText.look, undefined)
+  assert.deepEqual(good.look, { kind: 'set', icon: 'rocket', color: 3 })
+  assert.equal(none.look, undefined)
+  assert.ok(!('look' in none))
+})

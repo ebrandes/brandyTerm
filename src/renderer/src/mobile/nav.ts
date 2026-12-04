@@ -8,7 +8,6 @@ export type Route =
   | { at: 'project'; id: string; projectId: string }
   | { at: 'thread'; id: string; projectId: string; threadId: string }
   | { at: 'terminal'; id: string; projectId: string }
-  | { at: 'browser'; id: string }
 
 /** replace: the new screen takes the place of this one, so "back" does not walk through every computer visited */
 export type Go = (route: Route, options?: { replace?: boolean }) => void

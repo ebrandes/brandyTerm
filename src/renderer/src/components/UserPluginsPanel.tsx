@@ -20,7 +20,7 @@ function Row({ p }: { p: UserPlugin }) {
     .filter(Boolean)
     .join('\n')
   return (
-    <div className="up-row" title={tip}>
+    <div className="up-row" title={tip} data-row>
       <span className="up-text">
         <span className="up-name">
           {p.name}
@@ -44,9 +44,9 @@ export function UserPluginsPanel({ state }: { state: UserPluginsState }) {
   const total = state.list.length + (state.personal ? 1 : 0)
   if (!total) return null
   return (
-    <SideSection id="skills" title="Skills" summary={`${on}/${total}`} hint={`${on} de ${total} ligadas nas threads`} tools={<RefreshSkillsButton />}>
+    <SideSection id="skills" summary={`${on}/${total}`} hint={`${on} de ${total} ligadas nas threads`} tools={<RefreshSkillsButton />}>
       {state.personal && (
-        <div className="up-row" title="Suas skills e comandos de ~/.claude, como o plugin 'pessoal'">
+        <div className="up-row" data-row title="Suas skills e comandos de ~/.claude, como o plugin 'pessoal'">
           <span className="up-text">
             <span className="up-name">Suas skills</span>
             <span className="up-sub">{summary({ skills: state.personal.skills, commands: state.personal.commands, agents: 0 })}</span>

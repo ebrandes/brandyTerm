@@ -1,14 +1,6 @@
-/* Machine groups and chip */
+/* Machine chip */
 .machine-chip { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; margin-left: 10px; padding: 2px 8px; border: 1px solid var(--line-hi); border-radius: 999px; font-size: 11.5px; font-weight: 500; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
 .machine-chip.remote { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
-
-.machine-group + .machine-group { margin-top: 10px; }
-.machine-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px; font-size: 11px; letter-spacing: .04em; color: var(--faint); font-weight: 600; text-transform: uppercase; }
-.machine-head-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.machine-head.offline { color: var(--faint); }
-.machine-head .machine-state { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11px; }
-.machine-head .icon-btn { width: 22px; height: 22px; }
-.machine-group.offline .project-item { opacity: .55; }
 
 .composer.offline textarea { cursor: not-allowed; }
 

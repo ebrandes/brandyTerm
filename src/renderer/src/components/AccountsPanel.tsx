@@ -33,7 +33,7 @@ function AccountRow({ a, all, active, now }: { a: ClaudeAccount; all: ClaudeAcco
   const open = (e: { currentTarget: Element }) => setTip(tipBeside(e.currentTarget))
   const close = () => setTip(undefined)
   return (
-    <div className={`acct${active ? ' active' : ''}${flag ? ' blocked' : ''}`} onMouseEnter={open} onMouseLeave={close}>
+    <div className={`acct${active ? ' active' : ''}${flag ? ' blocked' : ''}`} data-row onMouseEnter={open} onMouseLeave={close}>
       <button
         className="acct-main"
         onClick={() => !active && void api.accounts.activate(a.id)}
@@ -56,7 +56,10 @@ function AccountRow({ a, all, active, now }: { a: ClaudeAccount; all: ClaudeAcco
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-              if (e.key === 'Escape') setEditing(false)
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                setEditing(false)
+              }
             }}
           />
         ) : (
@@ -107,14 +110,10 @@ export function AccountsPanel({ state }: { state: AccountsState }) {
   }, [])
   const now = Date.now()
   const row = (a: ClaudeAccount) => <AccountRow key={a.id} a={a} all={state.list} active={a.id === state.activeId} now={now} />
-  const current = state.list.find((a) => a.id === state.activeId) ?? state.list[0]
   return (
     <div className="accounts">
       <SideSection
         id="accounts"
-        title="Contas Claude"
-        defaultOpen
-        peek={current && row(current)}
         actions={
           <button className="icon-btn sm" onClick={() => setAdding(true)} title="Adicionar conta" aria-label="Adicionar conta">
             <Plus size={14} />

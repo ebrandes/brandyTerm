@@ -1,9 +1,9 @@
 import type { ThemeId } from './themes.ts'
+import type { MenuCommand } from './menu-command.ts'
 import type { StopResult } from './proc-stop-labels.ts'
 import type { LogArea, LogSummary, LogsRead } from './logs.ts'
 import type { UpdateApi } from './update.ts'
 import type { AgentActionsApi } from './agent-actions.ts'
-import type { BrowserApi } from './browser-types.ts'
 import type { GeneralChatApi } from './general-chat.ts'
 import type { FileLinksApi } from './file-links.ts'
 import type { DetectedProc } from './proc-attribution.ts'
@@ -15,6 +15,7 @@ import type { ViewGrantInfo, ViewRoot } from './remote/view.ts'
 import type { ConnectorDraft, ConnectorPatch, ConnectorSecrets, ImportCandidate, Preset } from './connectors.ts'
 import type { ArchivedThreadInfo, AppState, ApprovalDecision, ArtifactContent, Attachment, FsEntry, SettingsImportResult, SettingsPatch, SlashCommand } from './types.ts'
 import type { QueueRef } from './queued-message.ts'
+import type { ProjectLookChoice } from './project-look.ts'
 import type { PluginAddApi } from './plugin-add.ts'
 
 /** answer of an action the main may refuse (unknown project, empty name, threads running) */
@@ -22,6 +23,9 @@ export interface ActionResult {
   ok: boolean
   error?: string
 }
+
+/** "Imagem…" of "Mudar ícone…": canceled when the owner closed the file dialog */
+export type PickIconResult = ActionResult & { canceled?: boolean }
 
 /** a thread of a project, or its coordinator chat (no threadId) */
 export interface NotifyTarget {
@@ -43,6 +47,12 @@ export interface BrandyApi {
   removeProject(projectId: string): Promise<ActionResult>
   /** display name only; the folder keeps its name */
   renameProject(args: { projectId: string; name: string }): Promise<ActionResult>
+  /** owner only: the rail tile's look ("Mudar ícone…"); undefined goes back to automatic */
+  setProjectLook(args: { projectId: string; look: ProjectLookChoice | undefined }): Promise<ActionResult>
+  /** owner only: file dialog; the picture is copied into the app's data and becomes the look */
+  pickProjectIcon(args: { projectId: string; color?: number }): Promise<PickIconResult>
+  /** the tile's picture (own image or folder logo) as a data URL; source 'logo': only the folder's logo */
+  projectIconImage(projectId: string, source?: 'logo'): Promise<string | null>
   /** moves the project to (or back from) the sidebar's "Arquivados" section */
   setProjectArchived(args: { projectId: string; archived: boolean }): Promise<ActionResult>
   /** the coordinator starts a new session on the next message; memory, threads and chat stay */
@@ -173,6 +183,8 @@ export interface BrandyApi {
     /** main re-reads the file for the values; stdio entries need trusted */
     import(args: { names: string[]; trusted: boolean }): Promise<{ imported: string[] }>
   }
+  /** a native menu item or its accelerator was used */
+  onMenu(cb: (c: MenuCommand) => void): () => void
   /** native notifications of this machine */
   notify: {
     /** what the window is showing (null: something covers it), so what is in sight is not notified */
@@ -182,8 +194,6 @@ export interface BrandyApi {
     /** a notification was clicked: take the target */
     onOpen(cb: () => void): () => void
   }
-  /** the internal browser of this machine */
-  browser: BrowserApi
   /** paths named in chat messages (this machine only) */
   files: FileLinksApi
   /** the chat outside any project, on this machine only */
@@ -209,7 +219,6 @@ export interface BrandyApi {
     /** forgets one pairing; a host also stops being dialed and its projects leave the sidebar */
     revoke(args: { pub: string; role: TrustRole }): Promise<void>
     setTerminal(args: { pub: string; on: boolean }): Promise<void>
-    setBrowser(args: { pub: string; on: boolean }): Promise<void>
     /** client side: hosts seen by mDNS that are not paired yet */
     discovered(): Promise<DiscoveredHost[]>
     /** mDNS browsing runs only while the pairing list is open: true when it opens, false when it closes */

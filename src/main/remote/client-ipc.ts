@@ -92,7 +92,6 @@ export function startClient({ engine, remote, getWin }: ClientIpcDeps): RemoteHo
   add('remote:set-terminal', (a: { pub: string; on: boolean }) => trust.setTerminal(String(a.pub), !!a.on))
   add('remote:discovered', () => hosts.discovered())
   add('remote:discover', (on: boolean) => hosts.discover(!!on))
-  add('remote:set-browser', (a: { pub: string; on: boolean }) => trust.setBrowser(String(a.pub), !!a.on))
   // asked by the phone page; browsing stops by itself once it stops asking
   add('remote:peers', () => {
     hosts.discover(true)

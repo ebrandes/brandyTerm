@@ -38,8 +38,6 @@ export interface TrustedDevice {
   addedAt: string
   lastSeen?: string
   terminal: boolean
-  /** may see and drive this machine's internal browser */
-  browser: boolean
 }
 
 /** A paired machine this one dials, as the renderer sees it. */

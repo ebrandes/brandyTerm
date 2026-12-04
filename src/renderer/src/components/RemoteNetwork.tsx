@@ -40,7 +40,11 @@ function Discovered({ h }: { h: DiscoveredHost }) {
         <span className="rp-hover-word">{open ? 'Fechar' : 'Parear'}</span>
       </button>
       {open && (
-        <form className="rp-found" onSubmit={submit} onKeyDown={(e) => e.key === 'Escape' && toggle()}>
+        <form className="rp-found" onSubmit={submit} onKeyDown={(e) => {
+          if (e.key !== 'Escape') return
+          e.preventDefault()
+          toggle()
+        }}>
           <input autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="Código" aria-label={`Código de ${h.name}`} autoCapitalize="characters" spellCheck={false} autoComplete="off" maxLength={19} />
           <button type="submit" className="rp-btn" disabled={busy || !code.trim()}>Parear</button>
           {code.trim() && <PairWarning />}

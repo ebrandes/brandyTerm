@@ -36,7 +36,7 @@ test('the viewer calls are for paired computers; managing grants is for this mac
   }
   for (const ch of LOCAL) assert.equal(ruleOf(ch), 'deny', ch)
   const { registry } = setup()
-  const remote = { remote: { deviceId: 'devA', terminal: true, browser: true } }
+  const remote = { remote: { deviceId: 'devA', terminal: true } }
   await assert.rejects(registry.invoke('view:grants', undefined, remote), /Não permitido remotamente/)
   await assert.rejects(registry.invoke('view:revoke', 'x', remote), /Não permitido remotamente/)
 })

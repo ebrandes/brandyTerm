@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import { codexArgs } from './codex.ts'
 import { setGatewayProvider } from './gateway-launch.ts'
 import { LOCAL_NET, OPEN_NET } from './codex-net.ts'
-import { BROWSER_TOOL_NAMES } from '../connectors/browser-tools.ts'
 import { APP_TOOLS, GATEWAY_TOOL_NAMES, SKILL_TOOLS, TOOLS } from '../connectors/gateway-protocol.ts'
 
 const thread = { projectId: 'p', threadId: 't' }
@@ -23,7 +22,7 @@ const closed = (head: string[], sandbox: string[]) => [
     'mcp_servers.brandy.args=["/g.js"]',
     'mcp_servers.brandy.env={ BRANDY_GATEWAY_SOCKET = "/s" }',
     'mcp_servers.brandy.tool_timeout_sec=960',
-    ...[...[...TOOLS, ...APP_TOOLS].map((t) => t.name), ...BROWSER_TOOL_NAMES].map(approval)
+    ...[...[...TOOLS, ...APP_TOOLS].map((t) => t.name)].map(approval)
   ].flatMap((v) => ['-c', v]),
   '-'
 ]
@@ -54,8 +53,8 @@ test('with allow-all codex asks for none of the gateway tools', () => {
     const cleared = codexArgs({ ...work, allowAll: true, sessionId }).filter((x) => x.includes('approval_mode'))
     assert.deepEqual(cleared, GATEWAY_TOOL_NAMES.map(approval))
   }
-  // every tool the gateway can list: connectors and their discovery, app, browser and skills
-  assert.deepEqual(GATEWAY_TOOL_NAMES, [...[...TOOLS, ...APP_TOOLS].map((t) => t.name), ...BROWSER_TOOL_NAMES, ...SKILL_TOOLS.map((t) => t.name)])
+  // every tool the gateway can list: connectors and their discovery, app and skills
+  assert.deepEqual(GATEWAY_TOOL_NAMES, [...[...TOOLS, ...APP_TOOLS].map((t) => t.name), ...SKILL_TOOLS.map((t) => t.name)])
   assert.ok(GATEWAY_TOOL_NAMES.includes('list_connectors') && GATEWAY_TOOL_NAMES.includes('call_connector'))
 })
 

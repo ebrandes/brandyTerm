@@ -1,4 +1,4 @@
-import { Globe, SquareTerminal, X } from 'lucide-react'
+import { SquareTerminal, X } from 'lucide-react'
 import type { TrustedDevice } from '../../../shared/remote/machine.ts'
 import { lastSeenShort, roleLabel, type DeviceLink } from '../machine-groups'
 import { OsIcon } from './MachineChip'
@@ -8,7 +8,7 @@ const DOT = { online: 'dot-ok', offline: 'dot-off', unknown: 'rp-dot-hollow' } a
 interface Props {
   device: TrustedDevice
   link: DeviceLink
-  onAllow: (set: 'setTerminal' | 'setBrowser', on: boolean) => void
+  onAllow: (on: boolean) => void
   onRemove: () => void
 }
 
@@ -17,8 +17,8 @@ export function RemoteDeviceRow({ device: d, link, onAllow, onRemove }: Props) {
   const client = d.role === 'client'
   const phone = d.os === 'phone'
   const meta = client ? lastSeenShort(d.lastSeen) : link.state === 'unknown' ? '' : link.state
-  const toggle = (label: string, tip: string, on: boolean, set: 'setTerminal' | 'setBrowser', Icon: typeof Globe) => (
-    <button className="rp-act" aria-pressed={on} aria-label={`${label} de ${d.name}`} title={`${label} ${on ? 'liberado' : 'bloqueado'}: ${tip}`} onClick={() => onAllow(set, !on)}>
+  const toggle = (label: string, tip: string, on: boolean, Icon: typeof SquareTerminal) => (
+    <button className="rp-act" aria-pressed={on} aria-label={`${label} de ${d.name}`} title={`${label} ${on ? 'liberado' : 'bloqueado'}: ${tip}`} onClick={() => onAllow(!on)}>
       <Icon size={13} />
     </button>
   )
@@ -30,8 +30,7 @@ export function RemoteDeviceRow({ device: d, link, onAllow, onRemove }: Props) {
         <span className="rp-item-name">{d.name}</span>
         <span className="rp-meta">{meta}</span>
         <span className="rp-acts">
-          {client && phone && toggle('Navegador', 'ver e controlar o navegador interno, com as sessões logadas nele', d.browser, 'setBrowser', Globe)}
-          {client && phone && toggle('Terminal', 'um shell completo nas pastas dos projetos', d.terminal, 'setTerminal', SquareTerminal)}
+          {client && phone && toggle('Terminal', 'um shell completo nas pastas dos projetos', d.terminal, SquareTerminal)}
           {client && !phone && (
             <button className="rp-act" disabled aria-pressed={d.terminal} aria-label="Terminal remoto (em breve)" title="Terminal remoto (em breve): disponível numa próxima fase">
               <SquareTerminal size={13} />

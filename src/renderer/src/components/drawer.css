@@ -1,0 +1,42 @@
+/* The drawer: a floating panel beside the rail, with a veil behind it (mockup Main.dc.html).
+   The veil starts below the 38px .titlebar strip, so the window can still be dragged by it. */
+.drawer-veil { position: fixed; top: 38px; right: 0; bottom: 0; left: var(--rail-w, 64px); z-index: 24; background: color-mix(in srgb, var(--scrim) 50%, transparent); cursor: default; -webkit-app-region: no-drag; }
+.drawer { position: fixed; top: 12px; bottom: 12px; left: calc(var(--rail-w, 64px) + 8px); z-index: 25; width: 520px; max-width: calc(100vw - var(--rail-w, 64px) - 16px); display: flex; overflow: hidden; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 16px; box-shadow: 0 24px 60px color-mix(in srgb, var(--shadow) 55%, transparent); animation: drawer-in .14s ease-out; -webkit-app-region: no-drag; }
+@keyframes drawer-in { from { opacity: 0; transform: translateX(-8px); } }
+/* dialogs opened from a panel cover the window, not just the drawer */
+.drawer .modal-back { position: fixed; z-index: 40; }
+
+/* column of sections; the update popover opens inside it, so it hangs from the left and fits its width */
+.drawer-nav .update-pop { left: 0; right: auto; width: 156px; }
+.drawer-nav { width: 180px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 18px 10px; overflow-y: auto; background: var(--bg); border-right: 1px solid var(--line); }
+.drawer-brand { margin: 0 0 6px; padding: 0 6px 0 10px; }
+.drawer-group { padding: 12px 10px 6px; font-size: 10px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
+.drawer-sec { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--text-dim); text-align: left; transition: background .12s; }
+.drawer-sec:hover { background: var(--card-hi); color: var(--text); }
+.drawer-sec.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.drawer-sec-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+.drawer-count { flex: none; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* the open section */
+.drawer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 20px 18px; overflow-y: auto; }
+.drawer-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.drawer-title { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text); outline: none; }
+.drawer-summary { flex: none; max-width: 60%; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer-search { flex: none; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); color: var(--faint); font-size: 13px; }
+.drawer-search:focus-within { border-color: var(--accent-line); }
+.drawer-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 0; color: var(--text); font: inherit; }
+.drawer-empty { margin: 4px 2px; font-size: 13px; color: var(--muted); }
+
+/* today's panels, flat: rows become cards */
+.drawer-body .side-body { padding: 0; }
+.drawer-body .side-flat-head { height: auto; padding: 0 2px; margin-bottom: 8px; }
+.drawer-body .side-flat-head .side-actions { margin-left: auto; }
+.drawer-body .side-tools { margin-bottom: 10px; }
+.drawer-body [data-row] { margin-bottom: 6px; padding: 8px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+.drawer-body [data-row]:hover { background: var(--card-hi); border-color: var(--line-hi); }
+.drawer-body [data-row][hidden] { display: none !important; }
+.drawer-body .aq ul { list-style: none; margin: 0; padding: 0; }
+.drawer-body .archived-list { margin: 0; padding: 0; }
+.drawer-body .usage-open { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } .drawer-sec { transition: none; } }

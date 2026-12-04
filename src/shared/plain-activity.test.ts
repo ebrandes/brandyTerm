@@ -32,7 +32,6 @@ test('files, connectors and subagents keep only what a person reads', () => {
   assert.equal(plainStep('MCP github · get_issue', 'now'), 'Usando o conector github')
   assert.equal(plainStep('REPL: Conferir os testes', 'past'), 'Conferir os testes')
   assert.equal(plainStep('Agente Explore: Mapear o cartão', 'past'), 'Mapear o cartão')
-  assert.equal(plainStep('Navegador: abrir http://localhost:3000/x', 'past'), 'usou o navegador')
   assert.equal(plainStep('file_change', 'past'), 'editou arquivos')
   assert.equal(plainStep('Bash npm test', 'now'), 'Rodando os testes')
 })

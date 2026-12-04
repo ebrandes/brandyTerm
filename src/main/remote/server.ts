@@ -159,7 +159,7 @@ export class HostServer extends EventEmitter {
     this.code = null
   }
 
-  /** Pushes to one device only (terminal output, browser frames); false when it is not connected. */
+  /** Pushes to one device only (terminal output); false when it is not connected. */
   pushTo(deviceId: string, topic: string, payload: unknown): boolean {
     let sent = false
     for (const l of this.live) {
@@ -279,7 +279,7 @@ export class HostServer extends EventEmitter {
       const refused = dev.os === 'phone' ? phoneRefusal(channel, auth.arg) : null
       if (refused) throw new Error(refused)
       this.deps.guard.before(channel, auth.arg, state)
-      const out = await this.deps.invoke(channel, auth.arg, { remote: { deviceId: ch.peerPub, terminal: dev.terminal, browser: dev.browser } })
+      const out = await this.deps.invoke(channel, auth.arg, { remote: { deviceId: ch.peerPub, terminal: dev.terminal } })
       return this.deps.guard.after(channel, auth.arg, out, this.deps.state())
     } catch (error) {
       const msg = auth.ok ? 'chamada falhou' : 'chamada recusada'

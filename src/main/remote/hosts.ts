@@ -204,7 +204,7 @@ export class RemoteHosts extends EventEmitter {
 
   /** The way back of a mutual pairing: the host, proven by the code, may control this machine too. */
   private serveBack({ pub, machine }: { pub: string; machine: MachineInfo }): void {
-    this.deps.trust.add({ pub, role: 'client', machineId: machine.id, name: machine.name, os: machine.os, browser: false })
+    this.deps.trust.add({ pub, role: 'client', machineId: machine.id, name: machine.name, os: machine.os })
     this.deps.trust.revokeOthers(machine.id, pub, 'client')
     this.deps.onMutual?.()
   }

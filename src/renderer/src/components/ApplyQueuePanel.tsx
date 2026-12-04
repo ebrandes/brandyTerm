@@ -1,7 +1,9 @@
+import { useContext } from 'react'
 import type { ApplyItem, ApplyQueueView } from '../../../shared/apply-queue.ts'
 import { statusLine } from '../../../shared/apply-queue.ts'
 import type { Project } from '../types'
 import { ApplyActions } from './ApplyActions'
+import { SideFlat } from './SideSection'
 import './apply-queue.css'
 
 /** who the request is waiting on, when it is waiting */
@@ -15,7 +17,7 @@ function Row({ item, project, line }: { item: ApplyItem; project?: string; line:
   const files = `${item.worktree}\n${item.branch} · ${item.head.slice(0, 8)}\n\n${item.files.join('\n')}`
   const label = tag(item)
   return (
-    <li className={`aq-item aq-${item.status}${item.deferredAt ? ' aq-deferred' : ''}`}>
+    <li className={`aq-item aq-${item.status}${item.deferredAt ? ' aq-deferred' : ''}`} data-row>
       {label && <span className="aq-tag">{label}</span>}
       <div className="aq-title" title={files}>{item.title}</div>
       <div className="aq-sub" title={files}>
@@ -29,11 +31,12 @@ function Row({ item, project, line }: { item: ApplyItem; project?: string; line:
 
 /** Sidebar "Aplicações": worktrees waiting to go into a project folder. Hidden while there are none. */
 export function ApplyQueuePanel({ queue, projects }: { queue?: ApplyQueueView; projects: Project[] }) {
+  const flat = !!useContext(SideFlat)
   if (!queue?.items.length) return null
   const blocking = queue.items.filter((i) => i.status === 'pending' || i.status === 'failed' || i.status === 'applying')
   return (
     <section className="aq" aria-label="Aplicações">
-      <h2 className="side-title">Aplicações</h2>
+      {!flat && <h2 className="side-title">Aplicações</h2>}
       <ul>
         {queue.items.map((item) => {
           const at = blocking.indexOf(item)

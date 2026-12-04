@@ -25,8 +25,8 @@ export class TrustStore extends EventEmitter {
   private load(): TrustedDevice[] {
     try {
       const v = JSON.parse(fs.readFileSync(this.trustFile, 'utf8'))
-      // entries written before roles existed were all clients
-      if (Array.isArray(v)) return v.map(d => ({ ...d, role: d.role === 'host' ? 'host' : 'client', browser: d.browser === true }))
+      // entries written before roles existed were all clients; `browser` belonged to the removed built-in browser
+      if (Array.isArray(v)) return v.map(({ browser: _old, ...d }) => ({ ...d, role: d.role === 'host' ? 'host' : 'client' }))
     } catch { /* missing or corrupt */ }
     keepCorrupt(this.trustFile)
     return []
@@ -60,14 +60,13 @@ export class TrustStore extends EventEmitter {
   }
 
   /** Unique per (pub, role): the same machine may be both a client and a host. */
-  add(d: Omit<TrustedDevice, 'addedAt' | 'terminal' | 'browser'> & { browser?: boolean }): TrustedDevice {
+  add(d: Omit<TrustedDevice, 'addedAt' | 'terminal'>): TrustedDevice {
     const prev = this.devices.find(x => x.pub === d.pub && x.role === d.role)
     const next: TrustedDevice = {
       pub: d.pub, role: d.role, machineId: d.machineId, name: d.name, os: d.os,
       ...(d.lastSeen ? { lastSeen: d.lastSeen } : {}),
       addedAt: prev?.addedAt ?? new Date().toISOString(),
-      terminal: prev?.terminal ?? false,
-      browser: d.browser ?? prev?.browser ?? false
+      terminal: prev?.terminal ?? false
     }
     this.devices = [...this.devices.filter(x => !(x.pub === d.pub && x.role === d.role)), next]
     this.save()
@@ -99,13 +98,6 @@ export class TrustStore extends EventEmitter {
     const d = this.devices.find(x => x.pub === pub && x.role === 'client')
     if (!d || d.terminal === on) return
     d.terminal = on
-    this.save()
-  }
-
-  setBrowser(pub: string, on: boolean): void {
-    const d = this.devices.find(x => x.pub === pub && x.role === 'client')
-    if (!d || d.browser === on) return
-    d.browser = on
     this.save()
   }
 }

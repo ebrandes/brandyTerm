@@ -65,6 +65,8 @@ export const RULES = {
   'project:set-remote-hidden': 'deny',
   // only the owner unlocks a project on this machine
   'project:set-allow-all': 'deny',
+  // the tile's icon: chosen, picked from this machine's disk and read from its folders by the owner only
+  'project:look': 'deny', 'project:pickIcon': 'deny', 'project:iconImage': 'deny',
   'plugin:install': 'deny',
   'plugin:open-report': 'deny',
   // installing brings code that runs here, from folders and repositories this machine can reach
@@ -126,36 +128,9 @@ export const RULES = {
   'agents:recheck': 'pass',
   'notify:view': 'deny',
   'notify:take-target': 'deny',
-  // the internal browser holds this user's logins: only this machine's window drives it
-  'browser:get': 'deny',
-  'browser:show': 'deny',
-  'browser:bounds': 'deny',
-  'browser:hide': 'deny',
-  'browser:open': 'deny',
-  'browser:close': 'deny',
-  'browser:tab-new': 'deny',
-  'browser:tab-activate': 'deny',
-  'browser:tab-close': 'deny',
-  'browser:panel': 'deny',
-  'browser:navigate': 'deny',
-  'browser:nav': 'deny',
-  'browser:device': 'deny',
-  'browser:import-info': 'deny',
-  'browser:import': 'deny',
-  'browser:fill': 'deny',
-  'browser:clear': 'deny',
-  // the live mirror a paired device drives, only with the per-device browser permission
-  'browser:mirror-tabs': 'browser',
-  'browser:mirror-start': 'browser',
-  'browser:mirror-stop': 'browser',
-  'browser:mirror-input': 'browser',
-  'browser:mirror-activate': 'browser',
-  'browser:mirror-nav': 'browser',
-  'browser:mirror-navigate': 'browser',
   // for the phone page: the other computers this one sees on the network
   'remote:peers': 'pass',
   'remote:open-phone-pairing': 'deny',
-  'remote:set-browser': 'deny',
   // the general chat spends this machine's account and clones or opens its folders
   'general:send': 'deny',
   'general:set-agent': 'deny',
@@ -176,7 +151,6 @@ export type Channel = keyof typeof RULES
 /** registered on the host but reached only through remote:call, so the preload never invokes them */
 export const REMOTE_ONLY: string[] = [
   'fs:browse', 'project:add-path', 'attach:read', 'artifact:bytes', 'remote:peers',
-  'browser:mirror-tabs', 'browser:mirror-start', 'browser:mirror-stop', 'browser:mirror-input', 'browser:mirror-activate', 'browser:mirror-nav', 'browser:mirror-navigate',
   'view:resolve', 'view:locate', 'view:grant', 'view:stat', 'view:read'
 ]
 

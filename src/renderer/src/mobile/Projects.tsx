@@ -27,9 +27,7 @@ export function Projects({ link, links, go, onBack }: {
   const projects = activeProjects(link.state?.projects ?? [])
   return (
     <>
-      <Header title={machine.name} sub={<><Platform os={machine.os} /><StatusDot link={link} /></>} onBack={onBack}>
-        <button className="m-btn small" onClick={() => go({ at: 'browser', id: machine.id })}>Navegador</button>
-      </Header>
+      <Header title={machine.name} sub={<><Platform os={machine.os} /><StatusDot link={link} /></>} onBack={onBack} />
       {links.length > 1 && (
         <nav className="m-switch" aria-label="Computadores">
           {links.map(l => (

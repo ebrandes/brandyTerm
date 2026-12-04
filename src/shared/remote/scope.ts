@@ -16,7 +16,7 @@ export const SCOPED: Record<string, Where> = {
   'process:stop': 'projectId', 'process:remove': 'projectId', 'attach:save': 'projectId',
   'attach:read': 'projectId', 'artifact:bytes': 'projectId',
   'project:rename': 'projectId', 'project:archive': 'projectId', 'project:clear-context': 'projectId',
-  'project:reveal': 'projectId',
+  'project:reveal': 'projectId', 'project:look': 'projectId', 'project:pickIcon': 'projectId', 'project:iconImage': 'projectId',
   'skills:toggle': 'projectId', 'skills:installMissing': 'projectId'
 }
 
@@ -32,8 +32,7 @@ export const UNSCOPED = new Set([
   'remote:hosts', 'remote:states', 'remote:call', 'remote:open-pairing', 'remote:close-pairing', 'remote:devices',
   'remote:revoke', 'remote:set-terminal', 'remote:discovered', 'remote:pair', 'remote:rename', 'remote:open-bytes',
   'remote:discover',
-  'remote:status', 'remote:open-phone-pairing', 'remote:set-browser', 'remote:peers',
-  'browser:mirror-tabs', 'browser:mirror-start', 'browser:mirror-stop', 'browser:mirror-input', 'browser:mirror-activate', 'browser:mirror-nav', 'browser:mirror-navigate',
+  'remote:status', 'remote:open-phone-pairing', 'remote:peers',
   'fs:browse', 'project:add-path',
   'skills:setLibrary', 'skills:refresh',
   'update:get', 'update:open-release',

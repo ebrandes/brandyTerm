@@ -67,16 +67,12 @@ test('a paired phone approves once but never lifts approvals; revoking drops it 
   return withHost(async env => {
     env.reg.add('thread:approve', () => 'ok', 'pass')
     env.reg.add('thread:allowAll', () => 'ok', 'pass')
-    env.reg.add('browser:mirror-tabs', () => 'tabs', 'browser')
     const key = newKeyPair()
     assert.equal((await pair(env, scan(env).code, key)).t, 'paired')
     const ch = await dialAs(env, key)
     assert.equal(await ch.request('thread:approve', { projectId: 'a', decision: 'allow' }), 'ok')
     await assert.rejects(ch.request('thread:approve', { projectId: 'a', decision: 'allowAll' }), /só é possível/)
     await assert.rejects(ch.request('thread:allowAll', { projectId: 'a' }), /só no computador/)
-    assert.equal(await ch.request('browser:mirror-tabs', undefined), 'tabs')
-    env.trust.setBrowser(toB64(key.pub), false)
-    await assert.rejects(ch.request('browser:mirror-tabs', undefined))
     const told: string[] = []
     ch.onPush(topic => told.push(topic))
     const end = closed(ch)

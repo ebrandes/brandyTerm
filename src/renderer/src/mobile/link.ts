@@ -80,7 +80,7 @@ export class HostLink {
     return () => void this.watchers.delete(cb)
   }
 
-  /** pushes other than the state: terminal output and the mirrored browser */
+  /** pushes other than the state: terminal output */
   onPush(cb: PushListener): () => void {
     this.pushes.add(cb)
     return () => void this.pushes.delete(cb)

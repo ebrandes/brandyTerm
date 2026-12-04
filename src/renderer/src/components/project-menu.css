@@ -1,9 +1,9 @@
-/* Project context menu, inline rename, "Arquivados" section and the menu's dialogs */
+/* Project context menu, "Arquivados" section and the menu's dialogs */
 
 /* Windows: the .titlebar drag strip (top 38px) is hit-tested by the OS, above the page. A click there
    moves the window and a right-click opens the system menu, so whatever can sit under it (a menu opened
    near the top, rows scrolled up) opts out. Harmless on macOS. */
-.ctx-menu, .side-head, .project-list, .archived-projects { -webkit-app-region: no-drag; }
+.ctx-menu, .side-head, .archived-projects { -webkit-app-region: no-drag; }
 
 .ctx-menu { position: fixed; z-index: 120; min-width: 228px; padding: 5px; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 10px; box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 45%, transparent); }
 .ctx-item { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 7px; font-size: 13px; color: var(--text); text-align: left; }
@@ -16,12 +16,6 @@
 .ctx-item[aria-disabled='true']:hover, .ctx-item[aria-disabled='true']:focus { background: var(--card); }
 .ctx-sep { height: 1px; margin: 4px 6px; background: var(--line-hi); }
 .ctx-note { margin: 4px 6px 2px; padding-top: 6px; border-top: 1px solid var(--line-hi); max-width: 240px; font-size: 11.5px; line-height: 1.4; color: var(--amber); }
-
-.project-item.menu-open { background: var(--card); color: var(--text); }
-.project-x:disabled { cursor: default; color: var(--faint); }
-.project-rename { padding: 5px 8px 5px 10px; }
-.project-rename input { flex: 1; min-width: 0; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--card); color: var(--text); font-size: 14px; outline: none; }
-.project-rename input.invalid { border-color: var(--red); }
 
 .archived-projects { margin-top: 10px; }
 .archived-head { width: 100%; display: flex; align-items: center; gap: 6px; padding: 4px 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); text-align: left; border-radius: 6px; }

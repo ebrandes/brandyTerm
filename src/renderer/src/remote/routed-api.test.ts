@@ -131,3 +131,12 @@ test('paths cited by a remote thread are resolved on its machine and never opene
   assert.deepEqual(f.calls, [{ machineId: 'm1', channel: 'view:resolve', arg: { projectId: 'p1', paths: ['a.mp4', 'b'] } }])
   assert.deepEqual(found, [{ path: 'C:\\f\\a.mp4', kind: 'file', canOpen: false, remote: { machineId: 'm1' } }, null])
 })
+
+test('ícone de projeto de outra máquina: nada vai para lá, nem lê disco aqui', async () => {
+  const f = fake(async () => 'x')
+  const api = createRoutedApi(f.api)
+  assert.equal(await api.projectIconImage('@m1/p1'), null)
+  assert.equal((await api.setProjectLook({ projectId: '@m1/p1', look: undefined })).ok, false)
+  assert.equal((await api.pickProjectIcon({ projectId: '@m1/p1' })).ok, false)
+  assert.deepEqual(f.calls, [])
+})

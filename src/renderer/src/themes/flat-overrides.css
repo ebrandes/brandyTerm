@@ -7,5 +7,4 @@
 /* opacidade em bloco com texto derrubaria o contraste abaixo do AA */
 :root[data-theme='brandy-flat'] .resolved .tcard,
 :root[data-theme='brandy-flat'] .ask.answered,
-:root[data-theme='brandy-flat'] .machine-group.offline .project-item,
 :root[data-theme='brandy-flat'] .conn-more { opacity: 1; }

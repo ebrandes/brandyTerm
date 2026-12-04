@@ -13,3 +13,8 @@ export function onNotice(cb: Listener): () => void { subs.add(cb); return () => 
 
 /** `void api.x().catch(report)`: shows why an action failed. */
 export const report = (e: unknown): void => showNotice(errorText(e))
+
+/** `void api.x().then(reportRefusal, report)`: shows why the main process refused an action ({ ok: false }). */
+export const reportRefusal = (r: { ok: boolean; error?: string } | undefined): void => {
+  if (r && !r.ok) showNotice(r.error ?? 'Não deu para concluir a ação.')
+}

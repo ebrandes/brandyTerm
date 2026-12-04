@@ -37,6 +37,7 @@ export function SkillsLibraryFooter({ repo }: { repo: string }) {
           onKeyDown={(e) => {
             if (e.key === 'Enter') void save()
             if (e.key === 'Escape') {
+              e.preventDefault()
               setDraft(null)
               setErro(undefined)
             }

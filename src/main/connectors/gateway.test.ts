@@ -7,7 +7,6 @@ import net from 'node:net'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { startGatewayServer, type GwHandler } from './gateway-server.ts'
-import { BROWSER_TOOL_NAMES } from './browser-tools.ts'
 import { createCalls, RESULT_CAP } from './calls.ts'
 import { GATEWAY_TOOL_NAMES, MAX_REPLY } from './gateway-protocol.ts'
 import type { Connector } from '../../shared/connectors.ts'
@@ -47,7 +46,7 @@ const listHandler: GwHandler = async (_c, req) => {
 test('lists the connector and app tools', async () => {
   await withGateway(listHandler, async c => {
     const { tools } = await c.listTools()
-    assert.deepEqual(tools.map(t => t.name), ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread', 'message_thread', ...BROWSER_TOOL_NAMES])
+    assert.deepEqual(tools.map(t => t.name), ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread', 'message_thread'])
   })
 })
 
@@ -57,11 +56,12 @@ test('the skills tools are listed only with the skills flag, and reach main as o
   await withGateway(h, async c => {
     const { tools } = await c.listTools()
     assert.deepEqual(tools.map(t => t.name), [
-      'list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread', 'message_thread', ...BROWSER_TOOL_NAMES,
+      'list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread', 'message_thread',
       'skills_catalog', 'skills_add', 'skills_remove', 'skills_resolve', 'skills_import', 'skills_push',
     ])
     // what codex clears with allow-all is exactly what the gateway can list
     assert.deepEqual([...tools.map(t => t.name)].sort(), [...GATEWAY_TOOL_NAMES].sort())
+    assert.ok(!GATEWAY_TOOL_NAMES.some((n) => n.startsWith('browser_')))
     assert.equal(text(await c.callTool({ name: 'skills_add', arguments: { id: 'x', motivo: 'y' } })), 'ok')
   }, undefined, { BRANDY_GATEWAY_SKILLS: '1' })
   assert.deepEqual(seen, [{ op: 'skills', tool: 'skills_add', args: { id: 'x', motivo: 'y' } }])

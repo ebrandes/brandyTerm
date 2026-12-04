@@ -1,0 +1,3 @@
+/* What goes inside a project tile (ProjectIcon.tsx): initials, a list icon or a picture. */
+.project-initials { font-weight: 700; letter-spacing: -.2px; line-height: 1; white-space: nowrap; user-select: none; }
+.project-icon-img { display: block; object-fit: contain; border-radius: 4px; pointer-events: none; }

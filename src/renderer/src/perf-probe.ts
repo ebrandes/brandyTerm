@@ -86,7 +86,7 @@ async function openThread(title: string) {
 }
 
 export async function runProbe(scenario: string): Promise<void> {
-  await until('interface', () => document.querySelector('.sidebar'))
+  await until('interface', () => document.querySelector('.rail'))
   await painted()
   report({ mark: 'renderer.ready' })
   try {

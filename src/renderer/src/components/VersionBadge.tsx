@@ -27,12 +27,17 @@ export function VersionBadge() {
   useEffect(() => {
     if (!open) return
     const outside = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    // capture phase, so an enclosing drawer sees the Esc already taken and stays open
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      setOpen(false)
+    }
     window.addEventListener('mousedown', outside)
-    window.addEventListener('keydown', escape)
+    window.addEventListener('keydown', escape, true)
     return () => {
       window.removeEventListener('mousedown', outside)
-      window.removeEventListener('keydown', escape)
+      window.removeEventListener('keydown', escape, true)
     }
   }, [open])
 

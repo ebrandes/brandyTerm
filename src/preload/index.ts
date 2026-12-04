@@ -22,6 +22,9 @@ const api: BrandyApi = {
   setProjectArchived: (a) => ipcRenderer.invoke('project:archive', a),
   clearCoordinatorContext: (a) => ipcRenderer.invoke('project:clear-context', a),
   revealProject: (a) => ipcRenderer.invoke('project:reveal', a),
+  setProjectLook: (a) => ipcRenderer.invoke('project:look', a),
+  pickProjectIcon: (a) => ipcRenderer.invoke('project:pickIcon', a),
+  projectIconImage: (projectId, source) => ipcRenderer.invoke('project:iconImage', { projectId, source }),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   settingsFile: {
     export: () => ipcRenderer.invoke('settings:export'),
@@ -117,27 +120,6 @@ const api: BrandyApi = {
     open: (path) => ipcRenderer.invoke('files:open', path),
     reveal: (path) => ipcRenderer.invoke('files:reveal', path)
   },
-  browser: {
-    get: () => ipcRenderer.invoke('browser:get'),
-    onChange: (cb) => listen('browser:changed', cb),
-    onReveal: (cb) => listen('browser:reveal', cb),
-    show: (rect) => ipcRenderer.invoke('browser:show', rect),
-    setBounds: (rect) => ipcRenderer.invoke('browser:bounds', rect),
-    hide: () => ipcRenderer.invoke('browser:hide'),
-    open: () => ipcRenderer.invoke('browser:open'),
-    close: () => ipcRenderer.invoke('browser:close'),
-    newTab: () => ipcRenderer.invoke('browser:tab-new'),
-    activateTab: (id) => ipcRenderer.invoke('browser:tab-activate', id),
-    closeTab: (id) => ipcRenderer.invoke('browser:tab-close', id),
-    setPanelOpen: (open) => ipcRenderer.invoke('browser:panel', open),
-    navigate: (input) => ipcRenderer.invoke('browser:navigate', input),
-    nav: (action) => ipcRenderer.invoke('browser:nav', action),
-    setDevice: (device) => ipcRenderer.invoke('browser:device', device),
-    importInfo: () => ipcRenderer.invoke('browser:import-info'),
-    importChrome: (req) => ipcRenderer.invoke('browser:import', req),
-    fill: (username) => ipcRenderer.invoke('browser:fill', username),
-    clearData: () => ipcRenderer.invoke('browser:clear')
-  },
   general: {
     send: (text) => ipcRenderer.invoke('general:send', text),
     setAgent: (agent) => ipcRenderer.invoke('general:set-agent', agent),
@@ -146,6 +128,7 @@ const api: BrandyApi = {
     stop: () => ipcRenderer.invoke('general:stop'),
     archived: () => ipcRenderer.invoke('general:archived')
   },
+  onMenu: (cb) => listen('menu:command', cb),
   notify: {
     setView: (view) => ipcRenderer.invoke('notify:view', view),
     takeTarget: () => ipcRenderer.invoke('notify:take-target'),
@@ -165,7 +148,6 @@ const api: BrandyApi = {
     devices: () => ipcRenderer.invoke('remote:devices'),
     revoke: (a) => ipcRenderer.invoke('remote:revoke', a),
     setTerminal: (a) => ipcRenderer.invoke('remote:set-terminal', a),
-    setBrowser: (a) => ipcRenderer.invoke('remote:set-browser', a),
     discovered: () => ipcRenderer.invoke('remote:discovered'),
     discover: (on) => ipcRenderer.invoke('remote:discover', on),
     pair: (a) => ipcRenderer.invoke('remote:pair', a),

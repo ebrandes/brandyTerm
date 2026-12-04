@@ -32,13 +32,13 @@ export function AgentsSection({ agents, machine, viewing }: Props) {
   const hint = viewing ? `${readyLabel(ready)} em ${viewing.name}` : readyLabel(ready)
 
   return (
-    <SideSection id="agents" title="Agentes" summary={ready} hint={hint}>
+    <SideSection id="agents" summary={ready} hint={hint}>
       {viewing && <p className="agent-where">Em {viewing.name}</p>}
       {rows.map(({ agent: a, action, command }) => {
         const open = asking === key(a.id)
         const refusal = actions.refusal(a.id)
         return (
-          <div key={a.id}>
+          <div key={a.id} data-row>
             <div className={`agent-row${a.installed ? '' : ' agent-off'}`} title={a.version ? `${a.version} · ${a.note}` : a.note}>
               <span className={`dot ${!a.installed ? 'dot-off' : a.outdated ? 'dot-partial' : 'dot-ok'}`} />
               <span>{a.name}</span>

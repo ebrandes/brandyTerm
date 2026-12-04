@@ -65,7 +65,7 @@ export function ConnectorRow({ c, projects, here }: Props) {
   }
 
   return (
-    <div className={`conn-row${menu ? ' menu-open' : ''}`} onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
+    <div className={`conn-row${menu ? ' menu-open' : ''}`} data-row onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
       <div className="conn-main">
         <span className={`dot conn-dot ${dot.tone}`} role="img" aria-label={dot.label} title={dot.label} />
         <span className="conn-name" title={c.description ? `${c.name}: ${c.description}` : c.name}>{c.name}</span>
