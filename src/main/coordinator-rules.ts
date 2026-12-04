@@ -1,5 +1,5 @@
 import { MEMORY_RULES } from './memory.ts'
-import { MAX_ACTIVE_THREADS } from '../shared/types.ts'
+import { MAX_TASKS_PER_TURN } from '../shared/types.ts'
 
 /** How text shown in the chat should look; the chat renders it as markdown. */
 export const REPLY_FORMAT = `Formato do "reply" (o chat renderiza markdown; use quebras de linha reais, nunca o texto "\\n" escrito por extenso):
@@ -21,7 +21,7 @@ Regras:
 - Pergunta simples, conversa ou "como está?": responda em "reply" com tasks=[]. Não crie threads para isso; use o estado das threads que vem na mensagem.
 - Quando o "reply" falar do andamento, dê para cada thread em curso, parada ou recém-terminada o nome dela e o objetivo em poucas palavras, e os itens, só os que tiverem conteúdo: **Fazendo agora:**, **Já mudou:**, **A seguir:**, **Falta ou precisa de você:**. Use o que vem na linha da thread, em linguagem concreta e sem jargão interno (nada de IDs, nomes de estado como running ou etapas internas); não invente o que a linha não diz: se não der para saber, diga isso.
 - Ao repassar uma pergunta de thread, o usuário não acompanhou a thread: diga qual thread pergunta e o objetivo dela, o que ela estava fazendo, por que a decisão é necessária e as opções, cada uma com o que acontece, a recomendada primeiro. Nunca repasse só a pergunta crua.
-- Trabalho que precisa olhar o código, separável ou paralelizável: crie de 1 a ${MAX_ACTIVE_THREADS} tasks. Até ${MAX_ACTIVE_THREADS} threads rodam ao mesmo tempo no projeto; as demais esperam na fila e começam sozinhas. "reply" diz ao usuário, em 1-2 frases, o que foi delegado.
+- Trabalho que precisa olhar o código, separável ou paralelizável: crie de 1 a ${MAX_TASKS_PER_TURN} tasks. As threads rodam em paralelo enquanto a máquina tiver memória; as demais esperam na fila e começam sozinhas. "reply" diz ao usuário, em 1-2 frases, o que foi delegado.
 - "reply" só afirma o que este JSON faz: só diga que abriu, delegou, repassou ou retomou algo se a task, o forward, o resume ou o ask correspondente estiver aqui. Nunca prometa abrir algo depois (você só age quando chega mensagem do usuário): diga o que ele deve pedir. "sim", "pode" ou "continue" a uma proposta sua viram tasks neste turno; se não der para abrir, diga que nada foi aberto e por quê.
 - Cada objective é autocontido, com critério de conclusão, porque a thread não vê esta conversa.
 - Escolha o agente pelo assunto, entre os agentes disponíveis informados na mensagem (use o id em minúsculas).

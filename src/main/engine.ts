@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import type { AgentId, AppState, ApprovalDecision, Attachment, Message, Project, SlashCommand, Thread } from '../shared/types.ts'
 import { cancelThreadRun, pumpProject } from './engine-pump.ts'
+import { createThreadGate, pumpAll, syncMemory } from './engine-memory.ts'
+import { clampReservePct } from '../shared/memory-admit.ts'
 import type { RunHandle } from './adapters/types.ts'
 import { addUsage, runOnce } from './run.ts'
 import { runThread } from './thread-run.ts'
@@ -69,6 +71,8 @@ export class Engine extends EventEmitter {
   readonly approvals = new ThreadApprovals(() => this.touch())
   readonly reporter = createReporter(this, (path) => this.pluginsFor(path))
   readonly manager = createManager(this, { enabled: () => appSettings().threadManager !== false, ask: askManager })
+  /** decides, for the whole machine, when the next thread may start */
+  readonly gate = createThreadGate(this, { reservePct: () => clampReservePct(appSettings().memoryReservePct) })
 
   private store: JsonStore
   private latest: LatestVersions = {}
@@ -117,6 +121,7 @@ export class Engine extends EventEmitter {
 
   touch(): void {
     for (const p of this.state.projects) pruneAnsweredAsks(p)
+    syncMemory(this, this.gate)
     this.emit('change')
     this.store.schedule(() => ({ version: 1, projects: this.state.projects, general: this.state.general }))
   }
@@ -304,6 +309,15 @@ export class Engine extends EventEmitter {
 
   pump(p: Project): void {
     pumpProject(this, p)
+  }
+
+  pumpAll(): void {
+    pumpAll(this)
+  }
+
+  /** a thread's run is over: the gate stops measuring it */
+  ended(t: Thread): void {
+    this.gate.ended(t.id)
   }
 
   startThread(p: Project, t: Thread, prompt: string, direct: boolean, attachments?: Attachment[]): void {

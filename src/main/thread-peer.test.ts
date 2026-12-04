@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Message, Project, Thread } from '../shared/types.ts'
-import { MAX_ACTIVE_THREADS } from '../shared/types.ts'
 import { MAX_PEER_MESSAGES, PEER_PER_TURN, pairCount, peerSender, peerText } from '../shared/thread-peer.ts'
 import { appGateway } from './apply-gateway.ts'
 import type { ApplyQueue } from './apply-queue.ts'
@@ -14,6 +13,8 @@ let n = 0
 const msg = (author: Message['author'], text: string, extra: Partial<Message> = {}) => ({ id: String(++n), author, time: '', text, ...extra }) as Message
 const th = (id: string, title: string, state: Thread['state'], extra: Partial<Thread> = {}) =>
   ({ id, title, state, agent: 'claude', objective: `obj ${title}`, runAt: 't1', sessionId: 's', messages: [msg('coordinator', 'obj')], todos: [], steps: [], createdAt: new Date().toISOString(), ...extra }) as unknown as Thread
+
+const FULL = 4
 
 function setup(threads: Thread[]) {
   const p = { id: 'p', name: 'Demo', threads, messages: [] as Message[], synthesized: [] as string[] } as unknown as Project
@@ -29,10 +30,8 @@ function setup(threads: Thread[]) {
       if (t.state === 'running' || t.state === 'queued') enqueueMessage(t, { text })
       else started.push({ id, prompt: text })
     },
-    pump: (q) => {
-      const active = q.threads.filter((t) => t.state === 'running').length
-      wakeIdle(q, active, MAX_ACTIVE_THREADS, msg, (t, prompt) => (t.state = 'running', started.push({ id: t.id, prompt })))
-    },
+    // a stand-in for the memory gate: room for FULL running threads
+    pump: (q) => wakeIdle(q, () => ({ ok: q.threads.filter((t) => t.state === 'running').length < FULL }), msg, (t, prompt) => (t.state = 'running', started.push({ id: t.id, prompt }))),
     touch: () => {}
   }
   const send = (from: string, to: string, text = 'ajuste isto') => messageThread(host, 'p', from, { to, text })
@@ -66,7 +65,7 @@ test('a message to a done thread waits in its queue and a pump with room wakes i
 
 test('without room the message stays queued and starts at the next pump', () => {
   const a = th('a', 'Autora', 'done')
-  const others = Array.from({ length: MAX_ACTIVE_THREADS }, (_, i) => th(`x${i}`, `Outra ${i}`, 'running'))
+  const others = Array.from({ length: FULL }, (_, i) => th(`x${i}`, `Outra ${i}`, 'running'))
   const s = setup([a, ...others])
   others[0].peers = undefined
   s.send('x0', 'Autora')
@@ -75,6 +74,22 @@ test('without room the message stays queued and starts at the next pump', () => 
   others[1].state = 'done'
   s.host.pump(s.p)
   assert.equal(s.started.length, 1)
+})
+
+test('wakeIdle asks the gate before each wake and stops at the first refusal', () => {
+  const a = th('a', 'A', 'done')
+  const b = th('b', 'B', 'done')
+  const idle = th('c', 'C', 'done')
+  enqueueMessage(a, { text: 'um' })
+  enqueueMessage(b, { text: 'dois' })
+  const p = { id: 'p', threads: [idle, a, b], messages: [], synthesized: [] } as unknown as Project
+  const woke: string[] = []
+  let asked = 0
+  // admits one: the second is refused and stays in line
+  wakeIdle(p, () => ({ ok: ++asked === 1 }), msg, (t) => void woke.push(t.id))
+  assert.deepEqual(woke, ['a'])
+  assert.equal(asked, 2)
+  assert.equal(b.queued?.length, 1)
 })
 
 test('the reply goes back and adds to the same pair', () => {

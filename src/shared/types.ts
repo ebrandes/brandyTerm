@@ -13,6 +13,7 @@ import type { AppSettings } from './app-settings.ts'
 import type { UsageCount, UsageRef } from './usage.ts'
 import type { MessageModel } from './model-prefix.ts'
 import type { AgentActionReport } from './agent-actions.ts'
+import type { MemoryView, WaitReason } from './memory-admit.ts'
 
 export type { CatalogItem, ProjectSkillsView, SkillRow, SkillsList } from './skills.ts'
 export type { AccountsState, ClaudeAccount, LimitWindow } from './account-types.ts'
@@ -168,6 +169,8 @@ export interface Thread {
   peers?: Record<string, { title: string; sent: number; extra?: boolean }>
   /** starts only after this thread leaves running/queued/waiting */
   after?: { id: string; title: string }
+  /** queued: why the last pump did not start it */
+  wait?: WaitReason
   tier?: Tier
   /** `pesado+`: a `pesado` thread that failed was replaced by this one */
   boost?: boolean
@@ -340,9 +343,12 @@ export interface AppState {
   general?: GeneralChatState
   /** this machine's install or update, for paired machines; its presence says they may ask for one */
   agentAction?: AgentActionReport
+  /** the machine's memory and the running threads, while any thread is queued or running */
+  memory?: MemoryView
 }
 
-export const MAX_ACTIVE_THREADS = 4
+/** tasks a coordinator plan creates, and threads one turn of a thread opens */
+export const MAX_TASKS_PER_TURN = 4
 
 /** files per message */
 export const MAX_FILES = 12

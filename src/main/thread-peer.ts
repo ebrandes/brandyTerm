@@ -70,7 +70,7 @@ export function messageThread(host: PeerHost, projectId: string, threadId: strin
     return `“${to.title}” espera uma resposta do usuário: a mensagem fica guardada e chega a ela logo depois dessa resposta, sem o usuário precisar repassar (restam ${left} neste par). Não peça ao usuário para colar o texto; termine o que for seu e encerre o turno.`
   }
   if (to.state === 'done') {
-    // not sendToThread: it would start the turn now, past the parallelism ceiling; pump wakes it when there is room
+    // not sendToThread: it would start the turn now, before the memory gate admits it; pump wakes it when it does
     enqueueMessage(to, { text: body })
     host.pump(p)
   } else {
@@ -94,15 +94,13 @@ export function resetPeers(p: Project, t?: Thread): void {
 
 type NewMessage = (author: Message['author'], text: string, extra?: Partial<Message>) => Message
 
-/** Starts the finished threads that have messages waiting, while there is room; returns the new count of running threads. */
-export function wakeIdle(p: Project, active: number, max: number, msg: NewMessage, start: (t: Thread, prompt: string, files: Attachment[]) => void): number {
-  let n = active
+/** Starts the finished threads that have messages waiting, while `admit` lets one more start. */
+export function wakeIdle(p: Project, admit: () => { ok: boolean }, msg: NewMessage, start: (t: Thread, prompt: string, files: Attachment[]) => void): void {
   for (const t of p.threads) {
-    if (n >= max) break
     if (t.state !== 'done' || !t.sessionId || t.retired || !nextQueued(t)) continue
-    if (afterTurn(msg, p, t, (prompt, files) => start(t, prompt, files))) n++
+    if (!admit().ok) return
+    afterTurn(msg, p, t, (prompt, files) => start(t, prompt, files))
   }
-  return n
 }
 
 /** `t` waits for another thread that is still working */
