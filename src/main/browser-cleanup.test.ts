@@ -18,7 +18,9 @@ test('leftovers não lista a partição quando não existe pasta Partitions', ()
   assert.deepEqual(leftovers('/u', ['settings.json']), [])
 })
 
-test('cleanBrowserData apaga o que sobrou e limpa a partição', async () => {
+const partition = join('/u', 'Partitions', 'brandy-browser')
+
+test('cleanBrowserData apaga o que sobrou, a partição inclusive, sem carregar a sessão', async () => {
   const removed: string[] = []
   let cleared = 0
   await cleanBrowserData('/u', {
@@ -27,8 +29,24 @@ test('cleanBrowserData apaga o que sobrou e limpa a partição', async () => {
     clearPartition: async () => { cleared++ },
     log: () => {},
   })
-  assert.equal(cleared, 1)
+  assert.equal(cleared, 0)
   assert.equal(removed.length, 4)
+  assert.ok(removed.includes(partition))
+})
+
+test('cleanBrowserData: só limpa pela sessão quando a pasta da partição não sai', async () => {
+  const removed: string[] = []
+  const logs: string[] = []
+  let cleared = 0
+  await cleanBrowserData('/u', {
+    list: (dir) => (dir === '/u' ? names : ['brandy-browser']),
+    remove: (p) => { if (p === partition) throw new Error('EBUSY'); removed.push(p) },
+    clearPartition: async () => { cleared++ },
+    log: (m) => { logs.push(m) },
+  })
+  assert.equal(cleared, 1)
+  assert.equal(removed.length, 3)
+  assert.equal(logs.length, 1)
 })
 
 test('cleanBrowserData: remove que lança não rejeita e registra uma vez por falha', async () => {
@@ -42,17 +60,17 @@ test('cleanBrowserData: remove que lança não rejeita e registra uma vez por fa
   assert.equal(logs.length, 4)
 })
 
-test('cleanBrowserData: clearPartition que rejeita não impede a remoção', async () => {
+test('cleanBrowserData: clearPartition que rejeita não rejeita e registra', async () => {
   const removed: string[] = []
   const logs: string[] = []
   await cleanBrowserData('/u', {
     list: (dir) => (dir === '/u' ? names : ['brandy-browser']),
-    remove: (p) => { removed.push(p) },
+    remove: (p) => { if (p === partition) throw new Error('EBUSY'); removed.push(p) },
     clearPartition: async () => { throw new Error('boom') },
     log: (m) => { logs.push(m) },
   })
-  assert.equal(removed.length, 4)
-  assert.equal(logs.length, 1)
+  assert.equal(removed.length, 3)
+  assert.equal(logs.length, 2)
 })
 
 test('cleanBrowserData com nada para apagar não chama clearPartition nem remove', async () => {
