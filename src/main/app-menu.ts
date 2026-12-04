@@ -39,7 +39,8 @@ export function menuTemplate({ mac, dev, send }: Opts): Item[] {
     submenu: [
       ...SECTIONS.map((s): Item => ({ label: s.label, accelerator: s.accel, click: () => send({ open: s.id }) })),
       SEP,
-      { label: 'Mostrar/ocultar menu', accelerator: 'CmdOrCtrl+B', click: () => send({ toggle: true }) },
+      // outside macOS Ctrl+B belongs to the terminal (tmux, readline): shown here, handled by the renderer
+      { label: 'Mostrar/ocultar menu', accelerator: 'CmdOrCtrl+B', registerAccelerator: mac, click: () => send({ toggle: true }) },
       SEP,
       ...(dev ? [{ role: 'reload' } as Item, { role: 'toggleDevTools' } as Item, SEP] : []),
       { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, SEP,

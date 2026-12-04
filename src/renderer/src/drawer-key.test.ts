@@ -1,0 +1,27 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { drawerToggleKey } from './drawer-key.ts'
+
+const key = (over: Partial<Parameters<typeof drawerToggleKey>[0]> = {}) => ({
+  key: 'b', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, inTerminal: false, ...over
+})
+
+test('Ctrl+B fora do terminal alterna a gaveta no Windows/Linux', () => {
+  assert.equal(drawerToggleKey(key(), false), true)
+  assert.equal(drawerToggleKey(key({ key: 'B' }), false), true)
+})
+
+test('Ctrl+B dentro do terminal fica com o terminal', () => {
+  assert.equal(drawerToggleKey(key({ inTerminal: true }), false), false)
+})
+
+test('no mac o acelerador do menu cuida disso', () => {
+  assert.equal(drawerToggleKey(key(), true), false)
+})
+
+test('outras combinações não alternam', () => {
+  assert.equal(drawerToggleKey(key({ ctrlKey: false }), false), false)
+  assert.equal(drawerToggleKey(key({ shiftKey: true }), false), false)
+  assert.equal(drawerToggleKey(key({ altKey: true }), false), false)
+  assert.equal(drawerToggleKey(key({ key: 'n' }), false), false)
+})

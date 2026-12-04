@@ -59,3 +59,9 @@ test('Arquivo: Abrir pasta e Chat geral', () => {
   ;(file.find((m) => m.label === 'Chat geral')?.click as () => void)()
   assert.deepEqual(sent, [{ openFolder: true }, { general: true }])
 })
+
+test('Ctrl+B só aparece fora do mac: o terminal fica com a tecla', () => {
+  const toggle = (mac: boolean) => flat(build(mac).tpl).find((m) => m.accelerator === 'CmdOrCtrl+B')
+  assert.equal(toggle(false)?.registerAccelerator, false)
+  assert.notEqual(toggle(true)?.registerAccelerator, false)
+})

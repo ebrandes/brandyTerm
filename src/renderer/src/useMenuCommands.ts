@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { SectionId } from '../../shared/drawer-sections.ts'
 import type { MenuCommand } from '../../shared/menu-command.ts'
 import { api } from './api'
+import { drawerToggleKey, insideTerminal } from './drawer-key'
 
 export interface MenuHandlers {
   open(id: SectionId): void
@@ -27,4 +28,17 @@ export function useMenuCommands(handlers: MenuHandlers): void {
       }),
     []
   )
+  // outside macOS the menu shows Ctrl+B without registering it; a terminal keeps the key
+  useEffect(() => {
+    const mac = api.platform === 'darwin'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || !drawerToggleKey({ ...pick(e), inTerminal: insideTerminal(e.target) }, mac)) return
+      e.preventDefault()
+      ref.current.toggle()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 }
+
+const pick = ({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent) => ({ key, ctrlKey, metaKey, altKey, shiftKey })
