@@ -53,7 +53,6 @@ export function renameProject(p: Project, name: unknown): ActionResult {
   return ok
 }
 
-/** "Permitir tudo" for the whole project: the owner's choice on this machine, never for the demo */
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 /** the owner's "Mudar ícone…" choice, rebuilt from known fields only; null when invalid */
@@ -85,6 +84,7 @@ export function setProjectLook(p: Project, choice: unknown): ActionResult {
   return ok
 }
 
+/** "Permitir tudo" for the whole project: the owner's choice on this machine, never for the demo */
 export function setProjectAllowAll(p: Project, on: boolean): ActionResult {
   if (p.demo) return no('O projeto de demonstração não aceita permitir tudo.')
   // false is stored: a missing value reads as on when the state is restored
