@@ -58,7 +58,6 @@ import { loadWindowTheme } from './window-theme.ts'
 import { registerWindowThemeIpc } from './window-theme-ipc.ts'
 import { registerBrowserIpc } from './browser/ipc.ts'
 import { registerMirrorIpc } from './browser/mirror-ipc.ts'
-import { agentBrowser } from './browser/agent-wiring.ts'
 
 const isMac = process.platform === 'darwin'
 
@@ -253,8 +252,7 @@ app.whenReady().then(async () => {
   }))
   const connectors = await startConnectors({
     engine, userData: app.getPath('userData'), hosts: hosts ?? undefined, getWin: () => win?.webContents,
-    app: appGateway(applyQueue, engine), ...skills,
-    browser: agentBrowser({ engine, page: browserPage, getWin: () => win })
+    app: appGateway(applyQueue, engine), ...skills
   })
   perfMark('startConnectors')
   app.once('before-quit', () => void connectors.stop())

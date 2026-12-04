@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { codexArgs } from './codex.ts'
-import { BROWSER_TOOL_NAMES } from '../connectors/browser-tools.ts'
 import { SKILL_TOOLS } from '../connectors/gateway-protocol.ts'
 import { codexCleared } from './codex-approval.ts'
 import { setGatewayProvider } from './gateway-launch.ts'
@@ -32,7 +31,7 @@ test("codex clears connector, app and browser tools from its own approval, not t
   for (const o of [{ ...base, tools: 'work' as const, thread }, { ...base, tools: 'work' as const, thread, sessionId: 's' }]) {
     const cleared = codexArgs(o).filter((x) => x.includes('approval_mode'))
     assert.deepEqual(cleared, codexCleared(false).map((n) => `mcp_servers.brandy.tools.${n}.approval_mode="approve"`))
-    for (const n of ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', ...BROWSER_TOOL_NAMES]) assert.ok(codexCleared(false).includes(n), n)
+    for (const n of ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply']) assert.ok(codexCleared(false).includes(n), n)
     for (const n of SKILL_TOOLS) assert.equal(codexCleared(false).includes(n.name), false, n.name)
   }
   assert.equal(codexArgs({ ...base, tools: 'readonly', thread }).some((x) => x.includes('approval_mode')), false)

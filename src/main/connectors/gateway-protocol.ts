@@ -4,13 +4,12 @@
 // Main aborts that request (its login wait, its approval card, a running call) and sends no answer for either.
 // `skills` carries one of SKILL_TOOLS (in `tool`) to the skills handler, for /skill-* threads only.
 // `app` carries one of APP_TOOLS the same way, for every thread: they talk about BrandyTerm itself.
-import { BROWSER_TOOL_NAMES } from './browser-tools.ts'
 import { MAX_ACTIVE_THREADS } from '../../shared/types.ts'
 
 export interface GwRequest {
   id: number
   token: string
-  op: 'list' | 'tools' | 'call' | 'cancel' | 'skills' | 'app' | 'browser'
+  op: 'list' | 'tools' | 'call' | 'cancel' | 'skills' | 'app'
   name?: string
   tool?: string
   args?: unknown
@@ -157,7 +156,7 @@ export const SKILL_TOOLS = [
 ]
 
 /** every tool the gateway can list: what codex runs without asking in a project with "permitir tudo" */
-export const GATEWAY_TOOL_NAMES: string[] = [...[...TOOLS, ...APP_TOOLS].map((t) => t.name), ...BROWSER_TOOL_NAMES, ...SKILL_TOOLS.map((t) => t.name)]
+export const GATEWAY_TOOL_NAMES: string[] = [...[...TOOLS, ...APP_TOOLS].map((t) => t.name), ...SKILL_TOOLS.map((t) => t.name)]
 
 /**
  * Splits a byte stream into "\n"-terminated lines. A line (or unterminated tail) longer than

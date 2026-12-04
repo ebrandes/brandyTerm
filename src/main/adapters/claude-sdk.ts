@@ -10,7 +10,6 @@ import { claudePush } from './claude-push.ts'
 import { claudeBackground, foreignResult } from './claude-background.ts'
 import { sdkMessage } from './claude-message.ts'
 import { gatewayFor } from './gateway-launch.ts'
-import { BROWSER_TOOL_NAMES } from '../connectors/browser-tools.ts'
 import { claudeEnv } from './claude-env.ts'
 import { runSettings } from './claude-settings.ts'
 import { conciseStyle } from './claude-style.ts'
@@ -29,7 +28,7 @@ const TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'Edit', 'Write', 'NotebookEdit', 
 const FREE = ['Read', 'Grep', 'Glob', 'Skill', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TodoWrite']
 
 /** the gateway's tools: approval happens in the hub, so they are never asked here */
-const BRANDY_TOOLS = ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread', 'message_thread', ...BROWSER_TOOL_NAMES]
+const BRANDY_TOOLS = ['list_connectors', 'connector_tools', 'call_connector', 'app_status', 'queue_apply', 'open_thread', 'read_thread']
   .map((n) => `mcp__brandy__${n}`)
 /** a connector call may wait for the user (approval, login): longer than the 60 s default */
 const MCP_TOOL_TIMEOUT_MS = '960000'

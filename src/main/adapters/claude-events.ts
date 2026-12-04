@@ -95,11 +95,8 @@ export function claudeStream(
       const file = fileFromTool(b.name, b.input)
       if (file && b.id) pendingFiles.set(String(b.id), file)
       const id = b.id ? String(b.id) : undefined
-      // the browser's own steps come from main (also the ones a script calls, which this stream never sees)
-      if (!String(b.name).startsWith('mcp__brandy__browser_')) {
-        const text = agents.prefix(parent) + toolLabel(b.name, b.input, describeTool)
-        onEvent({ kind: 'activity', text, id, signature: callSignature(parent, b.name, b.input) })
-      }
+      const text = agents.prefix(parent) + toolLabel(b.name, b.input, describeTool)
+      onEvent({ kind: 'activity', text, id, signature: callSignature(parent, b.name, b.input) })
     }
   }
 

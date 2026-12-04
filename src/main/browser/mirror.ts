@@ -5,7 +5,6 @@ import type { CdpCommand } from '../../shared/browser-emulation.ts'
 import type { BrowserNavAction, BrowserState } from '../../shared/browser-types.ts'
 import { toAddress } from '../../shared/browser-devices.ts'
 import type { MirrorPush, MirrorTabs } from '../../shared/remote/mirror.ts'
-import { within } from './agent-wait.ts'
 import { acquire, leave, send } from './debugger-hub.ts'
 import { inputCommands } from './mirror-input.ts'
 
@@ -15,6 +14,13 @@ const MIN_GAP_MS = 150
 const QUIET_MS = 1000
 /** a capture can stay unanswered for good: past this it is given up and the next tick tries again */
 const SHOT_MS = 5000
+
+/** the promise, unless the deadline passes first */
+function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('A página não respondeu a tempo.')), ms) })
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
 const NAV: BrowserNavAction[] = ['back', 'forward', 'reload', 'stop']
 
 export interface MirrorPage {
@@ -169,7 +175,7 @@ export class Mirror {
     if (watch.shooting || Date.now() - watch.sentAt < QUIET_MS) return
     watch.shooting = true
     try {
-      const shot = await within(this.capture(watch.wc), SHOT_MS, new AbortController().signal)
+      const shot = await within(this.capture(watch.wc), SHOT_MS)
       if (this.watches.get(deviceId) === watch) this.deliver(deviceId, watch, shot.data, shot.width, shot.height)
     } catch {
       // a page in the middle of a load: the next tick tries again

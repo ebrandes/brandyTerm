@@ -1,11 +1,9 @@
 // Per-thread stdio MCP server. Runs as plain Node (ELECTRON_RUN_AS_NODE): imports nothing from
 // electron. Every tool call is proxied over one local socket to the main process.
 import net from 'node:net'
-import { readFileSync } from 'node:fs'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { BROWSER_TOOLS, browserRequest } from './browser-tools.ts'
 import { readGatewayToken } from './gateway-token.ts'
 import { APP_TOOLS, CALL_CANCELLED, LineReader, MAX_REPLY, NOT_RESPONDING, SKILL_TOOLS, TOOLS, type GwRequest, type GwResponse } from './gateway-protocol.ts'
 
@@ -92,22 +90,11 @@ function reply(text: string, isError = false) {
   return { content: [{ type: 'text' as const, text: clip(text) }], ...(isError ? { isError: true } : {}) }
 }
 
-/** main answers a screenshot with a file (an image would not fit on one socket line): the agent gets the picture */
-function imageReply(result: string) {
-  const { image, ...rest } = JSON.parse(result) as { image: string }
-  return {
-    content: [
-      { type: 'image' as const, data: readFileSync(image).toString('base64'), mimeType: 'image/jpeg' },
-      { type: 'text' as const, text: clip(JSON.stringify({ ...rest, file: image })) }
-    ]
-  }
-}
-
 /** a /skill-* thread: main gave this gateway the skills tools too */
 const skills = process.env.BRANDY_GATEWAY_SKILLS === '1'
 const SKILL_NAMES = new Set(SKILL_TOOLS.map(t => t.name))
 const APP_NAMES = new Set(APP_TOOLS.map(t => t.name))
-const BASE_TOOLS = [...TOOLS, ...APP_TOOLS, ...BROWSER_TOOLS]
+const BASE_TOOLS = [...TOOLS, ...APP_TOOLS]
 
 function toRequest(tool: string, a: Record<string, unknown>): Omit<GwRequest, 'id' | 'token'> | null {
   const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
@@ -116,7 +103,7 @@ function toRequest(tool: string, a: Record<string, unknown>): Omit<GwRequest, 'i
   if (tool === 'call_connector') return { op: 'call', name: str(a.name), tool: str(a.tool), args: a.args }
   if (APP_NAMES.has(tool)) return { op: 'app', tool, args: a }
   if (skills && SKILL_NAMES.has(tool)) return { op: 'skills', tool, args: a }
-  return browserRequest(tool, a)
+  return null
 }
 
 async function main(): Promise<void> {
@@ -131,7 +118,7 @@ async function main(): Promise<void> {
       const res = await link.request(req, extra.signal)
       if (!res.ok) return reply(res.error, true)
       const result = typeof res.result === 'string' ? res.result : (JSON.stringify(res.result) ?? 'null')
-      return params.name === 'browser_screenshot' ? imageReply(result) : reply(result)
+      return reply(result)
     } catch (e) {
       return reply(e instanceof Error ? e.message : String(e), true)
     }

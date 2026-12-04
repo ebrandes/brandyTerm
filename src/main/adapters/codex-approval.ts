@@ -1,4 +1,3 @@
-import { BROWSER_TOOL_NAMES } from '../connectors/browser-tools.ts'
 import { APP_TOOLS, GATEWAY_TOOL_NAMES, TOOLS } from '../connectors/gateway-protocol.ts'
 
 /**
@@ -8,4 +7,4 @@ import { APP_TOOLS, GATEWAY_TOOL_NAMES, TOOLS } from '../connectors/gateway-prot
  * The skills tools are cleared only with "permitir tudo".
  */
 export const codexCleared = (allowAll: boolean): string[] =>
-  allowAll ? GATEWAY_TOOL_NAMES : [...[...TOOLS, ...APP_TOOLS].map((t) => t.name), ...BROWSER_TOOL_NAMES]
+  allowAll ? GATEWAY_TOOL_NAMES : [...[...TOOLS, ...APP_TOOLS].map((t) => t.name)]

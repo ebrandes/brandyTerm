@@ -1,6 +1,5 @@
 // One `item` event of `codex exec --json` as BrandyTerm events.
 import { filesFromCodex } from '../artifact-files.ts'
-import { isBrowserTool } from '../connectors/browser-tools.ts'
 import { callSignature } from './call-signature.ts'
 import type { AgentEvent } from './types.ts'
 import { useEvents } from './use-events.ts'
@@ -40,8 +39,7 @@ export function codexItem(type: string, it: any, onEvent: (e: AgentEvent) => voi
   } else if (it.type === 'command_execution' && started) {
     onEvent({ kind: 'activity', text: `$ ${String(it.command ?? '').slice(0, 140)}`, id: it.id, signature: callSignature(it.command) })
   } else if (it.type === 'file_change' || it.type === 'mcp_tool_call' || it.type === 'web_search') {
-    // the browser's own steps come from main, which says what each one does
-    if (started && !isBrowserTool(it.tool)) {
+    if (started) {
       const text = it.type === 'mcp_tool_call' ? mcpLabel(it) : it.type
       onEvent({ kind: 'activity', text, id: it.id, signature: callSignature({ ...it, id: undefined, status: undefined }) })
     }

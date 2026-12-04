@@ -38,7 +38,6 @@ function connector(server: string, tool: string): Verb {
 function verbOf(label: string): Verb | undefined {
   const mcp = /^mcp__(.+?)__(\S+)/.exec(label) ?? /^MCP (\S+) · (\S+)/.exec(label)
   if (mcp) return connector(mcp[1], mcp[2])
-  if (label.startsWith('Navegador:')) return ['usou o navegador', 'usando o navegador']
   const [, head, rest = ''] = /^(\S+)(?:\s+(.*))?$/s.exec(label) ?? []
   switch (head) {
     case 'Bash': case '$': case 'run_command': return shell(rest)
