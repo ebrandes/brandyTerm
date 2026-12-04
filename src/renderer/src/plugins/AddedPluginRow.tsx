@@ -13,7 +13,7 @@ export function AddedPluginRow({ plugin: p }: { plugin: UserPlugin }) {
     .filter(Boolean)
     .join('\n')
   return (
-    <div className="up-row added-row" title={tip}>
+    <div className="up-row added-row" title={tip} data-row>
       <span className="up-text">
         <span className="up-name">
           {p.name}

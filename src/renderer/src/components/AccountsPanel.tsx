@@ -33,7 +33,7 @@ function AccountRow({ a, all, active, now }: { a: ClaudeAccount; all: ClaudeAcco
   const open = (e: { currentTarget: Element }) => setTip(tipBeside(e.currentTarget))
   const close = () => setTip(undefined)
   return (
-    <div className={`acct${active ? ' active' : ''}${flag ? ' blocked' : ''}`} onMouseEnter={open} onMouseLeave={close}>
+    <div className={`acct${active ? ' active' : ''}${flag ? ' blocked' : ''}`} data-row onMouseEnter={open} onMouseLeave={close}>
       <button
         className="acct-main"
         onClick={() => !active && void api.accounts.activate(a.id)}

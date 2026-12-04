@@ -17,7 +17,7 @@ function tip(r: SkillRow): string {
 /** One item of the project's skills panel. */
 export function SkillRowView({ row, busy, action, onToggle }: { row: SkillRow; busy: boolean; action?: ReactNode; onToggle: (on: boolean) => void }) {
   return (
-    <div className="up-row" title={tip(row)}>
+    <div className="up-row" title={tip(row)} data-row>
       <span className="up-text">
         <span className="up-name">
           {row.name}

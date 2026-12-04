@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
 import type { AppSettings } from '../../../shared/types.ts'
 import type { MachineInfo } from '../../../shared/remote/machine.ts'
 import { DEFAULT_REMOTE } from '../../../shared/remote/remote-settings.ts'
-import { failedText, portFailed, type RemoteStatus } from '../../../shared/remote/status.ts'
+import { failedText, portFailed } from '../../../shared/remote/status.ts'
 import { RemoteMachineName } from './RemoteMachineName'
 import { RemotePairing } from './RemotePairing'
 import { RemoteNetwork } from './RemoteNetwork'
@@ -10,6 +9,7 @@ import { RemoteDevices } from './RemoteDevices'
 import { RemoteGrants } from './RemoteGrants'
 import { RemoteOpenPath } from './RemoteOpenPath'
 import { api } from '../api'
+import { useRemoteStatus } from '../remote/useRemoteStatus'
 import { report } from '../notice'
 import { remoteLabel } from '../side-summary'
 import { remoteFailed } from '../drawer-attention'
@@ -18,22 +18,6 @@ import './machine.css'
 import './remote-panel.css'
 
 const TIP = 'Acesso remoto (rede local): deixa os aparelhos pareados verem e comandarem os projetos desta máquina; parear dois computadores liga isto nos dois. Só aceita aparelhos que você pareou'
-
-/** What the server really does (the switch only says what was asked): asked again on a change and while on. */
-function useRemoteStatus(enabled: boolean, port: number): RemoteStatus {
-  const [status, setStatus] = useState<RemoteStatus>({ state: 'off' })
-  useEffect(() => {
-    let alive = true
-    const load = () => void api.remote.status().then((s) => alive && setStatus(s)).catch(() => {})
-    load()
-    const t = enabled ? setInterval(load, 3000) : undefined
-    return () => {
-      alive = false
-      clearInterval(t)
-    }
-  }, [enabled, port])
-  return status
-}
 
 /** Sidebar block "Acesso remoto": opens this machine to paired computers and manages the pairing. */
 export function RemotePanel({ machine, settings }: { machine?: MachineInfo; settings?: AppSettings }) {

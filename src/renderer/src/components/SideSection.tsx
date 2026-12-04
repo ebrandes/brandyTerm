@@ -1,7 +1,13 @@
-import { useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { readOpen, writeOpen } from '../side-state'
 import './side-section.css'
+
+/**
+ * Flat mode, for the drawer: one panel per screen, so the header does not fold, the body is always open and the title
+ * goes (the drawer shows its own); summary, actions and tools stay. Off by default: the sidebar is unchanged.
+ */
+export const SideFlat = createContext(false)
 
 const store = () => (typeof localStorage === 'undefined' ? undefined : localStorage)
 
@@ -28,7 +34,24 @@ interface Props {
 
 /** Collapsible sidebar section: title, summary, actions and chevron on one line. */
 export function SideSection({ id, title, summary, hint, actions, tools, forceOpen, defaultOpen, peek, children }: Props) {
+  const flat = useContext(SideFlat)
   const [stored, setStored] = useState(() => readOpen(store(), id, defaultOpen))
+  if (flat) {
+    return (
+      <section className="side-sec side-flat">
+        {(summary !== undefined || actions) && (
+          <div className="side-head side-flat-head" title={hint}>
+            {summary !== undefined && <span className="side-summary">{summary}</span>}
+            {actions && <span className="side-actions">{actions}</span>}
+          </div>
+        )}
+        <div className="side-body" id={`side-${id}`}>
+          {tools && <div className="side-tools">{tools}</div>}
+          {children}
+        </div>
+      </section>
+    )
+  }
   const open = stored || !!forceOpen
   const toggle = () => {
     const next = !open

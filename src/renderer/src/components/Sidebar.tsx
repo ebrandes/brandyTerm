@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, FolderPlus, Loader2, MessageCircle, Settings } from 'lucide-react'
+import { FolderPlus, MessageCircle, Settings } from 'lucide-react'
 import type { AccountsState, AgentInfo, AppSettings, PluginInfo, Project, ProjectSkillsView, UserPluginsState } from '../types'
 import { DEFAULT_LIBRARY } from '../../../shared/skills.ts'
 import type { ConnectorsState } from '../../../shared/connectors.ts'
@@ -12,16 +12,15 @@ import type { ApplyQueueView } from '../../../shared/apply-queue.ts'
 import { ProjectRow, type ProjectAsk } from './ProjectRow'
 import { ArchivedProjects } from './ArchivedProjects'
 import { ConnectorsSection } from '../connectors/ConnectorsSection'
-import { PluginCoverage } from './PluginCoverage'
 import { RemotePanel } from './RemotePanel'
 import { UsageReportButton } from './UsageReport'
 import { PluginSection } from '../plugins/PluginSection'
+import { PluginRow } from '../plugins/PluginRow'
 import { VersionBadge } from './VersionBadge'
 import { MachineGroupHead } from './MachineGroupHead'
 import { showGroups, type MachineGroup } from '../machine-groups'
 import { AgentsSection } from './AgentsSection'
 import { Logo } from './Logo'
-import { api } from '../api'
 import './machine.css'
 import './general-chat.css'
 
@@ -54,50 +53,6 @@ interface Props {
   onAsk: (kind: ProjectAsk, id: string) => void
   /** opens the settings window */
   onSettings: () => void
-}
-
-function PluginRow({ plugin: p, open, onToggle }: { plugin: PluginInfo; open: boolean; onToggle: () => void }) {
-  const canInstall = p.optional && !p.dir
-  const blocked = p.review?.blocked && !p.dir
-  const status = p.installing ? 'revisando…' : p.dir ? (p.version ?? 'ativo') : blocked ? 'bloqueado' : p.optional ? 'opcional' : 'ausente'
-  // installed but not acting on some agent is not the same as active
-  const partial = !!p.dir && !!p.coverage?.some((c) => !c.ok)
-  return (
-    <div className="plugin-row">
-      <button className="agent-row plugin-main" onClick={onToggle} title={p.error ?? (p.installing ? p.note : p.dir) ?? p.note}>
-        <span className={`dot ${partial ? 'dot-partial' : p.dir ? 'dot-ok' : 'dot-off'}`} />
-        <span>{p.name}</span>
-        <span className="agent-note">{status}</span>
-      </button>
-      {canInstall && (open || p.installing) && (
-        <button
-          className="icon-btn sm"
-          disabled={p.installing}
-          aria-label={`Instalar ${p.name}`}
-          title={`Instalar ${p.name}`}
-          onClick={() => void api.installPlugin({ id: p.id })}
-        >
-          {p.installing ? <Loader2 size={13} className="spin" /> : <Download size={13} />}
-        </button>
-      )}
-      {p.error && open && <div className="plugin-error">{p.error}</div>}
-      {p.coverage && open && <PluginCoverage list={p.coverage} />}
-      {p.review && open && (
-        <div className={blocked ? 'plugin-error' : 'plugin-review'}>
-          Claude Security: {p.review.summary}
-          {blocked && ' — instalação parada até você revisar.'}
-          <div className="plugin-actions">
-            {p.review.report && <button onClick={() => void api.openPluginReport(p.id)}>Ver relatório</button>}
-            {blocked && !p.installing && (
-              <button className="danger" onClick={() => void api.installPlugin({ id: p.id, force: true })}>
-                Instalar mesmo assim
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
 }
 
 export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugins, projectSkills, connectors, applyQueue, machine, settings, activeId, generalActive, onGeneral, lastSeen, onSelect, onOpen, onAsk, onSettings }: Props) {

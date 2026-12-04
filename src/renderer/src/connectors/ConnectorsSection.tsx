@@ -71,7 +71,7 @@ export function ConnectorsSection({ state, projects, viewing, active }: Props) {
         {logins.map((l) => <LoginCard key={l.connectorId} login={l} remote={false} />)}
         {list.map((c) => <ConnectorRow key={c.id} c={c} projects={projects} here={here} />)}
         {elsewhere.map((e) => (
-          <div key={e.name} className="conn-else">
+          <div key={e.name} className="conn-else" data-row>
             <span className="conn-name">{e.name}</span>
             <span className="conn-count">Só em {e.machines.join(', ')}</span>
             {e.preset && <button onClick={() => setAdding({ preset: e.preset })}>Instalar aqui</button>}
@@ -84,7 +84,7 @@ export function ConnectorsSection({ state, projects, viewing, active }: Props) {
             {theirs.map((c) => {
               const dot = connectorDot(c, there)
               return (
-                <div key={c.id} className="conn-row">
+                <div key={c.id} className="conn-row" data-row>
                   <div className="conn-main">
                     <span className={`dot conn-dot ${dot.tone}`} role="img" aria-label={dot.label} title={dot.label} />
                     <span className="conn-name" title={c.name}>{c.name}</span>

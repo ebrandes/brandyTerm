@@ -38,7 +38,7 @@ export function AgentsSection({ agents, machine, viewing }: Props) {
         const open = asking === key(a.id)
         const refusal = actions.refusal(a.id)
         return (
-          <div key={a.id}>
+          <div key={a.id} data-row>
             <div className={`agent-row${a.installed ? '' : ' agent-off'}`} title={a.version ? `${a.version} · ${a.note}` : a.note}>
               <span className={`dot ${!a.installed ? 'dot-off' : a.outdated ? 'dot-partial' : 'dot-ok'}`} />
               <span>{a.name}</span>
