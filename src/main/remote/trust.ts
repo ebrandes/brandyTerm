@@ -25,8 +25,8 @@ export class TrustStore extends EventEmitter {
   private load(): TrustedDevice[] {
     try {
       const v = JSON.parse(fs.readFileSync(this.trustFile, 'utf8'))
-      // entries written before roles existed were all clients
-      if (Array.isArray(v)) return v.map(d => ({ ...d, role: d.role === 'host' ? 'host' : 'client' }))
+      // entries written before roles existed were all clients; `browser` belonged to the removed built-in browser
+      if (Array.isArray(v)) return v.map(({ browser: _old, ...d }) => ({ ...d, role: d.role === 'host' ? 'host' : 'client' }))
     } catch { /* missing or corrupt */ }
     keepCorrupt(this.trustFile)
     return []

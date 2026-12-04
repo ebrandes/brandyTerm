@@ -1,5 +1,5 @@
-import { app, BrowserWindow, nativeImage, powerSaveBlocker, protocol, shell } from 'electron'
-import { existsSync, mkdirSync } from 'node:fs'
+import { app, BrowserWindow, nativeImage, powerSaveBlocker, protocol, session, shell } from 'electron'
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Engine } from './engine.ts'
 import { JsonStore } from './store.ts'
@@ -38,7 +38,8 @@ import { registerAgentLatest } from './agent-latest-ipc.ts'
 import { registerAgentActionsIpc } from './agent-actions-ipc.ts'
 import { registry } from './rpc/registry.ts'
 import { bindIpc } from './rpc/ipc.ts'
-import { configureDiagLog } from './diag-log.ts'
+import { configureDiagLog, diagLog } from './diag-log.ts'
+import { cleanBrowserData, OLD_PARTITION } from './browser-cleanup.ts'
 import { configureLedger } from './usage-ledger.ts'
 import { startConnectors } from './connectors/index.ts'
 import { registerConnectorsIpc } from './connectors/connectors-ipc.ts'
@@ -164,6 +165,17 @@ app.whenReady().then(async () => {
   perfMark('start')
   const debugLogs = !app.isPackaged || process.env.BRANDYTERM_DEBUG === '1'
   configureDiagLog({ dir: app.getPath('logs'), debug: debugLogs })
+  // leftovers of the removed built-in browser; fire and forget, never delays the window
+  void cleanBrowserData(app.getPath('userData'), {
+    list: (dir) => { try { return readdirSync(dir) } catch { return [] } },
+    remove: (p) => rmSync(p, { recursive: true, force: true }),
+    clearPartition: async () => {
+      const ses = session.fromPartition(OLD_PARTITION)
+      await ses.clearStorageData()
+      await ses.clearCache()
+    },
+    log: (msg) => diagLog('update', 'warn', msg),
+  }).catch((e) => diagLog('update', 'warn', `browser cleanup: ${String(e)}`))
   const stateFile = join(app.getPath('userData'), 'brandyterm-state.json')
   const usageDir = join(app.getPath('userData'), 'usage')
   // before the engine starts: it may resume queued threads

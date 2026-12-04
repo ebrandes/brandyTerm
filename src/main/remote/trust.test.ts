@@ -111,4 +111,5 @@ test('remote-trust.json antigo com "browser": true ainda carrega (o campo foi re
   const d = new TrustStore(dir).get('PUB2', 'client')
   assert.equal(d?.name, 'Celular')
   assert.equal(d?.terminal, true)
+  assert.equal('browser' in d!, false)
 })
