@@ -66,7 +66,7 @@ export function startPerf(engine: { on: (e: 'change', f: () => void) => unknown 
   file = join(app.getPath('userData'), 'perf.log')
   engine.on('change', () => perfCount('touch'))
   app.getAppMetrics() // the first reading only starts the CPU window
-  // how long the main thread is stuck: what delays IPC, terminals and the browser
+  // how long the main thread is stuck: what delays IPC, terminals and the window
   const loop = monitorEventLoopDelay({ resolution: 5 })
   loop.enable()
   let gc: (() => void) | undefined

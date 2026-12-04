@@ -65,3 +65,12 @@ test('Ctrl+B só aparece fora do mac: o terminal fica com a tecla', () => {
   assert.equal(toggle(false)?.registerAccelerator, false)
   assert.notEqual(toggle(true)?.registerAccelerator, false)
 })
+
+test('itens de papel têm rótulo em pt-BR', () => {
+  for (const mac of [true, false]) {
+    const roles = flat(build(mac, true).tpl).filter((m) => m.role)
+    assert.ok(roles.length > 10)
+    for (const m of roles) assert.ok(m.label, `${m.role} sem rótulo`)
+  }
+  assert.equal(flat(build(true).tpl).find((m) => m.role === 'zoomIn')?.label, 'Aumentar')
+})

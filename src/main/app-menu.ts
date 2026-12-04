@@ -9,6 +9,8 @@ interface Opts {
 }
 
 const SEP: Item = { type: 'separator' }
+/** a role item with its pt-BR label: Electron's own labels are English */
+const r = (role: NonNullable<Item['role']>, label: string): Item => ({ role, label })
 
 /** The native application menu. Accelerators live here only: the renderer listens to `menu:command`. */
 export function menuTemplate({ mac, dev, send }: Opts): Item[] {
@@ -16,7 +18,10 @@ export function menuTemplate({ mac, dev, send }: Opts): Item[] {
   const app: Item[] = mac
     ? [{
         label: 'BrandyTerm',
-        submenu: [{ role: 'about' }, SEP, settings, SEP, { role: 'services' }, SEP, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, SEP, { role: 'quit' }]
+        submenu: [
+          r('about', 'Sobre o BrandyTerm'), SEP, settings, SEP, r('services', 'Serviços'), SEP,
+          r('hide', 'Ocultar BrandyTerm'), r('hideOthers', 'Ocultar outros'), r('unhide', 'Mostrar tudo'), SEP, r('quit', 'Sair do BrandyTerm')
+        ]
       }]
     : []
   const file: Item = {
@@ -24,14 +29,15 @@ export function menuTemplate({ mac, dev, send }: Opts): Item[] {
     submenu: [
       { label: 'Abrir pasta…', accelerator: 'CmdOrCtrl+O', click: () => send({ openFolder: true }) },
       { label: 'Chat geral', click: () => send({ general: true }) },
-      ...(mac ? [] : [SEP, settings, SEP, { role: 'quit' } as Item])
+      ...(mac ? [] : [SEP, settings, SEP, r('quit', 'Sair')])
     ]
   }
   const edit: Item = {
     label: 'Editar',
     submenu: [
-      { role: 'undo' }, { role: 'redo' }, SEP,
-      { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'delete' }, { role: 'selectAll' }
+      r('undo', 'Desfazer'), r('redo', 'Refazer'), SEP,
+      r('cut', 'Recortar'), r('copy', 'Copiar'), r('paste', 'Colar'), r('pasteAndMatchStyle', 'Colar sem formatação'),
+      r('delete', 'Apagar'), r('selectAll', 'Selecionar tudo')
     ]
   }
   const view: Item = {
@@ -42,11 +48,11 @@ export function menuTemplate({ mac, dev, send }: Opts): Item[] {
       // outside macOS Ctrl+B belongs to the terminal (tmux, readline): shown here, handled by the renderer
       { label: 'Mostrar/ocultar menu', accelerator: 'CmdOrCtrl+B', registerAccelerator: mac, click: () => send({ toggle: true }) },
       SEP,
-      ...(dev ? [{ role: 'reload' } as Item, { role: 'toggleDevTools' } as Item, SEP] : []),
-      { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, SEP,
-      { role: 'togglefullscreen' }
+      ...(dev ? [r('reload', 'Recarregar'), r('toggleDevTools', 'Ferramentas do desenvolvedor'), SEP] : []),
+      r('resetZoom', 'Tamanho real'), r('zoomIn', 'Aumentar'), r('zoomOut', 'Diminuir'), SEP,
+      r('togglefullscreen', 'Tela cheia')
     ]
   }
-  const win: Item = { label: 'Janela', submenu: [{ role: 'minimize' }, { role: 'zoom' }, ...(mac ? [{ role: 'front' } as Item] : [])] }
+  const win: Item = { label: 'Janela', submenu: [r('minimize', 'Minimizar'), r('zoom', 'Zoom'), ...(mac ? [r('front', 'Trazer tudo para a frente')] : [])] }
   return [...app, file, edit, view, win]
 }
