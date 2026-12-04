@@ -16,7 +16,7 @@ export const SCOPED: Record<string, Where> = {
   'process:stop': 'projectId', 'process:remove': 'projectId', 'attach:save': 'projectId',
   'attach:read': 'projectId', 'artifact:bytes': 'projectId',
   'project:rename': 'projectId', 'project:archive': 'projectId', 'project:clear-context': 'projectId',
-  'project:reveal': 'projectId',
+  'project:reveal': 'projectId', 'project:look': 'projectId', 'project:pickIcon': 'projectId', 'project:iconImage': 'projectId',
   'skills:toggle': 'projectId', 'skills:installMissing': 'projectId'
 }
 

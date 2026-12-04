@@ -22,6 +22,8 @@ html[data-platform='darwin'] .rail-lights { height: 44px; }
 .rail-tile { background: color-mix(in srgb, var(--tint) 10%, transparent); }
 .rail-tile:hover, .rail-tile.menu-open { background: color-mix(in srgb, var(--tint) 16%, transparent); }
 .rail-proj.active .rail-tile { background: color-mix(in srgb, var(--tint) 22%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tint) 55%, transparent); }
+.rail-tile.neutral { background: var(--card); }
+.rail-tile.neutral:hover, .rail-tile.neutral.menu-open, .rail-proj.active .rail-tile.neutral { background: var(--card-hi); }
 .rail-proj.offline .rail-tile { opacity: .55; }
 /* badges on the corners, cut out of the rail with its own color */
 .rail-status { position: absolute; top: -4px; right: -4px; display: flex; }

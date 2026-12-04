@@ -4,8 +4,11 @@ import type { ArchivedThreadInfo } from '../../../shared/types.ts'
 import type { ResolvedPath } from '../../../shared/file-links.ts'
 import { REMOTE_TERMINAL } from '../../../shared/remote/messages.ts'
 import { createMergedState } from './merged-state.ts'
-import { remoteId, routeCall, splitIds } from './route.ts'
+import { parseId, remoteId, routeCall, splitIds } from './route.ts'
 import { createVariants } from './variants.ts'
+
+const OTHER_MACHINE = { ok: false, error: 'Só dá para mudar o ícone na máquina do projeto.' }
+const elsewhere = (projectId: string) => parseId(projectId).machineId !== null
 
 /** `onError`: failures the merged answer leaves out (an unreachable host's archived threads), for the Notice. */
 export function createRoutedApi(
@@ -68,6 +71,10 @@ export function createRoutedApi(
     revealProject: a => isRemote('project:reveal', a)
       ? Promise.resolve({ ok: false, error: 'A pasta está em outra máquina.' })
       : local.revealProject(a),
+    // another machine's project shows initials: its icon is chosen there, and its logo is not here
+    setProjectLook: a => elsewhere(a.projectId) ? Promise.resolve(OTHER_MACHINE) : local.setProjectLook(a),
+    pickProjectIcon: a => elsewhere(a.projectId) ? Promise.resolve(OTHER_MACHINE) : local.pickProjectIcon(a),
+    projectIconImage: (id, source) => elsewhere(id) ? Promise.resolve(null) : local.projectIconImage(id, source),
     // the logs are this machine's, whatever project is open
     openLogs: () => local.openLogs(),
     readLogs: area => local.readLogs(area),

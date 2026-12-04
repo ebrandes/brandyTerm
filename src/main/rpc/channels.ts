@@ -64,6 +64,8 @@ export const RULES = {
   'project:set-remote-hidden': 'deny',
   // only the owner unlocks a project on this machine
   'project:set-allow-all': 'deny',
+  // the tile's icon: chosen, picked from this machine's disk and read from its folders by the owner only
+  'project:look': 'deny', 'project:pickIcon': 'deny', 'project:iconImage': 'deny',
   'plugin:install': 'deny',
   'plugin:open-report': 'deny',
   // installing brings code that runs here, from folders and repositories this machine can reach

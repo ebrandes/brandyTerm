@@ -7,6 +7,8 @@ import { registry } from './rpc/registry.ts'
 import { ruleOf } from './rpc/channels.ts'
 import { killTerminal } from './terminal.ts'
 import { forgetProjectSettings } from './settings.ts'
+import { deleteProjectImage } from './project-icon-store.ts'
+import { projectIconsDir, registerProjectIconIpc } from './project-icon-ipc.ts'
 import {
   canRemove, clearCoordinatorContext, forgetProjectData, renameProject, setProjectAllowAll,
   setProjectArchived
@@ -36,6 +38,8 @@ export function registerProjectActionsIpc(engine: Engine, archiveDir: string): v
     return p ? saved(renameProject(p, (a as { name?: unknown }).name)) : MISSING
   }, ruleOf('project:rename'))
 
+  registerProjectIconIpc({ registry, find, saved })
+
   registry.add('project:archive', (a: unknown): ActionResult => {
     const p = fromArg(a)
     return p ? saved(setProjectArchived(p, (a as { archived?: unknown }).archived === true)) : MISSING
@@ -59,7 +63,7 @@ export function registerProjectActionsIpc(engine: Engine, archiveDir: string): v
     return error ? { ok: false, error } : { ok: true }
   }, ruleOf('project:reveal'))
 
-  // leaves the app only: the folder stays; the app's own data about it (state, archive, lastSeen) goes
+  // leaves the app only: the folder stays; the app's own data about it (state, archive, lastSeen, its picture) goes
   registry.add('project:remove', (id: unknown): ActionResult => {
     const p = find(id)
     if (!p) return MISSING
@@ -69,6 +73,7 @@ export function registerProjectActionsIpc(engine: Engine, archiveDir: string): v
     killTerminal(p.id)
     engine.removeProject(p.id)
     const lastSeen = forgetProjectData(archiveDir, engine.state.settings?.lastSeen, p.id)
+    deleteProjectImage(projectIconsDir(), p.id)
     engine.state.settings = forgetProjectSettings(p.id, lastSeen)
     engine.touch()
     return { ok: true }

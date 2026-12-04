@@ -22,6 +22,9 @@ const api: BrandyApi = {
   setProjectArchived: (a) => ipcRenderer.invoke('project:archive', a),
   clearCoordinatorContext: (a) => ipcRenderer.invoke('project:clear-context', a),
   revealProject: (a) => ipcRenderer.invoke('project:reveal', a),
+  setProjectLook: (a) => ipcRenderer.invoke('project:look', a),
+  pickProjectIcon: (a) => ipcRenderer.invoke('project:pickIcon', a),
+  projectIconImage: (projectId, source) => ipcRenderer.invoke('project:iconImage', { projectId, source }),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   settingsFile: {
     export: () => ipcRenderer.invoke('settings:export'),

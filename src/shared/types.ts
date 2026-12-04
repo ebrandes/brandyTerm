@@ -14,10 +14,13 @@ import type { AppSettings } from './app-settings.ts'
 import type { UsageCount, UsageRef } from './usage.ts'
 import type { MessageModel } from './model-prefix.ts'
 import type { AgentActionReport } from './agent-actions.ts'
+import type { ProjectLookChoice } from './project-look.ts'
 
 export type { CatalogItem, ProjectSkillsView, SkillRow, SkillsList } from './skills.ts'
 export type { AccountsState, ClaudeAccount, LimitWindow } from './account-types.ts'
 export type { AppSettings, IdleCompactCfg, SettingsImportResult, SettingsPatch } from './app-settings.ts'
+export type { FsEntry, SlashCommand } from './composer-types.ts'
+export type { ProjectLookChoice } from './project-look.ts'
 export type AgentId = 'claude' | 'codex' | 'antigravity'
 export type ThreadState = 'queued' | 'running' | 'waiting' | 'done' | 'failed' | 'interrupted' | 'cancelled'
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -68,22 +71,6 @@ export interface Attachment {
   path: string
   /** the user drew marks on the image before sending */
   marked?: boolean
-}
-
-/** Something the composer offers after "/": an app command, a plugin skill/command or a project command. */
-export interface SlashCommand {
-  name: string
-  description: string
-  source: 'app' | 'plugin' | 'project'
-  /** a skill (model-invoked through the Skill tool), not just a user command */
-  skill?: boolean
-}
-
-/** A file or folder offered after "@" in the composer. */
-export interface FsEntry {
-  /** the text inserted after "@": relative to the project root, or as typed for "~/" and "/" paths; folders end with '/' */
-  path: string
-  kind: 'file' | 'dir'
 }
 
 export interface Message {
@@ -288,6 +275,8 @@ export interface Project {
   allowAll?: boolean
   /** the user archived the project: listed under "Arquivados" at the end of the sidebar (the folder is untouched) */
   archivedAt?: string
+  /** the owner's "Mudar ícone…" choice; missing: automatic (the folder's logo, else initials) */
+  look?: ProjectLookChoice
   /** the machine that owns it (`agents`: another one's), set only in the renderer's merged state */
   machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string; agents?: AgentInfo[]; agentAction?: AgentActionReport }
 }

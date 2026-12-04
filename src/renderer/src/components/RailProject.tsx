@@ -1,8 +1,9 @@
 import { memo, useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import type { Project } from '../types'
-import { projectLook } from '../project-look.ts'
-import { ProjectIcon } from './ProjectIcon'
+import { useTileLook } from '../useTileLook'
+import { TileGlyph } from './ProjectIcon'
+import { ProjectIconPicker } from './ProjectIconPicker'
 import { ProjectStatusDot } from './ProjectStatusDot'
 import { ProjectContextMenu } from './ProjectContextMenu'
 import { RailButton } from './RailButton'
@@ -32,6 +33,7 @@ const failed = (r: { ok: boolean; error?: string } | undefined) => {
 function Tile({ project: p, tip, active, lastSeen, onSelect, onAsk }: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [renaming, setRenaming] = useState(false)
+  const [picking, setPicking] = useState(false)
   const main = useRef<HTMLButtonElement>(null)
 
   const openBeside = () => {
@@ -44,6 +46,10 @@ function Tile({ project: p, tip, active, lastSeen, onSelect, onAsk }: Props) {
   }, [])
   const stopRename = useCallback((refocus: boolean) => {
     setRenaming(false)
+    if (refocus) requestAnimationFrame(() => main.current?.focus())
+  }, [])
+  const stopPicking = useCallback((refocus: boolean) => {
+    setPicking(false)
     if (refocus) requestAnimationFrame(() => main.current?.focus())
   }, [])
 
@@ -65,6 +71,7 @@ function Tile({ project: p, tip, active, lastSeen, onSelect, onAsk }: Props) {
 
   const items = projectMenuItems(p, {
     rename: () => setRenaming(true),
+    icon: () => setPicking(true),
     ask: (kind) => onAsk(kind, p.id),
     archive: () => void api.setProjectArchived({ projectId: p.id, archived: true }).then(failed, report),
     allowAll: (on) => void api.setProjectAllowAll({ projectId: p.id, on }).then(failed, report),
@@ -73,7 +80,10 @@ function Tile({ project: p, tip, active, lastSeen, onSelect, onAsk }: Props) {
       .then(() => showNotice('Caminho copiado.', 'ok'), (e) => showNotice(errorText(e))),
     platform: api.platform
   })
-  const color = `var(--proj-${projectLook(p.id).color})`
+  const { look, url } = useTileLook(p)
+  const color = `var(--proj-${look.color})`
+  // a logo or picture keeps its own colors: neutral square instead of the tint
+  const neutral = look.kind === 'image'
   const offline = p.machine ? !p.machine.online : false
 
   return (
@@ -81,17 +91,17 @@ function Tile({ project: p, tip, active, lastSeen, onSelect, onAsk }: Props) {
       <span className="rail-pill" aria-hidden />
       <RailButton
         ref={main}
-        className={`rail-tile${menu ? ' menu-open' : ''}`}
+        className={`rail-tile${neutral ? ' neutral' : ''}${menu || picking ? ' menu-open' : ''}`}
         label={p.name}
         tip={p.allowAll ? `${tip} · Permitir tudo` : tip}
         onClick={() => onSelect(p.id)}
         onKeyDown={onKeyDown}
-        onContextMenu={renaming ? undefined : onContextMenu}
+        onContextMenu={renaming || picking ? undefined : onContextMenu}
         aria-current={active ? 'page' : undefined}
         aria-haspopup="menu"
         aria-expanded={!!menu}
       >
-        <ProjectIcon id={p.id} size={19} />
+        <TileGlyph look={look} url={url} size={19} />
         <span className="rail-status"><ProjectStatusDot project={p} lastSeen={lastSeen} selected={active} /></span>
         {p.allowAll && (
           <span className="rail-allow" role="img" aria-label="Permitindo tudo">
@@ -100,6 +110,7 @@ function Tile({ project: p, tip, active, lastSeen, onSelect, onAsk }: Props) {
         )}
       </RailButton>
       {renaming && <RailRename project={p} anchor={main.current} onDone={stopRename} />}
+      {picking && <ProjectIconPicker project={p} anchor={main.current} onDone={stopPicking} />}
       {menu && (
         <ProjectContextMenu x={menu.x} y={menu.y} label={`Ações de ${p.name}`} items={items} note={busyReason(p)} onClose={closeMenu} />
       )}

@@ -15,6 +15,7 @@ import type { ViewGrantInfo, ViewRoot } from './remote/view.ts'
 import type { ConnectorDraft, ConnectorPatch, ConnectorSecrets, ImportCandidate, Preset } from './connectors.ts'
 import type { ArchivedThreadInfo, AppState, ApprovalDecision, ArtifactContent, Attachment, FsEntry, SettingsImportResult, SettingsPatch, SlashCommand } from './types.ts'
 import type { QueueRef } from './queued-message.ts'
+import type { ProjectLookChoice } from './project-look.ts'
 import type { PluginAddApi } from './plugin-add.ts'
 
 /** answer of an action the main may refuse (unknown project, empty name, threads running) */
@@ -22,6 +23,9 @@ export interface ActionResult {
   ok: boolean
   error?: string
 }
+
+/** "Imagem…" of "Mudar ícone…": canceled when the owner closed the file dialog */
+export type PickIconResult = ActionResult & { canceled?: boolean }
 
 /** a thread of a project, or its coordinator chat (no threadId) */
 export interface NotifyTarget {
@@ -43,6 +47,12 @@ export interface BrandyApi {
   removeProject(projectId: string): Promise<ActionResult>
   /** display name only; the folder keeps its name */
   renameProject(args: { projectId: string; name: string }): Promise<ActionResult>
+  /** owner only: the rail tile's look ("Mudar ícone…"); undefined goes back to automatic */
+  setProjectLook(args: { projectId: string; look: ProjectLookChoice | undefined }): Promise<ActionResult>
+  /** owner only: file dialog; the picture is copied into the app's data and becomes the look */
+  pickProjectIcon(args: { projectId: string; color?: number }): Promise<PickIconResult>
+  /** the tile's picture (own image or folder logo) as a data URL; source 'logo': only the folder's logo */
+  projectIconImage(projectId: string, source?: 'logo'): Promise<string | null>
   /** moves the project to (or back from) the sidebar's "Arquivados" section */
   setProjectArchived(args: { projectId: string; archived: boolean }): Promise<ActionResult>
   /** the coordinator starts a new session on the next message; memory, threads and chat stay */

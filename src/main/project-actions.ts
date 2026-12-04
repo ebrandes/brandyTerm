@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 import type { ActionResult } from '../shared/api.ts'
 import type { Project } from '../shared/types.ts'
+import { LOOK_TEXT_MAX, PROJECT_COLORS, PROJECT_ICONS, type ProjectIconName, type ProjectLookChoice } from '../shared/project-look.ts'
 import { busyReason } from '../shared/project-busy.ts'
 import { deleteArchive } from './archive.ts'
 import { resetSession } from './coordinator-memory.ts'
@@ -53,6 +54,37 @@ export function renameProject(p: Project, name: unknown): ActionResult {
 }
 
 /** "Permitir tudo" for the whole project: the owner's choice on this machine, never for the demo */
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+
+/** the owner's "Mudar ícone…" choice, rebuilt from known fields only; null when invalid */
+export function cleanLook(v: unknown): ProjectLookChoice | null {
+  if (!isObj(v)) return null
+  const c = v.color
+  if (c !== undefined && !(Number.isInteger(c) && (c as number) >= 1 && (c as number) <= PROJECT_COLORS)) return null
+  const color = c === undefined ? {} : { color: c as number }
+  if (v.kind === 'logo' || v.kind === 'image') return { kind: v.kind, ...color }
+  if (v.kind === 'set') {
+    const known = (PROJECT_ICONS as readonly unknown[]).includes(v.icon)
+    return known ? { kind: 'set', icon: v.icon as ProjectIconName, ...color } : null
+  }
+  if (v.kind !== 'initials') return null
+  if (v.text !== undefined && typeof v.text !== 'string') return null
+  const text = [...(v.text ?? '').replace(/\s+/g, '')].slice(0, LOOK_TEXT_MAX).join('')
+  return { kind: 'initials', ...(text ? { text } : {}), ...color }
+}
+
+/** sets (or, with undefined, clears) the tile's look; the stored picture is the IPC's business */
+export function setProjectLook(p: Project, choice: unknown): ActionResult {
+  if (choice === undefined || choice === null) {
+    p.look = undefined
+    return ok
+  }
+  const look = cleanLook(choice)
+  if (!look) return no('Escolha de ícone inválida.')
+  p.look = look
+  return ok
+}
+
 export function setProjectAllowAll(p: Project, on: boolean): ActionResult {
   if (p.demo) return no('O projeto de demonstração não aceita permitir tudo.')
   // false is stored: a missing value reads as on when the state is restored

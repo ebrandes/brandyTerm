@@ -9,6 +9,7 @@ const proj = (extra: Partial<Project> = {}) =>
 const calls: string[] = []
 const h: ProjectMenuHandlers = {
   rename: () => calls.push('rename'),
+  icon: () => calls.push('icon'),
   ask: (kind) => calls.push(`ask:${kind}`),
   archive: () => calls.push('archive'),
   allowAll: (on) => calls.push(`allowAll:${on}`),
@@ -20,9 +21,9 @@ const byId = (items: ReturnType<typeof projectMenuItems>, id: string) => items.f
 
 test('mesmos itens, na mesma ordem, de hoje', () => {
   const items = projectMenuItems(proj(), h)
-  assert.deepEqual(items.map((i) => i.id), ['rename', 'archive', 'allow-all', 'clear', 'reveal', 'copy', 'remove'])
+  assert.deepEqual(items.map((i) => i.id), ['rename', 'icon', 'archive', 'allow-all', 'clear', 'reveal', 'copy', 'remove'])
   assert.deepEqual(items.map((i) => i.label), [
-    'Renomear', 'Arquivar', 'Permitir tudo neste projeto', 'Limpar contexto do coordenador',
+    'Renomear', 'Mudar ícone…', 'Arquivar', 'Permitir tudo neste projeto', 'Limpar contexto do coordenador',
     'Abrir no Finder', 'Copiar caminho', 'Remover do BrandyTerm'
   ])
   assert.equal(byId(items, 'remove').danger, true)
@@ -33,6 +34,9 @@ test('projeto remoto: allow-all desabilitado com o nome da máquina', () => {
   const items = projectMenuItems(p, h)
   assert.equal(byId(items, 'allow-all').disabled, 'Só dá para mudar em MacBook.')
   assert.equal(byId(items, 'reveal').disabled, 'A pasta está em MacBook.')
+  // the icon of another machine's project is its initials: nothing to change here
+  assert.equal(items.find((i) => i.id === 'icon'), undefined)
+  assert.ok(byId(items, 'rename'))
 })
 
 test('demo: clear e allow-all desabilitados', () => {
@@ -59,5 +63,5 @@ test('cada item chama a ação certa', () => {
   const items = projectMenuItems(proj({ allowAll: true }), h)
   assert.equal(byId(items, 'allow-all').label, 'Voltar a pedir aprovação')
   for (const i of items) i.run()
-  assert.deepEqual(calls, ['rename', 'archive', 'allowAll:false', 'ask:clear', 'reveal', 'copy', 'ask:remove'])
+  assert.deepEqual(calls, ['rename', 'icon', 'archive', 'allowAll:false', 'ask:clear', 'reveal', 'copy', 'ask:remove'])
 })
