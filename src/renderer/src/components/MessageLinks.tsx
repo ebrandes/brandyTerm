@@ -1,9 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { AppWindow, Copy, ExternalLink, Eye, FolderOpen, Globe } from 'lucide-react'
+import { AppWindow, Copy, ExternalLink, Eye, FolderOpen } from 'lucide-react'
 import type { ResolvedPath } from '../../../shared/file-links.ts'
 import { api } from '../api'
-import { closeArtifact, showArtifact } from '../artifacts'
-import { openInBrowser } from '../browser-links'
+import { showArtifact } from '../artifacts'
 import { fileMenu, linkTarget, NOT_FOUND, type FileMenuEntry } from '../file-link-actions'
 import { blockTargets } from '../viewer-block'
 import { report } from '../notice'
@@ -122,27 +121,15 @@ export function MissingFileLink({ path, children }: { path: string; children: Re
   )
 }
 
-/** an http(s) address: the internal browser; with ⌘/Ctrl, the default one */
+/** an http(s) address: always opens outside, in the default browser */
 export function WebLink({ href, children }: { href: string; children: ReactNode }) {
-  const outside = (url: string) => void window.open(url, '_blank', 'noreferrer')
-  const inside = () => {
-    // the viewer would cover the browser panel
-    closeArtifact()
-    void openInBrowser(href, api.browser, outside).catch(report)
-  }
+  const outside = () => void window.open(href, '_blank', 'noreferrer')
   const items = (): MenuItem[] => [
-    { id: 'inside', label: 'Abrir no navegador interno', icon: <Globe size={14} />, run: inside },
-    { id: 'outside', label: 'Abrir no navegador padrão', icon: <ExternalLink size={14} />, run: () => outside(href) },
+    { id: 'outside', label: 'Abrir no navegador', icon: <ExternalLink size={14} />, run: outside },
     { id: 'copy', label: 'Copiar link', icon: <Copy size={14} />, separated: true, run: () => copy(href) }
   ]
   return (
-    <LinkShell
-      className="web-link"
-      title={href}
-      label="Ações do link"
-      items={items}
-      onActivate={(e) => (e.metaKey || e.ctrlKey ? outside(href) : inside())}
-    >
+    <LinkShell className="web-link" title={href} label="Ações do link" items={items} onActivate={outside}>
       {children}
     </LinkShell>
   )

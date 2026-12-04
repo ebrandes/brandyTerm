@@ -107,9 +107,8 @@ test('authorize: archive:list keeps only visible string ids', () => {
 test('authorize knows every registered channel (none falls into the unknown refusal by accident)', () => {
   const s = state()
   for (const ch of Object.keys(RULES)) {
-    // connectors:*, apply:*, browser:* and general:* are deny and deliberately in neither SCOPED nor UNSCOPED
-    // (the browser:mirror-* ones are the exception: they name no project and are gated by the per-device browser rule)
-    if (!ch.startsWith('browser:mirror-') && ['connectors:', 'apply:', 'browser:', 'general:'].some((p) => ch.startsWith(p))) {
+    // connectors:*, apply:* and general:* are deny and deliberately in neither SCOPED nor UNSCOPED
+    if (['connectors:', 'apply:', 'general:'].some((p) => ch.startsWith(p))) {
       assert.deepEqual(authorize(ch, { id: 'x' }, s), { ok: false, error: HIDDEN }, ch)
       continue
     }

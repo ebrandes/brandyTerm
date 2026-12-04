@@ -63,7 +63,6 @@ test('a mutual reply trusts the host in both roles and asks for this machine to 
   assert.equal(win.trust.get(pub, 'host')?.machineId, MAC.id)
   assert.equal(win.trust.get(pub, 'client')?.machineId, MAC.id)
   assert.equal(win.trust.get(pub, 'client')?.terminal, false)
-  assert.equal(win.trust.get(pub, 'client')?.browser, false)
   assert.equal(asked, 1)
   assert.equal(JSON.parse(sent[0]).port, 47400)
   assert.equal(host.peer?.port, 47400)

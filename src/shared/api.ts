@@ -3,7 +3,6 @@ import type { StopResult } from './proc-stop-labels.ts'
 import type { LogArea, LogSummary, LogsRead } from './logs.ts'
 import type { UpdateApi } from './update.ts'
 import type { AgentActionsApi } from './agent-actions.ts'
-import type { BrowserApi } from './browser-types.ts'
 import type { GeneralChatApi } from './general-chat.ts'
 import type { FileLinksApi } from './file-links.ts'
 import type { DetectedProc } from './proc-attribution.ts'
@@ -180,8 +179,6 @@ export interface BrandyApi {
     /** a notification was clicked: take the target */
     onOpen(cb: () => void): () => void
   }
-  /** the internal browser of this machine */
-  browser: BrowserApi
   /** paths named in chat messages (this machine only) */
   files: FileLinksApi
   /** the chat outside any project, on this machine only */
@@ -207,7 +204,6 @@ export interface BrandyApi {
     /** forgets one pairing; a host also stops being dialed and its projects leave the sidebar */
     revoke(args: { pub: string; role: TrustRole }): Promise<void>
     setTerminal(args: { pub: string; on: boolean }): Promise<void>
-    setBrowser(args: { pub: string; on: boolean }): Promise<void>
     /** client side: hosts seen by mDNS that are not paired yet */
     discovered(): Promise<DiscoveredHost[]>
     /** mDNS browsing runs only while the pairing list is open: true when it opens, false when it closes */

@@ -6,7 +6,6 @@ import { Composer } from './Composer.tsx'
 import { LogView } from './LogView.tsx'
 import { Messages } from './Messages.tsx'
 import type { HostLink } from './link.ts'
-import type { Go } from './nav.ts'
 import { Scroller } from './Scroller.tsx'
 import { ThreadMark } from './Status.tsx'
 import { UsageChips } from '../components/UsageChips.tsx'
@@ -28,8 +27,8 @@ function Activity({ thread }: { thread: Thread }) {
   )
 }
 
-export function ThreadView({ link, project, thread, go, onBack }: {
-  link: HostLink; project: Project; thread: Thread; go: Go; onBack: () => void
+export function ThreadView({ link, project, thread, onBack }: {
+  link: HostLink; project: Project; thread: Thread; onBack: () => void
 }) {
   const ids = { projectId: project.id, threadId: thread.id }
   const send = (text: string, answerTo?: string): Promise<unknown> =>
@@ -45,16 +44,14 @@ export function ThreadView({ link, project, thread, go, onBack }: {
       <Header
         title={thread.title} onBack={onBack}
         sub={<><ThreadMark thread={thread} /><span className="m-crumb">{stateLabel(thread)} · {project.name}</span></>}
-      >
-        <button className="m-btn small" onClick={() => go({ at: 'browser', id: link.host.machine.id })}>Navegador</button>
-      </Header>
+      />
       <Offline link={link} />
       <Scroller follow waiting={!!thread.approval || questions.length > 0}>
         <Messages messages={thread.messages} />
         <Activity thread={thread} />
         <UsageChips t={thread} />
         {!!thread.logins?.length && (
-          <p className="m-banner">Esta thread espera um login. Use o botão “Navegador” se a página estiver aberta lá.</p>
+          <p className="m-banner">Esta thread espera um login. Abra a página no computador para continuar.</p>
         )}
         {thread.approval && (
           <Approval

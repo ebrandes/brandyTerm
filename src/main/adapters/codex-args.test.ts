@@ -26,7 +26,7 @@ test('codex work thread gets the gateway before the final -', () => {
   }
 })
 
-test("codex clears connector, app and browser tools from its own approval, not the skills ones", () => {
+test("codex clears connector and app tools from its own approval, not the skills ones", () => {
   setGatewayProvider(() => ({ command: '/e', args: ['/g.js'], env }))
   for (const o of [{ ...base, tools: 'work' as const, thread }, { ...base, tools: 'work' as const, thread, sessionId: 's' }]) {
     const cleared = codexArgs(o).filter((x) => x.includes('approval_mode'))

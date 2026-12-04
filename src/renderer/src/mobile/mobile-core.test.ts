@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadIdentity, phoneName, type KeyStore } from './identity.ts'
 import { loadHosts, removeHost, saveHost } from './hosts-store.ts'
-import { inOrder, scrollInput, tapInput, typingDiff } from './mirror-gestures.ts'
 import { webSocket, type WebSocketLike } from './socket.ts'
 
 const memory = (): KeyStore => {
@@ -28,37 +27,6 @@ test('pairing a computer again replaces it; removing forgets it', () => {
   assert.deepEqual(removeHost(store, 'a').map(h => h.machine.id), ['b'])
   store.setItem('brandy.phone.hosts', 'lixo')
   assert.deepEqual(loadHosts(store), [])
-})
-
-test('taps and drags are measured on the picture, in page pixels', () => {
-  const box = { left: 10, top: 100, width: 200, height: 400 }
-  const page = { width: 800, height: 1600 }
-  assert.deepEqual(tapInput({ x: 60, y: 200 }, box, page), { type: 'tap', x: 200, y: 400 })
-  assert.deepEqual(tapInput({ x: 0, y: 9999 }, box, page), { type: 'tap', x: 0, y: 1600 })
-  assert.deepEqual(scrollInput({ x: 60, y: 200 }, { x: 60, y: 150 }, box, page), { type: 'scroll', x: 200, y: 200, dx: 0, dy: 200 })
-  assert.equal(tapInput({ x: 1, y: 1 }, { ...box, width: 0 }, page), null)
-})
-
-test('typing sends only what changed, erasing first when needed', () => {
-  assert.deepEqual(typingDiff('ana', 'ana@'), [{ type: 'text', text: '@' }])
-  assert.deepEqual(typingDiff('abc', 'abX'), [{ type: 'key', key: 'Backspace' }, { type: 'text', text: 'X' }])
-  assert.deepEqual(typingDiff('a😀', 'a'), [{ type: 'key', key: 'Backspace' }])
-  assert.deepEqual(typingDiff('x', 'x'), [])
-})
-
-test('inputs go one at a time and in order, even after a failure', async () => {
-  const sent: number[] = []
-  const errors: unknown[] = []
-  const push = inOrder<number>(async n => {
-    if (n === 2) throw new Error('caiu')
-    await new Promise(r => setTimeout(r, n === 1 ? 20 : 0))
-    sent.push(n)
-  }, e => errors.push(e))
-  void push([1])
-  void push([2])
-  await push([3])
-  assert.deepEqual(sent, [1, 3])
-  assert.equal(errors.length, 1)
 })
 
 test('what is sent while connecting leaves when the socket opens', () => {

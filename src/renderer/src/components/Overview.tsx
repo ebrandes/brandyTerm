@@ -3,7 +3,6 @@ import type { Project, Thread } from '../types'
 import { ThreadCard } from './ThreadCard'
 import { ResolvedGroup } from './ResolvedGroup'
 import { OverviewDock } from './OverviewDock'
-import { BrowserDock } from './browser/BrowserDock'
 
 interface Props {
   project: Project
@@ -41,8 +40,6 @@ export function Overview(props: Props) {
       <header className="overview-header">
         <div className="overview-title">
           <h2>Visão do projeto</h2>
-          {/* the floating square; once the browser is closed, a button here */}
-          <BrowserDock />
           <button className="icon-btn" onClick={onBoard} aria-label="Abrir quadro dos agentes" title="Quadro dos agentes (⌘B)">
             <LayoutGrid size={15} />
           </button>

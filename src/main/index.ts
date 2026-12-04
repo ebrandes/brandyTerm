@@ -56,8 +56,6 @@ import { hiddenOn, hideApp, keepHidden } from './hidden.ts'
 import { createStatePush } from './state-push.ts'
 import { loadWindowTheme } from './window-theme.ts'
 import { registerWindowThemeIpc } from './window-theme-ipc.ts'
-import { registerBrowserIpc } from './browser/ipc.ts'
-import { registerMirrorIpc } from './browser/mirror-ipc.ts'
 
 const isMac = process.platform === 'darwin'
 
@@ -80,9 +78,6 @@ const statePush = createStatePush({
 })
 const pushState = statePush.push
 
-// a phone mirrors the internal browser while this computer is locked or the window covered: without this Chromium
-// paints no frames then. It has to be set before the app is ready, so it can't wait for remote access to be turned on
-app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 perfSwitches()
 hideApp(app, powerSaveBlocker)
 
@@ -218,8 +213,6 @@ app.whenReady().then(async () => {
   registerUpdateIpc(() => win)
   registerAgentActionsIpc(() => win, engine)
   registerAgentLatest(engine)
-  const browserPage = registerBrowserIpc({ getWin: () => win })
-  if (remote) registerMirrorIpc(browserPage, remote)
   const projectRoot = (id: string) => {
     const p = engine.state.projects.find((x) => x.id === id)
     return p && !p.demo ? p.path : null

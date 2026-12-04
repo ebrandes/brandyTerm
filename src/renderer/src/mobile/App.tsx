@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { parsePhoneLink } from '../../../shared/remote/phone-link.ts'
 import { AddMachine } from './AddMachine.tsx'
-import { BrowserMirror } from './BrowserMirror.tsx'
 import { Machines } from './Machines.tsx'
 import { PairScreen } from './PairScreen.tsx'
 import { ProjectView } from './ProjectView.tsx'
@@ -24,14 +23,13 @@ function Inside({ link, links, route, go }: {
 }) {
   useLink(link)
   const back = (): void => history.back()
-  if (route.at === 'browser') return <BrowserMirror link={link} onBack={back} />
   if (route.at === 'machine') return <Projects link={link} links={links} go={go} onBack={back} />
   const project = link.state?.projects.find(p => p.id === route.projectId)
   const thread = route.at === 'thread' ? project?.threads.find(t => t.id === route.threadId) : undefined
   if (project && route.at === 'project') return <ProjectView key={project.id} link={link} project={project} go={go} onBack={back} />
   if (project && route.at === 'terminal') return <TerminalView link={link} project={project} onBack={back} />
   if (project && thread) {
-    return <ThreadView key={thread.id} link={link} project={project} thread={thread} go={go} onBack={back} />
+    return <ThreadView key={thread.id} link={link} project={project} thread={thread} onBack={back} />
   }
   return (
     <>

@@ -32,7 +32,6 @@ export function ProjectView({ link, project, go, onBack }: {
         sub={<><Platform os={link.host.machine.os} /><span className="m-crumb">{link.host.machine.name}</span></>}
       >
         <button className="m-btn small" onClick={() => go({ at: 'terminal', id, projectId: project.id })}>Terminal</button>
-        <button className="m-btn small" onClick={() => go({ at: 'browser', id })}>Navegador</button>
       </Header>
       <Offline link={link} />
       <nav className="m-tabs">

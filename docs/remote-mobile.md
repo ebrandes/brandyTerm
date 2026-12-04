@@ -9,8 +9,7 @@ Acompanhar e controlar o BrandyTerm (Mac ou Windows) por uma página aberta no c
 2. Clique em **Parear celular**. Aparecem um QR code e 6 caracteres; a janela vale 2 minutos, para um único pareamento,
    e fecha depois de 3 tentativas erradas.
 3. Leia o QR com a câmera do celular e digite os 6 caracteres. Sem os dois não há pareamento.
-4. O celular entra na lista de aparelhos pareados, onde há duas permissões e o botão **Remover**:
-   - **Navegador** (ligado por padrão): ver e controlar o navegador interno.
+4. O celular entra na lista de aparelhos pareados, onde há uma permissão e o botão **Remover**:
    - **Terminal** (desligado por padrão, pede confirmação): um shell no computador, dentro da pasta do projeto.
 
 **Outro computador:** no celular, **Adicionar computador**. Escolha um dos computadores vistos na rede (ou digite
@@ -22,8 +21,6 @@ Acompanhar e controlar o BrandyTerm (Mac ou Windows) por uma página aberta no c
 - Responder perguntas, mandar mensagem às threads e ao coordenador.
 - Aprovar **uma ação por vez** ou negar. "Permitir tudo" é recusado pelo computador quando vem de um celular.
 - Parar um processo, com confirmação. Remover projeto não existe na página do celular.
-- Ver e usar o navegador interno: toque, rolagem, digitação, campos de senha, endereço, voltar/avançar e abas.
-  É a mesma aba e a mesma sessão que o agente usa, então um login feito pelo celular vale para ele.
 - Usar um terminal, se liberado.
 
 ## A página no celular
@@ -36,7 +33,6 @@ Acompanhar e controlar o BrandyTerm (Mac ou Windows) por uma página aberta no c
   você rolar para cima.
 - Perguntas e aprovações em cartões com botões grandes; a caixa de mensagem fica fixa embaixo, acima do teclado e da
   safe area.
-- Navegador espelhado em tela cheia, com zoom por pinça ou pelos botões; com zoom, arrastar move a imagem.
 
 ## Instalar na tela de início
 
@@ -53,10 +49,9 @@ Em desenvolvimento (`npm run dev`), a página do celular é recompilada em `out/
 
 - Sem pareamento só são servidos os arquivos estáticos da página (`/m` e `/assets/*`). Dados e comandos passam por um
   WebSocket cifrado na camada do app (X25519 + cifra autenticada), aberto só para chaves pareadas.
-- Cada aparelho tem a própria chave (é o "token" dele). **Remover** derruba a conexão na hora, para o espelho do
-  navegador e impede reconectar. Desligar o Acesso remoto fecha a porta.
+- Cada aparelho tem a própria chave (é o "token" dele). **Remover** derruba a conexão na hora, e impede
+  reconectar. Desligar o Acesso remoto fecha a porta.
 - Só são aceitas conexões vindas de IPv4 privado por uma interface de rede local (VPN e loopback são recusados).
-- O texto digitado no navegador espelhado e as imagens dele não são registrados em log.
 - O chat geral não fica disponível para aparelhos remotos.
 - Projetos marcados como ocultos, ou cuja pasta leve a `~/notas/Vivo`, não aparecem para aparelhos remotos.
 
@@ -68,9 +63,8 @@ Em desenvolvimento (`npm run dev`), a página do celular é recompilada em `out/
 - A chave do celular fica no `localStorage` do navegador. Quem tem o celular desbloqueado tem o acesso; remova o
   aparelho no computador se perder o celular.
 - **Terminal é um shell completo:** alcança qualquer arquivo do usuário, inclusive `~/notas/Vivo`. O filtro de
-  projetos não vale dentro dele. O mesmo cuidado serve para o texto que uma thread escreve nas mensagens e para o
-  que está aberto no navegador interno: o filtro olha a pasta do projeto, não o conteúdo.
-- Com **Navegador** ligado, o celular usa as sessões logadas do navegador interno.
+  projetos não vale dentro dele. O mesmo cuidado serve para o texto que uma thread escreve nas mensagens: o filtro
+  olha a pasta do projeto, não o conteúdo.
 
 ## Limites conhecidos
 
