@@ -22,14 +22,15 @@ export function useShell(state: AppState | null): Shell {
   const remote = useRemoteStatus(settings.enabled, settings.port)
   const flagged = state ? attention(state, remote) : []
 
-  // a new connector login opens "Conectores" once; the count going down (login done) opens nothing
+  // a new connector login opens "Conectores" once, without taking the focus and never over another open section;
+  // the count going down (login done) opens nothing
   const logins = state?.connectors?.logins.length ?? 0
   const seen = useRef(logins)
-  const { open } = drawer
+  const { notify } = drawer
   useEffect(() => {
-    if (logins > seen.current) open('conectores')
+    if (logins > seen.current) notify('conectores')
     seen.current = logins
-  }, [logins, open])
+  }, [logins, notify])
 
   return { drawer, remote, flagged }
 }

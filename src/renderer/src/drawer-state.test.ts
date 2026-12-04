@@ -24,6 +24,21 @@ test('close mantém a última seção', () => {
   assert.deepEqual(next({ section: 'fila', last: 'fila' }, { type: 'close' }), { section: null, last: 'fila' })
 })
 
+test('notify abre a gaveta fechada sem tomar o foco (quiet)', () => {
+  assert.deepEqual(next(closed('conta'), { type: 'notify', id: 'conectores' }), { section: 'conectores', last: 'conectores', quiet: true })
+})
+
+test('notify com a gaveta aberta não troca a seção', () => {
+  const open: DrawerState = { section: 'fila', last: 'fila' }
+  assert.equal(next(open, { type: 'notify', id: 'conectores' }), open)
+})
+
+test('abrir pelo usuário tira o quiet', () => {
+  const quiet: DrawerState = { section: 'conectores', last: 'conectores', quiet: true }
+  assert.deepEqual(next(quiet, { type: 'open', id: 'conta' }), { section: 'conta', last: 'conta' })
+  assert.deepEqual(next(quiet, { type: 'close' }), { section: null, last: 'conectores' })
+})
+
 const memory = (init: Record<string, string> = {}) => {
   const data = { ...init }
   return { data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v) }

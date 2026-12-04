@@ -14,7 +14,7 @@
 
 - Nenhum arquivo de código (inclui testes e CSS) acima de 400 linhas; linhas longas não valem como atalho.
 - Textos de interface em pt-BR.
-- macOS: semáforos em `x: 18, y: 16`; Windows: `titleBarOverlay` de 40 px e faixa `.titlebar` (38 px) arrastável — todo botão nessa faixa precisa de `-webkit-app-region: no-drag`.
+- macOS: semáforos em `x: 6, y: 16` (centralizados no trilho de 64 px, como no mockup aprovado); Windows: `titleBarOverlay` de 40 px e faixa `.titlebar` (38 px) arrastável — todo botão nessa faixa precisa de `-webkit-app-region: no-drag`.
 - Cores só por variáveis de tema (`themes/no-fixed-colors.test.ts` falha com cor fixa).
 - Commit a cada tarefa; nada de push.
 - `npm run typecheck`, `npm test`, `npm run build` passam ao fim de cada tarefa.

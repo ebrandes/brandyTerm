@@ -47,7 +47,8 @@ cookies nele, então o usuário vai usar um navegador externo pelo MCP
 
 - Nenhum arquivo de código acima de 400 linhas (código, testes, CSS).
 - Interface em pt-BR.
-- macOS e Windows: no macOS os semáforos ficam em `x: 18, y: 16`; no Windows o
+- macOS e Windows: no macOS os semáforos ficam em `x: 6, y: 16`,
+  centralizados no trilho de 64 px, como no mockup aprovado; no Windows o
   `titleBarOverlay` ocupa a faixa de 40 px no canto direito, e a faixa
   `.titlebar` (38 px) é área de arrastar — botões ali precisam de `no-drag`.
 - `npm run typecheck`, `npm test` e `npm run build` passam.

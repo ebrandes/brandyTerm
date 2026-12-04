@@ -10,11 +10,15 @@ export interface DrawerState {
   section: SectionId | null
   /** where the drawer reopens */
   last: SectionId
+  /** opened by the app, not the user: the drawer leaves the focus where it is */
+  quiet?: boolean
 }
 
-export type DrawerAction = { type: 'open'; id?: SectionId } | { type: 'close' } | { type: 'toggle' }
+/** `notify` is the app asking for a look (a connector login): it opens a closed drawer and never switches an open one */
+export type DrawerAction = { type: 'open'; id?: SectionId } | { type: 'notify'; id: SectionId } | { type: 'close' } | { type: 'toggle' }
 
 export function next(s: DrawerState, a: DrawerAction): DrawerState {
+  if (a.type === 'notify') return s.section ? s : { section: a.id, last: a.id, quiet: true }
   if (a.type === 'close' || (a.type === 'toggle' && s.section)) return { section: null, last: s.last }
   const id = (a.type === 'open' && a.id) || s.last
   return { section: id, last: id }

@@ -62,8 +62,11 @@ function OpenDrawer({ state, viewed, section, drawer, flagged, remote }: OpenPro
   const flat = useMemo(() => ({ summary: slot }), [slot])
   const label = SECTIONS.find((s) => s.id === section)?.label ?? ''
 
-  // focus goes into the section on open and back where it was (the menu button) on close
+  // focus goes into the section on open and back where it was (the menu button) on close;
+  // an open the app asked for (drawer.quiet) leaves the focus alone, e.g. in the composer
+  const quietOpen = useRef(drawer.quiet)
   useEffect(() => {
+    if (quietOpen.current) return
     const back = document.activeElement instanceof HTMLElement ? document.activeElement : null
     title.current?.focus()
     return () => back?.focus()
