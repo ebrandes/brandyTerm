@@ -17,6 +17,8 @@ export interface MemoryGateDeps {
   onCritical(heaviest: { threadId: string; mb: number }): void
   /** a start that was refused may go now */
   repumpAll(): void
+  /** threads holding a slot now, all projects together (counted afresh at each sample) */
+  running(): number
 }
 
 type Decision = { ok: true } | { ok: false; reason: WaitReason }
@@ -39,8 +41,8 @@ export class MemoryGate {
   private timer: ReturnType<typeof setInterval> | undefined
   /** bumped by each sample and by going quiet: only the latest sample's result is used */
   private seq = 0
-  /** running count of the last refused request: a sample that would admit it repumps */
-  private waiting: number | undefined
+  /** the last request was refused: a sample that would admit one now repumps */
+  private waiting = false
   private level: MemoryLevel = 'unknown'
   private shown = JSON.stringify(this.view())
 
@@ -52,7 +54,7 @@ export class MemoryGate {
   /** `running`: threads holding a slot, all projects together */
   request(running: number): Decision {
     const d = this.decide(running)
-    this.waiting = d.ok ? undefined : running
+    this.waiting = !d.ok
     return d
   }
 
@@ -118,8 +120,9 @@ export class MemoryGate {
       const heaviest = this.view().threads[0]
       if (heaviest) this.deps.onCritical(heaviest)
     }
-    if (this.waiting !== undefined && this.decide(this.waiting).ok) {
-      this.waiting = undefined
+    // the count saved at the refusal may be stale (threads ended since): count again
+    if (this.waiting && this.decide(this.deps.running()).ok) {
+      this.waiting = false
       this.deps.repumpAll()
     }
     this.notify()

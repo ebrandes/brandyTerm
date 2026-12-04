@@ -7,7 +7,7 @@ const GB = 1024
 
 /** a gate with a fake probe and clock; `reading` null makes the probe throw */
 function setup() {
-  const state = { now: 0, reading: null as MemoryReading | null, repumps: 0, changes: 0, critical: [] as { threadId: string; mb: number }[] }
+  const state = { now: 0, reading: null as MemoryReading | null, repumps: 0, running: 0, changes: 0, critical: [] as { threadId: string; mb: number }[] }
   const gate = new MemoryGate({
     probe: async () => {
       if (!state.reading) throw new Error('no reading')
@@ -17,7 +17,8 @@ function setup() {
     now: () => state.now,
     onChange: () => void state.changes++,
     onCritical: (h) => void state.critical.push(h),
-    repumpAll: () => void state.repumps++
+    repumpAll: () => void state.repumps++,
+    running: () => state.running
   })
   /** one agent process per pid, its rss in MB */
   const read = (availableMB: number, rss: Record<number, number> = {}, totalMB = 16 * GB): void => {
@@ -118,6 +119,17 @@ test('a wait on warming is repumped when a sample ends the warmup', async () => 
   gate.started('t1', () => undefined)
   assert.deepEqual(gate.request(1), { ok: false, reason: 'warming' })
   state.now = 30_000
+  await gate.sample()
+  assert.equal(state.repumps, 1)
+})
+
+test('with no reading, a wait refused at the cap is repumped once threads have ended, counted afresh', async () => {
+  const { gate, state } = setup()
+  state.running = 4
+  assert.deepEqual(gate.request(4), { ok: false, reason: 'unknown-cap' })
+  await gate.sample()
+  assert.equal(state.repumps, 0)
+  state.running = 2
   await gate.sample()
   assert.equal(state.repumps, 1)
 })
@@ -225,7 +237,8 @@ function deferred() {
     now: () => 0,
     onChange: () => {},
     onCritical: () => {},
-    repumpAll: () => {}
+    repumpAll: () => {},
+    running: () => 0
   })
   const reading = (availableMB: number): MemoryReading => ({ totalMB: 16 * GB, availableMB, procs: [] })
   return { gate, pending, reading }

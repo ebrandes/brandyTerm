@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import type { AgentId, AppState, ApprovalDecision, Attachment, Message, Project, SlashCommand, Thread } from '../shared/types.ts'
-import { cancelThreadRun, pumpProject } from './engine-pump.ts'
+import { cancelThreadRun, pumpProject, startByUser } from './engine-pump.ts'
 import { createThreadGate, pumpAll, syncMemory } from './engine-memory.ts'
 import { clampReservePct } from '../shared/memory-admit.ts'
 import type { RunHandle } from './adapters/types.ts'
@@ -315,9 +315,10 @@ export class Engine extends EventEmitter {
     pumpAll(this)
   }
 
-  /** a thread's run is over: the gate stops measuring it */
+  /** a thread's run is over: the gate stops measuring it, and any project's queue may go */
   ended(t: Thread): void {
     this.gate.ended(t.id)
+    this.pumpAll()
   }
 
   startThread(p: Project, t: Thread, prompt: string, direct: boolean, attachments?: Attachment[]): void {
@@ -342,7 +343,7 @@ export class Engine extends EventEmitter {
   sendToThread(p: Project, threadId: string, text: string, atts: Attachment[], raw = false, byUser = false): void {
     const t = p.threads.find((x) => x.id === threadId)
     if (!t) return
-    const queued = deliverToThread((a, body, extra) => this.msg(a, body, extra), p, t, text, atts, raw, (prompt, files) => this.startThread(p, t, prompt, true, files), byUser)
+    const queued = deliverToThread((a, body, extra) => this.msg(a, body, extra), p, t, text, atts, raw, startByUser(this, p, t), byUser)
     if (queued) {
       this.handles.get(t.id)?.release?.()
       this.touch()

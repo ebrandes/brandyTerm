@@ -4,8 +4,9 @@ import type { AppState, Message, Project, Thread } from '../shared/types.ts'
 import { WARMUP_MS } from '../shared/memory-admit.ts'
 import type { RunHandle } from './adapters/types.ts'
 import type { ThreadApprovals } from './approvals.ts'
-import { createThreadGate, syncMemory } from './engine-memory.ts'
-import { pumpProject, type EnginePumpHost } from './engine-pump.ts'
+import { createThreadGate, pumpAll, syncMemory } from './engine-memory.ts'
+import { pumpProject, startByUser, type EnginePumpHost } from './engine-pump.ts'
+import { deliverToThread } from './thread-queue.ts'
 import type { MemoryGate } from './memory-gate.ts'
 import type { MemoryReading } from './memory-probe.ts'
 
@@ -15,10 +16,10 @@ const th = (id: string, state: Thread['state'] = 'queued') =>
   ({ id, title: id, state, agent: 'claude', objective: `obj ${id}`, messages: [], todos: [], steps: [], requestId: 'r' }) as unknown as Thread
 const proj = (id: string, threads: Thread[]) => ({ id, name: id, path: '/tmp', threads, messages: [], synthesized: [] }) as unknown as Project
 
-/** two projects sharing one gate, a fake probe and clock; starts only flip the thread to running */
-function setup() {
-  const clock = { now: 0, reading: { totalMB: 16 * GB, availableMB: 2 * GB, procs: [] } as MemoryReading }
-  const state = { projects: [proj('A', [th('a1'), th('a2')]), proj('B', [th('b1'), th('b2')])], agents: [], plugins: [] } as AppState
+/** two projects sharing one gate, a fake probe and clock (reading null: unreadable); starts only flip the thread to running */
+function setup(projects = [proj('A', [th('a1'), th('a2')]), proj('B', [th('b1'), th('b2')])]) {
+  const clock = { now: 0, reading: { totalMB: 16 * GB, availableMB: 2 * GB, procs: [] } as MemoryReading | null }
+  const state = { projects, agents: [], plugins: [] } as AppState
   const handles = new Map<string, RunHandle>()
   const started: string[] = []
   let changes = 0
@@ -46,9 +47,12 @@ function setup() {
       return host.gate
     }
   }
-  host.gate = createThreadGate(host, { reservePct: () => 15, now: () => clock.now, probe: async () => clock.reading })
+  host.gate = createThreadGate(host, { reservePct: () => 15, now: () => clock.now, probe: async () => {
+      if (!clock.reading) throw new Error('unreadable')
+      return clock.reading
+    } })
   const wait = (id: string) => state.projects.flatMap((p) => p.threads).find((t) => t.id === id)!.wait
-  return { host, clock, started, wait, changes: () => changes }
+  return { host, pumpHost, handles, clock, started, wait, changes: () => changes }
 }
 
 test('two queues stopped by memory: when it frees, each project starts one, the second after the next sample', async () => {
@@ -81,4 +85,71 @@ test('with no thread queued or running the gate stops sampling and the view goes
   for (const p of s.host.state.projects) for (const t of p.threads) t.state = 'done'
   syncMemory(s.host, s.host.gate)
   assert.equal(s.host.state.memory, undefined)
+})
+
+/** project A holds the unknown-memory cap with four running threads; B has one queued */
+function atCap() {
+  const s = setup([proj('A', ['r1', 'r2', 'r3', 'r4'].map((id) => th(id, 'running'))), proj('B', [th('b1')])])
+  for (const id of ['r1', 'r2', 'r3', 'r4']) s.handles.set(id, { done: new Promise(() => {}), cancel() {} })
+  s.clock.reading = null
+  return s
+}
+
+/** what Engine.ended does when a run is over */
+function end(s: ReturnType<typeof setup>, id: string) {
+  const t = s.host.state.projects.flatMap((p) => p.threads).find((x) => x.id === id)!
+  t.state = 'done'
+  s.handles.delete(id)
+  s.host.gate.ended(id)
+  pumpAll(s.host)
+}
+
+test('a thread ending in one project starts the queue refused in another', async () => {
+  const s = atCap()
+  try {
+    await s.host.gate.sample()
+    s.host.pump(s.host.state.projects[1])
+    assert.equal(s.wait('b1'), 'unknown-cap')
+    end(s, 'r1')
+    assert.deepEqual(s.started, ['b1'])
+    assert.equal(s.wait('b1'), undefined)
+  } finally {
+    s.host.gate.setLive(false)
+  }
+})
+
+test('a sample repumps with the running count of now, not the one saved at the refusal', async () => {
+  const s = atCap()
+  try {
+    await s.host.gate.sample()
+    s.host.pump(s.host.state.projects[1])
+    assert.equal(s.wait('b1'), 'unknown-cap')
+    // a run ends without anything pumping: the next sample alone must free the queue
+    const r1 = s.host.state.projects[0].threads[0]
+    r1.state = 'done'
+    s.handles.delete('r1')
+    s.host.gate.ended('r1')
+    await s.host.gate.sample()
+    assert.deepEqual(s.started, ['b1'])
+  } finally {
+    s.host.gate.setLive(false)
+  }
+})
+
+test('a user message resumes a concluded thread at once, and the gate tracks it while it warms up', async () => {
+  const done = { ...th('d', 'done'), sessionId: 's' } as Thread
+  const s = setup([proj('A', [done, th('q')])])
+  s.clock.reading = { totalMB: 16 * GB, availableMB: 12 * GB, procs: [] }
+  try {
+    await s.host.gate.sample()
+    const p = s.host.state.projects[0]
+    deliverToThread(s.pumpHost.msg, p, done, 'continue', [], false, startByUser(s.pumpHost, p, done), true)
+    assert.deepEqual(s.started, ['d'])
+    assert.deepEqual(s.host.gate.view().threads.map((x) => x.threadId), ['d'])
+    s.host.pump(p)
+    assert.deepEqual(s.started, ['d'])
+    assert.equal(s.wait('q'), 'warming')
+  } finally {
+    s.host.gate.setLive(false)
+  }
 })

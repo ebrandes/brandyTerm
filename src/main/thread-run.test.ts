@@ -275,3 +275,12 @@ test('the line moves on even when closing the turn throws', async () => {
   await r.settle()
   assert.ok(r.log.includes('pump'))
 })
+
+test('with an ended hook, the end of the thread calls it once instead of pumping its project', async () => {
+  const r = rig([ok('1. mexer em `a.ts`', 's-plan'), ok('RESUMO: feito', 's-exec')])
+  r.host.ended = (t) => void r.log.push(`ended ${t.id}`)
+  r.start('PROMPT DE PLANO', false)
+  await r.settle()
+  // the plan run is not an end: execution follows on the same thread
+  assert.deepEqual(r.log.filter((x) => x === 'pump' || x.startsWith('ended')), ['ended t'])
+})

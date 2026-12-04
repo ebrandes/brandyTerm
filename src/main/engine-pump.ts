@@ -20,11 +20,27 @@ export interface EnginePumpHost {
   gate: Pick<MemoryGate, 'request' | 'started'>
 }
 
+/** A thread started: the gate measures its process tree and holds the next start while it warms up. */
+export function gateStarted(host: Pick<EnginePumpHost, 'gate' | 'handles'>, t: Thread): void {
+  host.gate.started(t.id, () => host.handles.get(t.id)?.pid?.())
+}
+
+/**
+ * How a message from the user starts a concluded thread: right away, without asking the gate
+ * (the resume path stays as it was), but tracked, so it shows in the view and warms the gate up.
+ */
+export function startByUser(host: Pick<EnginePumpHost, 'gate' | 'handles' | 'startThread'>, p: Project, t: Thread): (prompt: string, files: Attachment[]) => void {
+  return (prompt, files) => {
+    host.startThread(p, t, prompt, true, files)
+    gateStarted(host, t)
+  }
+}
+
 /** Starts the queued threads of one project, waking idle ones that have messages waiting, while the memory gate admits. */
 export function pumpProject(host: EnginePumpHost, p: Project): void {
   // the gate decides for the whole machine: the running threads of every project count
   const admit = () => host.gate.request(runningCount(host.handles, host.state.projects))
-  const started = (t: Thread) => host.gate.started(t.id, () => host.handles.get(t.id)?.pid?.())
+  const started = (t: Thread) => gateStarted(host, t)
   pumpThreads(
     {
       handles: host.handles,

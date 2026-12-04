@@ -33,7 +33,8 @@ export function createThreadGate(host: GateHost, o: GateOptions): MemoryGate {
       host.emit('change')
     },
     onCritical: () => {},
-    repumpAll: () => pumpAll(host)
+    repumpAll: () => pumpAll(host),
+    running: () => runningCount(host.handles, host.state.projects)
   })
   return gate
 }
