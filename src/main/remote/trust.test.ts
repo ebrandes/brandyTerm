@@ -103,3 +103,12 @@ test('a corrupt key file is kept aside before a new key is made; a missing one i
   // Windows has no POSIX mode bits; the copy is private there through the user's profile folder.
   if (process.platform !== 'win32') assert.equal(fs.statSync(join(dir, kept[0])).mode & 0o777, 0o600, 'the copy of a key stays private')
 })
+
+test('remote-trust.json antigo com "browser": true ainda carrega (o campo foi removido)', () => {
+  const dir = tmp()
+  const old = { pub: 'PUB2', role: 'client', machineId: 'm2', name: 'Celular', os: 'phone', addedAt: '2024-01-01T00:00:00.000Z', terminal: true, browser: true }
+  fs.writeFileSync(join(dir, 'remote-trust.json'), JSON.stringify([old]))
+  const d = new TrustStore(dir).get('PUB2', 'client')
+  assert.equal(d?.name, 'Celular')
+  assert.equal(d?.terminal, true)
+})

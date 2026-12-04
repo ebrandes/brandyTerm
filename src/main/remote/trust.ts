@@ -26,7 +26,7 @@ export class TrustStore extends EventEmitter {
     try {
       const v = JSON.parse(fs.readFileSync(this.trustFile, 'utf8'))
       // entries written before roles existed were all clients
-      if (Array.isArray(v)) return v.map(d => ({ ...d, role: d.role === 'host' ? 'host' : 'client'}))
+      if (Array.isArray(v)) return v.map(d => ({ ...d, role: d.role === 'host' ? 'host' : 'client' }))
     } catch { /* missing or corrupt */ }
     keepCorrupt(this.trustFile)
     return []
