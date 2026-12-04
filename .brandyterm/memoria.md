@@ -4,7 +4,7 @@
 - BrandyTerm (Electron + React/TS), 0.1.0, sem Releases. Só main; memoria.md versionado e público. ~2427 testes.
 - Verificar: typecheck, build, npm test, scripts archive/compact/project-status/project-actions-check, proc-stop-check, codex-listen-check. engine-e2e/ask-e2e/restart-check quebram fora do Electron; adapter/process-smoke saem 0 mesmo falhando.
 - Windows: 50 falhas antigas no npm test (34 EPERM de symlink); comparar com a main.
-- Limite 400 linhas: engine.ts ~397 (extrair synthesis.ts), types.ts ~380, remote/hosts.ts 401 (dividir).
+- Limite 400 linhas: engine.ts ~391, types.ts ~357, remote/hosts.ts 401 (dividir).
 - Dev: `electron-vite dev -w`; mudar o main exige reiniciar. Só a barra do topo (38px) arrasta.
 - Codex ≥0.171.0: TE/RTK por execução (`-c hooks.state`), sem mexer em ~/.codex; sandbox só grava no projeto, então worktrees e pré-push vão a thread Claude. TE hook.py só após `npm run plugins`. Code Mode/`conciseOutput` só no Claude.
 - `Project.allowAll` fica no estado local. Contas: só Claude tem 2ª conta no app; Codex/Antigravity usam o CLI.
@@ -21,7 +21,8 @@
 - UI limpa, sem toasts. 'Permitindo tudo' sempre visível (segurança). Spinner = executando; âmbar = aguarda você.
 - Retenção: 10 finalizadas + 'Mostrar mais'; >7 dias ou >50/projeto vão ao arquivo morto, sem apagar.
 - Repo público: README EN + pt-BR, dados fictícios. Push só com aprovação; 'Subir para produção' = commit + push.
-- Coordenador é o centro; threads só trabalham. Limite 300k tokens (custo). Até 4 threads/projeto; espera em segundo plano não ocupa vaga; erro de turno não trava a fila.
+- Coordenador é o centro; threads só trabalham. Limite 300k tokens (custo). Espera em segundo plano não ocupa vaga; erro de turno não trava a fila.
+- Fila por memória, global (todos os projetos), sem teto fixo: thread começa se disponível ≥ reserva max(15% RAM, 2 GB) + 1 GB; uma por vez (aquecimento 30 s ou até a RSS parar de subir). Selo diz o motivo (memória cheia, iniciando outra). Reserva ajustável (5–50%). Mac lê `kern.memorystatus_level`, nunca os.freemem(). <8% = crítico: Gerente avisa e oferece "Interromper e retomar depois"; nada interrompe sozinho. Por turno segue 4 (plano e open_thread).
 - Threads conversam: máx. 6 msgs/par e 3/turno, no limite PENDENTE; recusa destinos waiting/falha/cancelado/Antigravity.
 - Perguntas: `PERGUNTA:`, recomendada primeiro, com contexto; várias = stepper; cartões mostram efeito de cada botão; de threads vão ao chat principal; incompleta volta uma vez, depois o app completa e avisa.
 - Threads não reiniciam nem matam o app: worktree. Fila de apply é a única via para a main, um patch por vez, sem memoria.md (quebra git apply).
@@ -51,6 +52,7 @@
 - Contas: main/account-*.ts. Escondido: main/hidden.ts; perf: scripts/perf/.
 - Markdown: Rich.tsx; rolagem: follow-scroll.ts, ChatScroll.tsx; ícone: project-look.ts.
 - Threads: main/thread-pump.ts, thread-peer*.ts. Skills: skills/default-on.ts, library-boot.ts.
+- Fila por memória: shared/memory-admit.ts (regra pura), main/memory-{gate,probe,parse}.ts, engine-memory.ts, engine-pump.ts, thread-pump.ts, thread-park.ts; MemoryMeter.tsx, memory-meter-view.ts, thread-state-label.ts. (main/memory.ts e memory-parts.ts = memória do projeto.)
 - Chat geral: general-find.ts, general-repos.ts. Prefixo: shared/model-prefix.ts (atualizar a cada versão).
 
 ## Pendências
@@ -63,6 +65,7 @@
 - Auditoria do prompt: ask descarta ações/memória; rotação de sessão pode apagar conversa.
 - Piloto 3D na grimly-biblioteca.
 - Segurança: revogar token Claude exposto; token Telegram em plugin; Electron 33 sem suporte.
+- Fila por memória: testar no Windows e com memória crítica real (aviso do Gerente e botão).
 - Ads/GA: OAuth 403. README: GIF e TODO_BMC_USER.
 
 ## Recente
@@ -74,3 +77,4 @@
 - 2026-12-03: commit ae468af integra barra lateral, prévias, chat geral e prefixo.
 - 2026-12-03: botão Instalar/Atualizar por agente feito, verificado no Mac; na fila.
 - 2026-12-03: pedido commit + push de todas as alterações locais; thread aberta.
+- 2026-12-04: fila de threads por memória (feat/fila-memoria): 9 threads juntas no Mac, escalonadas; reserva 50% segurou com "memória cheia".
