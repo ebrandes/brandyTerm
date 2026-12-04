@@ -186,3 +186,19 @@ test('update scope: exceptions stay with a global connector, a project list clea
   assert.deepEqual(scope(), [undefined, undefined])
   assert.deepEqual(log.closed, [])
 })
+
+test('Conectar from the catalog installs every shipped preset as itself, ready to log in, with no secret stored', async () => {
+  const { call, store, secrets } = setup()
+  const presets = (await call('connectors:presets')) as { id: string; name: string; url?: string; command?: string; auth: { kind: string } }[]
+  for (const p of presets) {
+    const { id } = (await call('connectors:add', { preset: p.id, draft: { name: p.name, enabled: true } })) as { id: string }
+    const c = store.get(id)
+    assert.equal(c?.preset, p.id)
+    assert.equal(c?.url, p.url)
+    assert.equal(c?.command, p.command)
+    assert.equal(c?.auth.kind, p.auth.kind)
+    assert.deepEqual(secrets.get(id), {})
+    if (p.auth.kind !== 'none') await call('connectors:login', { id, values: {} })
+  }
+  assert.equal(store.list().length, presets.length)
+})

@@ -1,4 +1,5 @@
-// Ready-made connectors offered in the panel.
+// Ready-made connectors offered in the panel ("Prontos para conectar"): installed and logged in only on Conectar.
+// Endpoints come from each vendor's own MCP docs; no key or token is ever stored here.
 import type { Preset } from '../../shared/connectors.ts'
 
 export const PRESETS: Preset[] = [
@@ -52,6 +53,47 @@ export const PRESETS: Preset[] = [
     description: 'Gera imagens, vídeos e áudio com modelos do fal.ai',
     transport: 'http',
     url: 'https://mcp.fal.ai/mcp-relay',
+    auth: { kind: 'oauth' },
+  },
+  {
+    id: 'cloudflare',
+    name: 'Cloudflare',
+    description: 'Workers, DNS, R2, D1 e o resto da API da Cloudflare',
+    transport: 'http',
+    url: 'https://mcp.cloudflare.com/mcp',
+    auth: { kind: 'oauth' },
+  },
+  {
+    id: 'gcloud',
+    name: 'Google Cloud',
+    description: 'Comandos gcloud no Google Cloud, com a conta ativa do gcloud',
+    transport: 'stdio',
+    command: 'npx',
+    args: ['-y', '@google-cloud/gcloud-mcp'],
+    auth: { kind: 'cli', command: ['gcloud', 'auth', 'login'], check: ['gcloud', 'auth', 'print-access-token'] },
+  },
+  {
+    id: 'resend',
+    name: 'Resend',
+    description: 'E-mails, domínios e contatos do Resend',
+    transport: 'http',
+    url: 'https://mcp.resend.com/mcp',
+    auth: { kind: 'oauth' },
+  },
+  {
+    id: 'notion',
+    name: 'Notion',
+    description: 'Páginas e bancos de dados do Notion',
+    transport: 'http',
+    url: 'https://mcp.notion.com/mcp',
+    auth: { kind: 'oauth' },
+  },
+  {
+    id: 'context7',
+    name: 'Context7',
+    description: 'Documentação atualizada de bibliotecas e frameworks',
+    transport: 'http',
+    url: 'https://mcp.context7.com/mcp/oauth',
     auth: { kind: 'oauth' },
   },
   {

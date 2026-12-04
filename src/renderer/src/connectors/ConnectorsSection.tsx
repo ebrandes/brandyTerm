@@ -13,6 +13,7 @@ import { ConnectorRow } from './ConnectorRow'
 import { ImportConnectors } from './ImportConnectors'
 import { LoginCard } from './LoginCard'
 import { LogsModal } from './LogsModal'
+import { PresetCatalog } from './PresetCatalog'
 import { onlyElsewhere } from './elsewhere'
 import { goneTerminals } from './login-terminals'
 import { useHostConnectors } from './useHostConnectors'
@@ -69,6 +70,7 @@ export function ConnectorsSection({ state, projects, viewing, active }: Props) {
         {list.length === 0 && !state?.fault && <p className="conn-hint">Nenhum conector.</p>}
         {logins.map((l) => <LoginCard key={l.connectorId} login={l} remote={false} />)}
         {list.map((c) => <ConnectorRow key={c.id} c={c} projects={projects} here={here} />)}
+        {!state?.fault && <PresetCatalog list={list} />}
         {elsewhere.map((e) => (
           <div key={e.name} className="conn-else">
             <span className="conn-name">{e.name}</span>
