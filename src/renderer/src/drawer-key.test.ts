@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { drawerToggleKey } from './drawer-key.ts'
+import { blockedByModal, drawerToggleKey, modalOpen } from './drawer-key.ts'
 
 const key = (over: Partial<Parameters<typeof drawerToggleKey>[0]> = {}) => ({
   key: 'b', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, inTerminal: false, ...over
@@ -24,4 +24,25 @@ test('outras combinações não alternam', () => {
   assert.equal(drawerToggleKey(key({ shiftKey: true }), false), false)
   assert.equal(drawerToggleKey(key({ altKey: true }), false), false)
   assert.equal(drawerToggleKey(key({ key: 'n' }), false), false)
+})
+
+test('modalOpen procura um diálogo aria-modal', () => {
+  const seen: string[] = []
+  const doc = (hit: boolean) => ({ querySelector: (s: string) => (seen.push(s), hit ? {} : null) })
+  assert.equal(modalOpen(doc(true)), true)
+  assert.equal(modalOpen(doc(false)), false)
+  assert.deepEqual(seen, ['[aria-modal="true"]', '[aria-modal="true"]'])
+})
+
+test('com um modal aberto o menu não abre nem alterna a gaveta', () => {
+  assert.equal(blockedByModal({ open: 'skills' }, true), true)
+  assert.equal(blockedByModal({ toggle: true }, true), true)
+  assert.equal(blockedByModal({ open: 'skills' }, false), false)
+  assert.equal(blockedByModal({ toggle: true }, false), false)
+})
+
+test('com um modal aberto os outros comandos do menu seguem', () => {
+  assert.equal(blockedByModal({ settings: true }, true), false)
+  assert.equal(blockedByModal({ general: true }, true), false)
+  assert.equal(blockedByModal({ openFolder: true }, true), false)
 })

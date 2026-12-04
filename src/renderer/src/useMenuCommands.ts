@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { SectionId } from '../../shared/drawer-sections.ts'
 import type { MenuCommand } from '../../shared/menu-command.ts'
 import { api } from './api'
-import { drawerToggleKey, insideTerminal } from './drawer-key'
+import { blockedByModal, drawerToggleKey, insideTerminal, modalOpen } from './drawer-key'
 
 export interface MenuHandlers {
   open(id: SectionId): void
@@ -20,6 +20,8 @@ export function useMenuCommands(handlers: MenuHandlers): void {
     () =>
       api.onMenu((c: MenuCommand) => {
         const h = ref.current
+        // under a modal the drawer would open behind it and take the focus away
+        if (blockedByModal(c, modalOpen(document))) return
         if ('open' in c) h.open(c.open)
         else if ('toggle' in c) h.toggle()
         else if ('general' in c) h.general()
@@ -34,6 +36,7 @@ export function useMenuCommands(handlers: MenuHandlers): void {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || !drawerToggleKey({ ...pick(e), inTerminal: insideTerminal(e.target) }, mac)) return
       e.preventDefault()
+      if (modalOpen(document)) return
       ref.current.toggle()
     }
     window.addEventListener('keydown', onKey)

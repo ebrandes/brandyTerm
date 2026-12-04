@@ -1,5 +1,6 @@
 // Ctrl+B outside macOS. The menu shows it but does not register it, so a terminal keeps it (tmux prefix,
 // readline); anywhere else in the window it toggles the drawer. Pure.
+import type { MenuCommand } from '../../shared/menu-command.ts'
 
 interface Key {
   key: string
@@ -11,13 +12,24 @@ interface Key {
   inTerminal: boolean
 }
 
-/** On macOS the menu's ⌘B accelerator does it, so nothing here. */
-export function drawerToggleKey(e: Key, mac: boolean): boolean {
+/** plain Ctrl+<letter> off macOS and outside a terminal; on macOS the menu's ⌘ accelerator does it */
+function plainCtrl(e: Key, mac: boolean, letter: string): boolean {
   if (mac || e.inTerminal) return false
   if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false
-  return e.key.toLowerCase() === 'b'
+  return e.key.toLowerCase() === letter
 }
+
+/** Ctrl+B: show/hide the drawer */
+export const drawerToggleKey = (e: Key, mac: boolean): boolean => plainCtrl(e, mac, 'b')
 
 /** the element a key event came from sits inside an xterm */
 export const insideTerminal = (target: EventTarget | null): boolean =>
   !!(target as Element | null)?.closest?.('.xterm')
+
+/** a modal dialog (board, settings, artifact, confirmations…) is on screen; the drawer is not one */
+export const modalOpen = (doc: Pick<Document, 'querySelector'>): boolean =>
+  !!doc.querySelector('[aria-modal="true"]')
+
+/** the drawer would open under the modal and pull the focus out of it, so those commands wait */
+export const blockedByModal = (c: MenuCommand, modal: boolean): boolean =>
+  modal && ('open' in c || 'toggle' in c)
