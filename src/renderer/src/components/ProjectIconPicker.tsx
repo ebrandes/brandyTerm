@@ -55,7 +55,9 @@ export function ProjectIconPicker({ project: p, anchor, onDone }: Props) {
   }, [anchor])
 
   useEffect(() => {
-    box.current?.querySelector<HTMLElement>('input[type=radio]:checked, input[type=radio]')?.focus()
+    // the chosen option first (a selector list matches in document order, so it would pick the first radio)
+    const radio = (sel: string) => box.current?.querySelector<HTMLElement>(sel)
+    ;(radio('input[type=radio]:checked') ?? radio('input[type=radio]'))?.focus()
     // a click outside closes it (not while the file dialog is open: no clicks reach the page then)
     const down = (e: MouseEvent) => {
       const t = e.target as Node
