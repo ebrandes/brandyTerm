@@ -1,5 +1,6 @@
-/* The drawer: a floating panel beside the rail, with a veil behind it (mockup Main.dc.html) */
-.drawer-veil { position: fixed; top: 0; right: 0; bottom: 0; left: var(--rail-w, 64px); z-index: 24; background: color-mix(in srgb, var(--scrim) 50%, transparent); cursor: default; -webkit-app-region: no-drag; }
+/* The drawer: a floating panel beside the rail, with a veil behind it (mockup Main.dc.html).
+   The veil starts below the 38px .titlebar strip, so the window can still be dragged by it. */
+.drawer-veil { position: fixed; top: 38px; right: 0; bottom: 0; left: var(--rail-w, 64px); z-index: 24; background: color-mix(in srgb, var(--scrim) 50%, transparent); cursor: default; -webkit-app-region: no-drag; }
 .drawer { position: fixed; top: 12px; bottom: 12px; left: calc(var(--rail-w, 64px) + 8px); z-index: 25; width: 520px; max-width: calc(100vw - var(--rail-w, 64px) - 16px); display: flex; overflow: hidden; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 16px; box-shadow: 0 24px 60px color-mix(in srgb, var(--shadow) 55%, transparent); animation: drawer-in .14s ease-out; -webkit-app-region: no-drag; }
 @keyframes drawer-in { from { opacity: 0; transform: translateX(-8px); } }
 /* dialogs opened from a panel cover the window, not just the drawer */
