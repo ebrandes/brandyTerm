@@ -5,11 +5,14 @@ import { unescapeReply } from './coordinator.ts'
 import { cleanSavedAsks } from './coordinator-asks.ts'
 import { publishUnfinished } from './ask-complete.ts'
 import { holdAll } from './message-queue.ts'
+import { cleanLook } from './project-actions.ts'
 
 /** Normalizes projects loaded from disk: nothing that was in flight when the app closed is still running. */
 export function restoreProjects(projects: Project[]): void {
   for (const p of projects) {
     p.busy = false
+    // a hand-edited or corrupt icon choice would break the rail: an invalid one falls back to automatic
+    if (p.look !== undefined) p.look = cleanLook(p.look) ?? undefined
     // nothing queued goes out by itself after a restart: it stays visible, to be sent again
     holdAll(p)
     for (const t of p.threads) holdAll(t)

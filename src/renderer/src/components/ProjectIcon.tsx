@@ -20,10 +20,9 @@ export function TileGlyph({ look, url, size = 15 }: { look: TileLook; url: strin
     // an <img> of a data URL: an SVG's scripts never run here
     return <img className="project-icon-img" src={url} alt="" draggable={false} width={side} height={side} aria-hidden />
   }
-  if (look.kind === 'icon') {
-    const Icon = ICONS[look.icon]
-    return <Icon size={size} className="project-icon" style={{ color }} aria-hidden />
-  }
+  // an unknown icon name (a corrupt state) shows '?' instead of breaking the rail
+  const Icon = look.kind === 'icon' ? ICONS[look.icon] : undefined
+  if (Icon) return <Icon size={size} className="project-icon" style={{ color }} aria-hidden />
   const text = look.kind === 'initials' ? look.text : '?'
   return (
     <span className="project-initials" style={{ color, fontSize: Math.round(size * 0.74) }} aria-hidden>
