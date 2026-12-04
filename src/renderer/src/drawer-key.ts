@@ -1,5 +1,5 @@
-// Ctrl+B outside macOS. The menu shows it but does not register it, so a terminal keeps it (tmux prefix,
-// readline); anywhere else in the window it toggles the drawer. Pure.
+// Ctrl+B and Ctrl+O outside macOS. The menu shows them but does not register them, so a terminal keeps
+// them (tmux prefix, readline); anywhere else in the window the renderer runs the menu item. Pure.
 import type { MenuCommand } from '../../shared/menu-command.ts'
 
 interface Key {
@@ -21,6 +21,9 @@ function plainCtrl(e: Key, mac: boolean, letter: string): boolean {
 
 /** Ctrl+B: show/hide the drawer */
 export const drawerToggleKey = (e: Key, mac: boolean): boolean => plainCtrl(e, mac, 'b')
+
+/** Ctrl+O: Abrir pasta… */
+export const openFolderKey = (e: Key, mac: boolean): boolean => plainCtrl(e, mac, 'o')
 
 /** the element a key event came from sits inside an xterm */
 export const insideTerminal = (target: EventTarget | null): boolean =>

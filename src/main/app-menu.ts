@@ -27,7 +27,8 @@ export function menuTemplate({ mac, dev, send }: Opts): Item[] {
   const file: Item = {
     label: 'Arquivo',
     submenu: [
-      { label: 'Abrir pasta…', accelerator: 'CmdOrCtrl+O', click: () => send({ openFolder: true }) },
+      // outside macOS Ctrl+O belongs to the terminal too: shown here, handled by the renderer
+      { label: 'Abrir pasta…', accelerator: 'CmdOrCtrl+O', registerAccelerator: mac, click: () => send({ openFolder: true }) },
       { label: 'Chat geral', click: () => send({ general: true }) },
       ...(mac ? [] : [SEP, settings, SEP, r('quit', 'Sair')])
     ]
@@ -36,14 +37,21 @@ export function menuTemplate({ mac, dev, send }: Opts): Item[] {
     label: 'Editar',
     submenu: [
       r('undo', 'Desfazer'), r('redo', 'Refazer'), SEP,
-      r('cut', 'Recortar'), r('copy', 'Copiar'), r('paste', 'Colar'), r('pasteAndMatchStyle', 'Colar sem formatação'),
+      r('cut', 'Recortar'), r('copy', 'Copiar'), r('paste', 'Colar'),
+      // outside macOS its Ctrl+Shift+V would paste twice in a terminal (terminal-keys already pastes on it)
+      ...(mac ? [r('pasteAndMatchStyle', 'Colar sem formatação')] : []),
       r('delete', 'Apagar'), r('selectAll', 'Selecionar tudo')
     ]
   }
   const view: Item = {
     label: 'Ver',
     submenu: [
-      ...SECTIONS.map((s): Item => ({ label: s.label, accelerator: s.accel, click: () => send({ open: s.id }) })),
+      // outside macOS Ctrl+Alt is AltGr (AltGr+1..5 types ¹²³£¢ on ABNT2): no shortcut there, the items stay
+      ...SECTIONS.map((s): Item => ({
+        label: s.label,
+        ...(mac && s.accel ? { accelerator: s.accel } : {}),
+        click: () => send({ open: s.id })
+      })),
       SEP,
       // outside macOS Ctrl+B belongs to the terminal (tmux, readline): shown here, handled by the renderer
       { label: 'Mostrar/ocultar menu', accelerator: 'CmdOrCtrl+B', registerAccelerator: mac, click: () => send({ toggle: true }) },

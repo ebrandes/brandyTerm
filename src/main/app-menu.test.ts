@@ -74,3 +74,25 @@ test('itens de papel têm rótulo em pt-BR', () => {
   }
   assert.equal(flat(build(true).tpl).find((m) => m.role === 'zoomIn')?.label, 'Aumentar')
 })
+
+test('fora do mac as seções não têm atalho (Ctrl+Alt é AltGr), mas seguem clicáveis', () => {
+  const { tpl, sent } = build(false)
+  const items = flat(tpl).filter((m) => m.label === 'Conectores' || m.label === 'Agentes')
+  assert.equal(items.length, 2)
+  for (const m of items) assert.equal(m.accelerator, undefined)
+  assert.ok(!flat(tpl).some((m) => String(m.accelerator ?? '').startsWith('Alt+')))
+  ;(items[0].click as () => void)()
+  assert.equal(sent.length, 1)
+})
+
+test('Colar sem formatação só no mac: fora dele Ctrl+Shift+V já cola no terminal', () => {
+  assert.ok(flat(build(true).tpl).some((m) => m.role === 'pasteAndMatchStyle'))
+  assert.ok(!flat(build(false).tpl).some((m) => m.role === 'pasteAndMatchStyle'))
+})
+
+test('Abrir pasta mostra Ctrl+O mas só registra o atalho no mac', () => {
+  const open = (mac: boolean) => sub(build(mac).tpl, 'Arquivo').find((m) => m.label === 'Abrir pasta…')
+  assert.equal(open(false)?.accelerator, 'CmdOrCtrl+O')
+  assert.equal(open(false)?.registerAccelerator, false)
+  assert.notEqual(open(true)?.registerAccelerator, false)
+})

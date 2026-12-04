@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { SectionId } from '../../shared/drawer-sections.ts'
 import type { MenuCommand } from '../../shared/menu-command.ts'
 import { api } from './api'
-import { blockedByModal, drawerToggleKey, insideTerminal, modalOpen } from './drawer-key'
+import { blockedByModal, drawerToggleKey, insideTerminal, modalOpen, openFolderKey } from './drawer-key'
 
 export interface MenuHandlers {
   open(id: SectionId): void
@@ -30,14 +30,18 @@ export function useMenuCommands(handlers: MenuHandlers): void {
       }),
     []
   )
-  // outside macOS the menu shows Ctrl+B without registering it; a terminal keeps the key
+  // outside macOS the menu shows Ctrl+B and Ctrl+O without registering them; a terminal keeps the keys
   useEffect(() => {
     const mac = api.platform === 'darwin'
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || !drawerToggleKey({ ...pick(e), inTerminal: insideTerminal(e.target) }, mac)) return
+      if (e.repeat) return
+      const k = { ...pick(e), inTerminal: insideTerminal(e.target) }
+      const toggle = drawerToggleKey(k, mac)
+      if (!toggle && !openFolderKey(k, mac)) return
       e.preventDefault()
       if (modalOpen(document)) return
-      ref.current.toggle()
+      if (toggle) ref.current.toggle()
+      else ref.current.openFolder()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

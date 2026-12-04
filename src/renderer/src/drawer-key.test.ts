@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockedByModal, drawerToggleKey, modalOpen } from './drawer-key.ts'
+import { blockedByModal, drawerToggleKey, modalOpen, openFolderKey } from './drawer-key.ts'
 
 const key = (over: Partial<Parameters<typeof drawerToggleKey>[0]> = {}) => ({
   key: 'b', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, inTerminal: false, ...over
@@ -24,6 +24,23 @@ test('outras combinações não alternam', () => {
   assert.equal(drawerToggleKey(key({ shiftKey: true }), false), false)
   assert.equal(drawerToggleKey(key({ altKey: true }), false), false)
   assert.equal(drawerToggleKey(key({ key: 'n' }), false), false)
+})
+
+test('Ctrl+O fora do terminal abre pasta no Windows/Linux', () => {
+  assert.equal(openFolderKey(key({ key: 'o' }), false), true)
+  assert.equal(openFolderKey(key({ key: 'O' }), false), true)
+})
+
+test('Ctrl+O dentro do terminal fica com o terminal, e no mac é do menu', () => {
+  assert.equal(openFolderKey(key({ key: 'o', inTerminal: true }), false), false)
+  assert.equal(openFolderKey(key({ key: 'o' }), true), false)
+})
+
+test('Ctrl+O com outros modificadores, ou outra letra, não abre pasta', () => {
+  assert.equal(openFolderKey(key({ key: 'o', shiftKey: true }), false), false)
+  assert.equal(openFolderKey(key({ key: 'o', altKey: true }), false), false)
+  assert.equal(openFolderKey(key({ key: 'o', ctrlKey: false }), false), false)
+  assert.equal(openFolderKey(key({ key: 'b' }), false), false)
 })
 
 test('modalOpen procura um diálogo aria-modal', () => {
