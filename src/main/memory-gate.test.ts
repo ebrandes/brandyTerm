@@ -215,3 +215,54 @@ test('going live samples at once; a stale reading is not used once sampling stop
   gate.setLive(false)
   assert.deepEqual(gate.request(1), { ok: true })
 })
+
+/** a gate whose probe calls wait until the test resolves them, in any order */
+function deferred() {
+  const pending: ((r: MemoryReading) => void)[] = []
+  const gate = new MemoryGate({
+    probe: () => new Promise<MemoryReading>((resolve) => void pending.push(resolve)),
+    reservePct: () => 15,
+    now: () => 0,
+    onChange: () => {},
+    onCritical: () => {},
+    repumpAll: () => {}
+  })
+  const reading = (availableMB: number): MemoryReading => ({ totalMB: 16 * GB, availableMB, procs: [] })
+  return { gate, pending, reading }
+}
+
+test('a sample landing after sampling stopped is dropped and the reading stays stale', async () => {
+  const { gate, pending, reading } = deferred()
+  gate.setLive(true)
+  gate.setLive(false)
+  pending[0](reading(3 * GB))
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual(gate.request(1), { ok: true })
+  assert.equal(gate.view().level, 'unknown')
+})
+
+test('an older sample resolving after a newer one does not overwrite it', async () => {
+  const { gate, pending, reading } = deferred()
+  gate.setLive(true)
+  gate.setLive(false)
+  gate.setLive(true)
+  pending[1](reading(8 * GB))
+  await new Promise((r) => setImmediate(r))
+  pending[0](reading(3 * GB))
+  await new Promise((r) => setImmediate(r))
+  gate.setLive(false)
+  assert.equal(gate.view().availableMB, 8 * GB)
+})
+
+test('a pid missing from the listing keeps the last measurement and does not end the warmup', async () => {
+  const { gate, state, read } = setup()
+  read(8 * GB, { 10: 300 })
+  gate.started('t1', () => 10)
+  state.now = 1_000
+  await gate.sample() // baseline 300
+  read(8 * GB, {})
+  state.now = 11_000
+  await gate.sample()
+  assert.deepEqual(gate.request(1), { ok: false, reason: 'warming' })
+  assert.deepEqual(gate.view().threads, [{ threadId: 't1', mb: 300 }])
+})

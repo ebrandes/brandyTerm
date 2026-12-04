@@ -37,6 +37,8 @@ export class MemoryGate {
   /** sampling stopped since the reading was taken: admission ignores it, the view still shows it */
   private stale = false
   private timer: ReturnType<typeof setInterval> | undefined
+  /** bumped by each sample and by going quiet: only the latest sample's result is used */
+  private seq = 0
   /** running count of the last refused request: a sample that would admit it repumps */
   private waiting: number | undefined
   private level: MemoryLevel = 'unknown'
@@ -68,6 +70,7 @@ export class MemoryGate {
     if (!live) {
       clearInterval(this.timer)
       this.timer = undefined
+      this.seq++ // a sample still in flight lands after this and is dropped
       // nothing refreshes it now: a start after a quiet spell must not be held by an old reading
       this.stale = true
       return
@@ -87,18 +90,22 @@ export class MemoryGate {
 
   /** one sample: memory, each thread's tree, warmups, then whoever needs to hear about it */
   async sample(): Promise<void> {
+    const id = ++this.seq
     let r: MemoryReading | undefined
     try {
       r = await this.deps.probe()
     } catch {
       r = undefined
     }
+    // a newer sample started, or sampling stopped, while this one ran: its result is out of date
+    if (id !== this.seq) return
     this.reading = r
     this.stale = false
     const now = this.now()
     for (const t of this.threads.values()) {
       const pid = t.pid()
-      if (r && pid !== undefined) {
+      // a pid missing from the listing is not 0 MB: keep the last measurement
+      if (r && pid !== undefined && r.procs.some((p) => p.pid === pid)) {
         const mb = treeRssMB(r.procs, pid)
         if (t.warming && t.mb !== undefined && mb <= t.mb) t.warming = false
         t.mb = mb
