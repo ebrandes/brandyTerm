@@ -56,7 +56,10 @@ function AccountRow({ a, all, active, now }: { a: ClaudeAccount; all: ClaudeAcco
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-              if (e.key === 'Escape') setEditing(false)
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                setEditing(false)
+              }
             }}
           />
         ) : (

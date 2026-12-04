@@ -5,7 +5,8 @@
 /* dialogs opened from a panel cover the window, not just the drawer */
 .drawer .modal-back { position: fixed; z-index: 40; }
 
-/* column of sections */
+/* column of sections; the update popover opens inside it, so it hangs from the left and fits its width */
+.drawer-nav .update-pop { left: 0; right: auto; width: 156px; }
 .drawer-nav { width: 180px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 18px 10px; overflow-y: auto; background: var(--bg); border-right: 1px solid var(--line); }
 .drawer-brand { margin: 0 0 6px; padding: 0 6px 0 10px; }
 .drawer-group { padding: 12px 10px 6px; font-size: 10px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
@@ -18,7 +19,9 @@
 
 /* the open section */
 .drawer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 20px 18px; overflow-y: auto; }
-.drawer-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text); outline: none; }
+.drawer-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.drawer-title { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text); outline: none; }
+.drawer-summary { flex: none; max-width: 60%; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drawer-search { flex: none; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); color: var(--faint); font-size: 13px; }
 .drawer-search:focus-within { border-color: var(--accent-line); }
 .drawer-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 0; color: var(--text); font: inherit; }
@@ -27,7 +30,6 @@
 /* today's panels, flat: rows become cards */
 .drawer-body .side-body { padding: 0; }
 .drawer-body .side-flat-head { height: auto; padding: 0 2px; margin-bottom: 8px; }
-.drawer-body .side-flat-head .side-summary { margin-left: 0; font-size: 12px; color: var(--muted); }
 .drawer-body .side-flat-head .side-actions { margin-left: auto; }
 .drawer-body .side-tools { margin-bottom: 10px; }
 .drawer-body [data-row] { margin-bottom: 6px; padding: 8px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }

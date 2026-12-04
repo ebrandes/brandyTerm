@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKey, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import type { AppState, Project } from '../types'
 import { SECTIONS, type SectionId } from '../../../shared/drawer-sections.ts'
@@ -25,7 +25,7 @@ export function Drawer({ state, project, general, drawer }: Props) {
   return <OpenDrawer state={state} viewed={general ? undefined : project} section={drawer.section} drawer={drawer} />
 }
 
-/** Hides the `[data-row]` lines of `root` that do not contain `query`; follows rows added later. */
+/** Hides the `[data-row]` lines of `root` that do not contain `query`; follows rows added or rewritten later. */
 function useRowFilter(root: RefObject<HTMLElement | null>, query: string, section: SectionId) {
   useEffect(() => {
     const box = root.current
@@ -36,12 +36,19 @@ function useRowFilter(root: RefObject<HTMLElement | null>, query: string, sectio
     })
     apply()
     const watch = new MutationObserver(apply)
-    watch.observe(box, { childList: true, subtree: true })
+    watch.observe(box, { childList: true, subtree: true, characterData: true })
     return () => watch.disconnect()
   }, [root, query, section])
 }
 
-function OpenDrawer({ state, viewed, section, drawer }: { state: AppState; viewed?: Project; section: SectionId; drawer: DrawerControl }) {
+interface OpenProps {
+  state: AppState
+  viewed?: Project
+  section: SectionId
+  drawer: DrawerControl
+}
+
+function OpenDrawer({ state, viewed, section, drawer }: OpenProps) {
   const remote = { ...DEFAULT_REMOTE, ...state.settings?.remote }
   // the server's live status is not in AppState: asked for here, as the remote panel does
   const status = useRemoteStatus(remote.enabled, remote.port)
@@ -49,6 +56,9 @@ function OpenDrawer({ state, viewed, section, drawer }: { state: AppState; viewe
   const title = useRef<HTMLHeadingElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const { close } = drawer
+  // the panel's summary goes next to the title (SideSection portals it here)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const flat = useMemo(() => ({ summary: slot }), [slot])
   const label = SECTIONS.find((s) => s.id === section)?.label ?? ''
 
   // focus goes into the section on open and back where it was (the menu button) on close
@@ -60,10 +70,11 @@ function OpenDrawer({ state, viewed, section, drawer }: { state: AppState; viewe
   useEffect(() => setQuery(''), [section])
   useRowFilter(body, query, section)
 
-  // Esc closes, unless a dialog opened from a panel is on top (it takes its own Esc)
+  // Esc closes, unless something inside took it (preventDefault), a dialog is on top or an input method is composing
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return
+      if (document.querySelector('[aria-modal="true"]')) return
       e.preventDefault()
       close()
     }
@@ -71,19 +82,41 @@ function OpenDrawer({ state, viewed, section, drawer }: { state: AppState; viewe
     return () => window.removeEventListener('keydown', key)
   }, [close])
 
+  // the first Esc in the search clears it; the next one closes the drawer
+  const searchKey = (e: ReactKey<HTMLInputElement>) => {
+    if (e.key !== 'Escape' || !query) return
+    e.preventDefault()
+    setQuery('')
+  }
+
   return (
     <>
       <button className="drawer-veil" aria-label="Fechar o menu" tabIndex={-1} onClick={close} />
       <section className="drawer" aria-label="Menu">
-        <DrawerNav section={section} flagged={attention(state, status)} queue={state.applyQueue?.items.length ?? 0} onPick={drawer.open} />
+        <DrawerNav
+          section={section}
+          flagged={attention(state, status)}
+          queue={state.applyQueue?.items.length ?? 0}
+          onPick={drawer.open}
+        />
         <div className="drawer-main">
-          <h2 className="drawer-title" ref={title} tabIndex={-1}>{label}</h2>
+          <div className="drawer-head">
+            <h2 className="drawer-title" ref={title} tabIndex={-1}>{label}</h2>
+            <span className="drawer-summary" ref={setSlot} />
+          </div>
           <label className="drawer-search">
             <Search size={14} aria-hidden />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Buscar em ${label}…`} aria-label={`Buscar em ${label}`} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={searchKey}
+              placeholder={`Buscar em ${label}…`}
+              aria-label={`Buscar em ${label}`}
+            />
           </label>
           <div className="drawer-body" ref={body}>
-            <SideFlat.Provider value={true}>
+            <SideFlat.Provider value={flat}>
               <DrawerPanel key={section} section={section} state={state} viewed={viewed} />
             </SideFlat.Provider>
           </div>

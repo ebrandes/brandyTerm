@@ -31,7 +31,7 @@ function Row({ item, project, line }: { item: ApplyItem; project?: string; line:
 
 /** Sidebar "Aplicações": worktrees waiting to go into a project folder. Hidden while there are none. */
 export function ApplyQueuePanel({ queue, projects }: { queue?: ApplyQueueView; projects: Project[] }) {
-  const flat = useContext(SideFlat)
+  const flat = !!useContext(SideFlat)
   if (!queue?.items.length) return null
   const blocking = queue.items.filter((i) => i.status === 'pending' || i.status === 'failed' || i.status === 'applying')
   return (

@@ -36,7 +36,16 @@ export function DrawerPanel({ section, state, viewed }: Props) {
     case 'skills': {
       const skills = viewed?.path ? state.projectSkills?.[viewed.id] : undefined
       if (skills && viewed) {
-        return <ProjectSkillsPanel view={skills} added={added.map((p) => p.id)} projectId={viewed.id} projectName={viewed.name} library={state.settings?.skillsLibrary ?? DEFAULT_LIBRARY} remote={!!viewed.machine?.remote} />
+        return (
+          <ProjectSkillsPanel
+            view={skills}
+            added={added.map((p) => p.id)}
+            projectId={viewed.id}
+            projectName={viewed.name}
+            library={state.settings?.skillsLibrary ?? DEFAULT_LIBRARY}
+            remote={!!viewed.machine?.remote}
+          />
+        )
       }
       return state.userPlugins ? <UserPluginsPanel state={state.userPlugins} /> : empty('Carregando os plugins…')
     }
@@ -47,13 +56,19 @@ export function DrawerPanel({ section, state, viewed }: Props) {
       return (
         <PluginSection kind={kind} builtIn={list.length} added={added} projectId={viewed?.id}>
           {list.map((p) => (
-            <PluginRow key={p.id} plugin={p} open={openPlugin === p.id} onToggle={() => setOpenPlugin(openPlugin === p.id ? null : p.id)} />
+            <PluginRow
+              key={p.id}
+              plugin={p}
+              open={openPlugin === p.id}
+              onToggle={() => setOpenPlugin(openPlugin === p.id ? null : p.id)}
+            />
           ))}
         </PluginSection>
       )
     }
     case 'fila':
-      return state.applyQueue?.items.length ? <ApplyQueuePanel queue={state.applyQueue} projects={state.projects} /> : empty('Nada esperando para aplicar.')
+      if (!state.applyQueue?.items.length) return empty('Nada esperando para aplicar.')
+      return <ApplyQueuePanel queue={state.applyQueue} projects={state.projects} />
     case 'arquivados': {
       const archived = state.projects.filter((p) => p.archivedAt)
       return archived.length ? <ArchivedProjects projects={archived} /> : empty('Nenhum projeto arquivado.')

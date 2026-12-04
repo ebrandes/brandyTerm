@@ -14,7 +14,11 @@ interface Props {
 /** Shows exactly what would run. A command that is not ours to run is only shown. */
 export function AgentActionConfirm({ title, place, command, onCancel, onRun, onRecheck }: Props) {
   return (
-    <div className="agent-box stop-confirm" role="group" aria-label={title} onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
+    <div className="agent-box stop-confirm" role="group" aria-label={title} onKeyDown={(e) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      onCancel()
+    }}>
       <p>{title}</p>
       <p className="stop-hint">Em: <strong>{place}</strong></p>
       <code className="agent-command">{command.display}</code>

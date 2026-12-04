@@ -8,7 +8,7 @@ import { api } from '../api'
 /** the archived projects, at the end of the list, folded by default; each can come back */
 export function ArchivedProjects({ projects }: { projects: Project[] }) {
   // in the drawer the list is the whole section: always open, no header of its own
-  const flat = useContext(SideFlat)
+  const flat = !!useContext(SideFlat)
   const [unfolded, setOpen] = useState(false)
   const open = flat || unfolded
   if (!projects.length) return null

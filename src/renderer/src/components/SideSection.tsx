@@ -1,13 +1,20 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronRight } from 'lucide-react'
 import { readOpen, writeOpen } from '../side-state'
 import './side-section.css'
 
+/** Where a flat section puts its summary: a slot on the drawer's title line (null until it mounts). */
+export interface FlatSlots {
+  summary: HTMLElement | null
+}
+
 /**
  * Flat mode, for the drawer: one panel per screen, so the header does not fold, the body is always open and the title
- * goes (the drawer shows its own); summary, actions and tools stay. Off by default: the sidebar is unchanged.
+ * goes (the drawer shows its own). The summary (the `hint` wording, else `summary`) moves next to the drawer's title;
+ * actions and tools stay. `false` by default: the sidebar is unchanged.
  */
-export const SideFlat = createContext(false)
+export const SideFlat = createContext<FlatSlots | false>(false)
 
 const store = () => (typeof localStorage === 'undefined' ? undefined : localStorage)
 
@@ -37,12 +44,14 @@ export function SideSection({ id, title, summary, hint, actions, tools, forceOpe
   const flat = useContext(SideFlat)
   const [stored, setStored] = useState(() => readOpen(store(), id, defaultOpen))
   if (flat) {
+    // first line only: the rest of a long hint stays in the tooltip
+    const said = hint?.split('\n')[0] ?? summary
     return (
       <section className="side-sec side-flat">
-        {(summary !== undefined || actions) && (
-          <div className="side-head side-flat-head" title={hint}>
-            {summary !== undefined && <span className="side-summary">{summary}</span>}
-            {actions && <span className="side-actions">{actions}</span>}
+        {flat.summary && said !== undefined && createPortal(<span title={hint}>{said}</span>, flat.summary)}
+        {actions && (
+          <div className="side-head side-flat-head">
+            <span className="side-actions">{actions}</span>
           </div>
         )}
         <div className="side-body" id={`side-${id}`}>
