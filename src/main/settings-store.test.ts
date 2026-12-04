@@ -45,7 +45,8 @@ test('the old file is split: flat preferences stay, state and machine things mov
     idleCompactMinTokens: 55_000,
     codeMode: true,
     conciseOutput: false,
-    threadManager: true
+    threadManager: true,
+    memoryReservePct: 15
   })
 })
 
@@ -56,7 +57,7 @@ test('migrating twice changes nothing', (t) => {
   const files = () => [paths.settingsFile, paths.localFile].map((f) => readFileSync(f, 'utf8'))
   const before = files()
   // the first read had no codeMode key; the written file says it is on
-  assert.deepEqual(open().load(projects), { ...first, codeMode: true, conciseOutput: false, threadManager: true })
+  assert.deepEqual(open().load(projects), { ...first, codeMode: true, conciseOutput: false, threadManager: true, memoryReservePct: 15 })
   assert.deepEqual(files(), before)
 })
 
@@ -101,6 +102,16 @@ test('turning idle compaction on and off keeps the hand-picked times', (t) => {
   a.update({ idleCompact: { minutes: 20 } })
   a.update({ idleCompact: { enabled: false } })
   assert.deepEqual(a.get().idleCompact, { enabled: false, minutes: 20, minTokens: 40_000 })
+})
+
+test('the memory reserve is kept between 5 and 50 percent', (t) => {
+  const { paths, json, open } = setup(t)
+  const a = open()
+  a.load(projects)
+  assert.deepEqual([a.update({ memoryReservePct: 2 }).memoryReservePct, a.update({ memoryReservePct: 90 }).memoryReservePct], [5, 50])
+  a.update({ memoryReservePct: 20 })
+  assert.equal(json(paths.settingsFile).memoryReservePct, 20)
+  assert.equal(open().load(projects).memoryReservePct, 20)
 })
 
 test('an unknown theme is not saved; forgetting a project clears it', (t) => {

@@ -31,6 +31,8 @@ export interface AppSettings {
   conciseOutput?: boolean
   /** the thread manager links threads and unties their waits (default on) */
   threadManager?: boolean
+  /** percentage of RAM kept free before another thread starts, 5 to 50 (default 15; never below 2 GB) */
+  memoryReservePct?: number
   /** LAN host server for other BrandyTerm machines (default off) */
   remote?: { enabled: boolean; port: number }
   /** skills library repo, `dono/repo` or an https URL (default 'ebrandes/claude-kit') */

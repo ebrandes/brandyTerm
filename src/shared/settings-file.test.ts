@@ -12,7 +12,8 @@ const DEFAULTS = {
   idleCompactMinTokens: 40_000,
   codeMode: true,
   conciseOutput: false,
-  threadManager: true
+  threadManager: true,
+  memoryReservePct: 15
 }
 
 test('empty settings write every switch explicitly, Code Mode on; no theme until one is known', () => {
@@ -28,7 +29,8 @@ test('what is written reads back the same', () => {
     idleCompact: { enabled: false, minutes: 9, minTokens: 1000 },
     codeMode: false,
     conciseOutput: true,
-    threadManager: false
+    threadManager: false,
+    memoryReservePct: 25
   }
   const r = parseSettingsText(JSON.stringify(toFile(mine)))
   assert.ok(r.ok)
@@ -80,4 +82,9 @@ test('a wrong type or an out of range value is not applied', () => {
 
 test('one idle value alone only touches that value', () => {
   assert.deepEqual(fromFile({ idleCompactMinutes: 10 }).patch, { idleCompact: { minutes: 10 } })
+})
+
+test('the memory reserve is a whole percentage from 5 to 50', () => {
+  assert.deepEqual(fromFile({ memoryReservePct: 30 }).patch, { memoryReservePct: 30 })
+  for (const bad of [4, 51, 12.5, '15']) assert.deepEqual(fromFile({ memoryReservePct: bad }).invalid, ['memoryReservePct'], String(bad))
 })
