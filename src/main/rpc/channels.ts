@@ -9,6 +9,7 @@ export const RULES = {
   'thread:cancel': 'pass',
   'coordinator:cancel': 'pass',
   'thread:interrupt': 'pass',
+  'thread:park': 'pass',
   'thread:approve': 'pass',
   'thread:resolve': 'pass',
   'thread:report': 'pass',

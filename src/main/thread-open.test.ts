@@ -53,7 +53,7 @@ test('open_thread creates the thread, tells the main chat and starts it', async 
 
 test('with four running the new thread waits in line and the answer says so', async () => {
   const s = setup(4)
-  assert.match(await s.open(args), /na fila \(4 em paralelo\)/)
+  assert.match(await s.open(args), /na fila \(espera memória livre\); começa sozinha/)
   assert.equal(s.p.threads.at(-1)!.state, 'queued')
 })
 

@@ -4,7 +4,6 @@ import type { ApplyQueueView } from './apply-queue.ts'
 import type { MachineInfo, MachineOs } from './remote/machine.ts'
 import type { ConnectorsState, ThreadLogin } from './connectors.ts'
 import type { ProjectSkillsView } from './skills.ts'
-import type { AgentCoverage } from './plugin-health.ts'
 import type { QueuedMessage } from './queued-message.ts'
 import type { ThreadWatch } from './thread-watch.ts'
 import type { ThreadLife } from './thread-life.ts'
@@ -14,6 +13,7 @@ import type { AppSettings } from './app-settings.ts'
 import type { UsageCount, UsageRef } from './usage.ts'
 import type { MessageModel } from './model-prefix.ts'
 import type { AgentActionReport } from './agent-actions.ts'
+import type { MemoryView, WaitReason } from './memory-admit.ts'
 
 export type { CatalogItem, ProjectSkillsView, SkillRow, SkillsList } from './skills.ts'
 export type { AccountsState, ClaudeAccount, LimitWindow } from './account-types.ts'
@@ -169,6 +169,10 @@ export interface Thread {
   peers?: Record<string, { title: string; sent: number; extra?: boolean }>
   /** starts only after this thread leaves running/queued/waiting */
   after?: { id: string; title: string }
+  /** queued: why the last pump did not start it */
+  wait?: WaitReason
+  /** queued: the user paused it to free memory ("Interromper e retomar depois"); it resumes in its session */
+  parked?: boolean
   tier?: Tier
   /** `pesado+`: a `pesado` thread that failed was replaced by this one */
   boost?: boolean
@@ -288,8 +292,8 @@ export interface Project {
   allowAll?: boolean
   /** the user archived the project: listed under "Arquivados" at the end of the sidebar (the folder is untouched) */
   archivedAt?: string
-  /** the machine that owns it (`agents`: another one's), set only in the renderer's merged state */
-  machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string; agents?: AgentInfo[]; agentAction?: AgentActionReport }
+  /** the machine that owns it (`agents`, `memory`: another one's), set only in the renderer's merged state */
+  machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string; agents?: AgentInfo[]; agentAction?: AgentActionReport; memory?: MemoryView }
 }
 
 /** One archived thread, as listed on demand by the board (no messages). */
@@ -323,57 +327,8 @@ export interface AgentInfo {
   picks?: { family: string; id?: string; efforts: Effort[] }[]
 }
 
-/** A plugin from the user's own Claude Code install that threads may load. */
-export interface UserPlugin {
-  id: string
-  name: string
-  version?: string
-  /** `project`: installed for one project only, loaded only in that project's threads */
-  scope: 'user' | 'project'
-  /** folder name of that project */
-  project?: string
-  description?: string
-  skills: number
-  commands: number
-  agents: number
-  /** hooks run on every thread (they can change the output style) */
-  hooks: boolean
-  /** ships an MCP server; threads never load it (--strict-mcp-config) */
-  mcp: boolean
-  on: boolean
-  /** installed by the app's "+" (so it can be removed), and where it came from */
-  added?: boolean
-  source?: string
-}
-
-export interface UserPluginsState {
-  /** the user's ~/.claude/skills (and commands), as the plugin "pessoal" */
-  personal?: { skills: number; commands: number; on: boolean }
-  list: UserPlugin[]
-}
-
-export interface PluginInfo {
-  id: string
-  name: string
-  /** `plugin` adds skills/agents/commands; `mcp` ships an MCP server; `tool` is a CLI hooked into runs (RTK) */
-  kind: 'plugin' | 'mcp' | 'tool'
-  /** plugin dir, or the binary path for a `tool`; undefined when not installed */
-  dir?: string
-  version?: string
-  /** optional plugins are installed by the user from the sidebar */
-  optional?: boolean
-  /** true while `claude plugin install` runs */
-  installing?: boolean
-  /** last install error, shown in the sidebar */
-  error?: string
-  /** loaded only by the security scan, never in threads (claude-security) */
-  scanner?: boolean
-  /** claude-security result of the last install attempt; `blocked` waits for the user */
-  review?: { summary: string; report?: string; blocked: boolean }
-  note: string
-  /** token-saving tools only: does it act on each installed agent? */
-  coverage?: AgentCoverage[]
-}
+export type { PluginInfo, UserPlugin, UserPluginsState } from './plugin-types.ts'
+import type { PluginInfo, UserPluginsState } from './plugin-types.ts'
 
 export interface AppState {
   projects: Project[]
@@ -390,9 +345,12 @@ export interface AppState {
   general?: GeneralChatState
   /** this machine's install or update, for paired machines; its presence says they may ask for one */
   agentAction?: AgentActionReport
+  /** the machine's memory and the running threads, while any thread is queued or running */
+  memory?: MemoryView
 }
 
-export const MAX_ACTIVE_THREADS = 4
+/** tasks a coordinator plan creates, and threads one turn of a thread opens */
+export const MAX_TASKS_PER_TURN = 4
 
 /** files per message */
 export const MAX_FILES = 12

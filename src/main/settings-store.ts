@@ -4,6 +4,7 @@
 import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import type { AppSettings, Project, SettingsPatch } from '../shared/types.ts'
 import { DEFAULT_IDLE_COMPACT } from '../shared/idle.ts'
+import { clampReservePct } from '../shared/memory-admit.ts'
 import { themeOf } from '../shared/themes.ts'
 import { fromFile, isObject, parseSettingsText, settingsText } from '../shared/settings-file.ts'
 import { mergeLastSeen, seedLastSeen } from './last-seen.ts'
@@ -55,6 +56,7 @@ function applyPatch(current: AppSettings, patch: SettingsPatch): AppSettings {
   if ('codeMode' in patch) next.codeMode = patch.codeMode !== false
   if ('conciseOutput' in patch) next.conciseOutput = patch.conciseOutput === true
   if ('threadManager' in patch) next.threadManager = patch.threadManager !== false
+  if ('memoryReservePct' in patch) next.memoryReservePct = clampReservePct(patch.memoryReservePct)
   if ('remote' in patch && patch.remote) next.remote = mergeRemote(current.remote, patch.remote)
   if ('idleCompact' in patch && patch.idleCompact) next.idleCompact = { ...DEFAULT_IDLE_COMPACT, ...current.idleCompact, ...patch.idleCompact }
   return next

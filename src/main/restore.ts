@@ -29,6 +29,9 @@ export function restoreProjects(projects: Project[]): void {
       t.reporting = undefined
       t.watch = undefined
       t.life = undefined
+      // the reason a queued thread waited, and a pause to free memory, belonged to the closed app
+      t.wait = undefined
+      t.parked = undefined
       if (p.demo) continue
       if (t.state === 'running' || t.state === 'queued') {
         t.state = 'interrupted'

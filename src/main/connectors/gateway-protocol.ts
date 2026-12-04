@@ -5,7 +5,6 @@
 // `skills` carries one of SKILL_TOOLS (in `tool`) to the skills handler, for /skill-* threads only.
 // `app` carries one of APP_TOOLS the same way, for every thread: they talk about BrandyTerm itself.
 import { BROWSER_TOOL_NAMES } from './browser-tools.ts'
-import { MAX_ACTIVE_THREADS } from '../../shared/types.ts'
 
 export interface GwRequest {
   id: number
@@ -82,7 +81,7 @@ export const APP_TOOLS = [
   },
   {
     name: 'open_thread',
-    description: `Abre outra thread neste projeto, que começa sozinha (até ${MAX_ACTIVE_THREADS} rodam em paralelo; as demais esperam na fila). Use quando o usuário pedir ou aceitar uma thread nova, ou quando parte do trabalho couber melhor em outra. Nunca peça ao usuário para abrir uma thread.`,
+    description: `Abre outra thread neste projeto, que começa sozinha (rodam em paralelo enquanto houver memória; as demais esperam na fila). Use quando o usuário pedir ou aceitar uma thread nova, ou quando parte do trabalho couber melhor em outra. Nunca peça ao usuário para abrir uma thread.`,
     inputSchema: obj(
       {
         title: text('Título curto da nova thread'),

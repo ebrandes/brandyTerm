@@ -22,7 +22,7 @@ test('an export carries the preferences only: no state, paths or remote access',
   exportSettings(store, out)
   const text = readFileSync(out, 'utf8')
   assert.deepEqual(Object.keys(JSON.parse(text)).sort(), [
-    'allowAllThreads', 'codeMode', 'conciseOutput', 'idleCompact', 'idleCompactMinTokens', 'idleCompactMinutes', 'keepAwake', 'notifications', 'theme', 'threadManager', 'version'
+    'allowAllThreads', 'codeMode', 'conciseOutput', 'idleCompact', 'idleCompactMinTokens', 'idleCompactMinutes', 'keepAwake', 'memoryReservePct', 'notifications', 'theme', 'threadManager', 'version'
   ])
   for (const secret of ['p-secreto', '4545', 'eu/kit', dir]) assert.ok(!text.includes(secret), secret)
 })
@@ -43,7 +43,7 @@ test('what one computer exports, another imports, keeping its own state', (t) =>
   // Windows editors may save CRLF and a BOM
   writeFileSync(win.out, `\uFEFF${readFileSync(mac.out, 'utf8').replace(/\n/g, '\r\n')}`)
   const r = importSettings(win.store, win.out)
-  assert.deepEqual([r.ok, r.ignored, r.invalid, r.applied.length], [true, [], [], 10])
+  assert.deepEqual([r.ok, r.ignored, r.invalid, r.applied.length], [true, [], [], 11])
   const s = win.store.get()
   assert.deepEqual([s.theme, s.codeMode, s.notifications, s.idleCompact?.minutes, s.lastProjectId], ['papel', false, false, 9, 'p-win'])
   assert.equal(s.conciseOutput, true)

@@ -16,6 +16,7 @@ import { ownedProcess } from './owns-process.ts'
 import { cancelCoordinator } from './coordinator-cancel.ts'
 import { registerQueueIpc } from './queue-ipc.ts'
 import { interruptAndSend } from './thread-interrupt.ts'
+import { parkThread } from './thread-park.ts'
 import type { SettingsPatch } from '../shared/types.ts'
 
 export interface AppIpcDeps {
@@ -113,6 +114,9 @@ export function registerAppIpc({ engine, getWin, pushState }: AppIpcDeps): void 
   registry.add('thread:interrupt', (a: { projectId: string; threadId: string }) =>
     interruptAndSend(engine, String(a.projectId), String(a.threadId)),
     ruleOf('thread:interrupt'))
+  registry.add('thread:park', (a: { projectId: string; threadId: string }) =>
+    parkThread(engine, String(a.projectId), String(a.threadId)),
+    ruleOf('thread:park'))
   registry.add('userPlugins:set', (a: { id: string; on: boolean }) => {
     setUserPlugin(String(a.id), !!a.on)
     engine.state.userPlugins = userPluginsState()

@@ -21,6 +21,9 @@ import { MachineGroupHead } from './MachineGroupHead'
 import { showGroups, type MachineGroup } from '../machine-groups'
 import { AgentsSection } from './AgentsSection'
 import { Logo } from './Logo'
+import { MemoryMeter } from './MemoryMeter'
+import { remoteMeters } from '../memory-meter-view'
+import type { MemoryView } from '../../../shared/memory-admit.ts'
 import { api } from '../api'
 import './machine.css'
 import './general-chat.css'
@@ -41,6 +44,8 @@ interface Props {
   /** this machine and the app settings (remote access) */
   machine?: MachineInfo
   settings?: AppSettings
+  /** the machine's memory and the running threads, while any thread is alive */
+  memory?: MemoryView
   /** the project shown; empty while the general chat is open */
   activeId: string
   generalActive: boolean
@@ -100,7 +105,7 @@ function PluginRow({ plugin: p, open, onToggle }: { plugin: PluginInfo; open: bo
   )
 }
 
-export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugins, projectSkills, connectors, applyQueue, machine, settings, activeId, generalActive, onGeneral, lastSeen, onSelect, onOpen, onAsk, onSettings }: Props) {
+export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugins, projectSkills, connectors, applyQueue, machine, settings, memory, activeId, generalActive, onGeneral, lastSeen, onSelect, onOpen, onAsk, onSettings }: Props) {
   const [openPlugin, setOpenPlugin] = useState<string | null>(null)
   const grouped = showGroups(groups)
   const viewed = projects.find((p) => p.id === activeId)
@@ -167,6 +172,10 @@ export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugi
         <RemotePanel machine={machine} settings={settings} />
       </div>
       <div className="side-foot">
+        <MemoryMeter memory={memory} projects={projects} />
+        {remoteMeters(projects).map((m) => (
+          <MemoryMeter key={m.id} memory={m.memory} projects={m.projects} machine={m.name} />
+        ))}
         {accounts && <AccountsPanel state={accounts} />}
         <UsageReportButton />
       </div>

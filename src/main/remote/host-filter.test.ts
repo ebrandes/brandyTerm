@@ -206,3 +206,12 @@ test('remote state has no connector command, args, url, envKeys, headerKeys, pro
 test('a state without connectors stays without connectors', () => {
   assert.equal(filterState(state()).connectors, undefined)
 })
+
+test('filterState passes the memory reading with the visible projects\' threads only', () => {
+  const s = state()
+  s.projects = [proj('a', { threads: [{ id: 'ta' }] as never }), proj('b', { remoteHidden: true, threads: [{ id: 'tb' }] as never })]
+  s.memory = { level: 'critical', totalMB: 8192, availableMB: 400, threads: [{ threadId: 'tb', mb: 3000 }, { threadId: 'ta', mb: 1000 }] }
+  assert.deepEqual(filterState(s).memory, { level: 'critical', totalMB: 8192, availableMB: 400, threads: [{ threadId: 'ta', mb: 1000 }] })
+  delete s.memory
+  assert.equal(filterState(s).memory, undefined)
+})

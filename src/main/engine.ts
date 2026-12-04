@@ -2,15 +2,15 @@ import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import type { AgentId, AppState, ApprovalDecision, Attachment, Message, Project, SlashCommand, Thread } from '../shared/types.ts'
-import { MAX_ACTIVE_THREADS } from '../shared/types.ts'
-import { pumpThreads } from './thread-pump.ts'
+import { cancelThreadRun, pumpProject, startByUser } from './engine-pump.ts'
+import { createThreadGate, pumpAll, syncMemory } from './engine-memory.ts'
+import { clampReservePct } from '../shared/memory-admit.ts'
 import type { RunHandle } from './adapters/types.ts'
 import { addUsage, runOnce } from './run.ts'
-import { firstPrompt } from './phases.ts'
 import { runThread } from './thread-run.ts'
 import { deliverToThread } from './thread-queue.ts'
-import { blockedBy, resetPeers, wakeIdle } from './thread-peer.ts'
-import { enqueueMessage, holdAll } from './message-queue.ts'
+import { resetPeers } from './thread-peer.ts'
+import { enqueueMessage } from './message-queue.ts'
 import { chainJob } from './coordinator-queue.ts'
 import { CANCELLED, CoordinatorRuns, coordinatorFailed } from './coordinator-cancel.ts'
 import { maybeSynthesize, reportDirect } from './synthesis.ts'
@@ -71,6 +71,8 @@ export class Engine extends EventEmitter {
   readonly approvals = new ThreadApprovals(() => this.touch())
   readonly reporter = createReporter(this, (path) => this.pluginsFor(path))
   readonly manager = createManager(this, { enabled: () => appSettings().threadManager !== false, ask: askManager })
+  /** decides, for the whole machine, when the next thread may start */
+  readonly gate = createThreadGate(this, { reservePct: () => clampReservePct(appSettings().memoryReservePct) })
 
   private store: JsonStore
   private latest: LatestVersions = {}
@@ -119,6 +121,7 @@ export class Engine extends EventEmitter {
 
   touch(): void {
     for (const p of this.state.projects) pruneAnsweredAsks(p)
+    syncMemory(this, this.gate)
     this.emit('change')
     this.store.schedule(() => ({ version: 1, projects: this.state.projects, general: this.state.general }))
   }
@@ -304,18 +307,18 @@ export class Engine extends EventEmitter {
     return t
   }
 
-  pump(p: Project): void {
-    pumpThreads(
-      {
-        handles: this.handles,
-        start: (q, t) => this.startThread(q, t, firstPrompt(q, t), false, t.attachments),
-        fail: (q, text, t) => void q.messages.push(this.msg('system', text, t ? { threads: [t.id] } : undefined)),
-        touch: () => this.touch(),
-        wake: (q, active) => wakeIdle(q, active, MAX_ACTIVE_THREADS, (a, text, extra) => this.msg(a, text, extra), (t, prompt, files) => this.startThread(q, t, prompt, q.synthesized.includes(t.requestId), files)),
-        blocked: blockedBy
-      },
-      p
-    )
+  pump(p: Project, quiet = false): void {
+    pumpProject(this, p, quiet)
+  }
+
+  pumpAll(): void {
+    pumpAll(this)
+  }
+
+  /** a thread's run is over: the gate stops measuring it, and any project's queue may go */
+  ended(t: Thread): void {
+    this.gate.ended(t.id)
+    this.pumpAll()
   }
 
   startThread(p: Project, t: Thread, prompt: string, direct: boolean, attachments?: Attachment[]): void {
@@ -340,7 +343,7 @@ export class Engine extends EventEmitter {
   sendToThread(p: Project, threadId: string, text: string, atts: Attachment[], raw = false, byUser = false): void {
     const t = p.threads.find((x) => x.id === threadId)
     if (!t) return
-    const queued = deliverToThread((a, body, extra) => this.msg(a, body, extra), p, t, text, atts, raw, (prompt, files) => this.startThread(p, t, prompt, true, files), byUser)
+    const queued = deliverToThread((a, body, extra) => this.msg(a, body, extra), p, t, text, atts, raw, startByUser(this, p, t), byUser)
     if (queued) {
       this.handles.get(t.id)?.release?.()
       this.touch()
@@ -351,16 +354,7 @@ export class Engine extends EventEmitter {
     const p = this.project(projectId)
     const t = p?.threads.find((x) => x.id === threadId)
     if (!p || !t || TERMINAL.has(t.state)) return
-    t.state = 'cancelled'
-    t.note = 'Cancelado'
-    t.watch = undefined
-    this.approvals.drop(t)
-    this.handles.get(t.id)?.cancel()
-    // a thread still waiting its turn has no run to hold its messages
-    holdAll(t)
-    maybeSynthesize(this, p, t.requestId)
-    this.pump(p)
-    this.touch()
+    cancelThreadRun(this, p, t)
   }
 
   respondApproval(projectId: string, threadId: string, id: string, decision: ApprovalDecision): void {

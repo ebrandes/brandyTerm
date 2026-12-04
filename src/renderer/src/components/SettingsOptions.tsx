@@ -7,6 +7,7 @@ import { report, showNotice } from '../notice'
 import { themeStore, useTheme } from '../theme.ts'
 import { platformTexts } from '../settings-labels.ts'
 import { SettingsCheck } from './SettingsCheck'
+import { clampReservePct } from '../../../shared/memory-admit.ts'
 
 // what the switch really does: listing and the app's file calls, not what a visible project's coordinator can reach
 const REMOTE_TIP =
@@ -25,6 +26,30 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h4>{title}</h4>
       {children}
     </section>
+  )
+}
+
+function ReserveRow({ value }: { value?: number }) {
+  return (
+    <label className="settings-row">
+      <span>
+        Reserva de memória (%)
+        <small>Quanto da RAM fica livre antes de começar outra thread (5 a 50; nunca menos de 2 GB). Threads além disso esperam na fila.</small>
+      </span>
+      <input
+        type="number"
+        min={5}
+        max={50}
+        step={1}
+        defaultValue={clampReservePct(value)}
+        key={clampReservePct(value)}
+        onBlur={(e) => {
+          const n = clampReservePct(e.target.valueAsNumber)
+          e.target.value = String(n)
+          if (n !== clampReservePct(value)) save({ memoryReservePct: n })
+        }}
+      />
+    </label>
   )
 }
 
@@ -70,6 +95,9 @@ export function SettingsOptions({ project, settings, showRemote }: Props) {
           checked={!!settings?.allowAllThreads}
           onChange={(on) => save({ allowAllThreads: on })}
         />
+      </Section>
+      <Section title="Memória">
+        <ReserveRow value={settings?.memoryReservePct} />
       </Section>
       <Section title="Sistema">
         <SettingsCheck

@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Attachment, Project, Thread } from '../shared/types.ts'
 import type { Engine } from './engine.ts'
+import { gateStarted } from './engine-pump.ts'
 import { forPlatform, readCatalog } from './skills/catalog.ts'
 import { withDefaults } from './skills/default-on.ts'
 import { libraryUrl, realGit, syncLibrary, type GitRun } from './skills/library.ts'
@@ -96,6 +97,8 @@ function startSkillThread(e: Engine, p: Project, r: SkillRequest, s: SkillEnv, a
   nt.skillsTask = kind
   p.messages.push(e.msg('coordinator', `Rodando \`/${r.name}\` numa thread do Claude.`, { threads: [nt.id] }))
   e.startThread(p, nt, prompt, true, atts)
+  // started outside the queue: the gate still measures it and holds the next start while it warms up
+  gateStarted(e, nt)
   // after a wait nobody else pushes the new thread to the window
   e.touch()
 }

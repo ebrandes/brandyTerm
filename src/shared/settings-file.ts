@@ -1,6 +1,7 @@
 // The settings file people read, edit, export and import: flat keys, preferences only. What is not in
 // the table below never goes in or out of it (state, secrets, paths, remote access). No Electron.
 import { DEFAULT_IDLE_COMPACT } from './idle.ts'
+import { clampReservePct, MAX_RESERVE_PCT, MIN_RESERVE_PCT } from './memory-admit.ts'
 import { themeOf, type ThemeId } from './themes.ts'
 import type { AppSettings, IdleCompactCfg, SettingsPatch } from './app-settings.ts'
 
@@ -46,7 +47,12 @@ const KEYS: Record<string, Key> = {
   idleCompactMinTokens: idle('minTokens', isInt(0, 2_000_000)),
   codeMode: bool('codeMode', true),
   conciseOutput: bool('conciseOutput', false),
-  threadManager: bool('threadManager', true)
+  threadManager: bool('threadManager', true),
+  memoryReservePct: {
+    read: (s) => clampReservePct(s.memoryReservePct),
+    valid: isInt(MIN_RESERVE_PCT, MAX_RESERVE_PCT),
+    write: (p, v) => void (p.memoryReservePct = v as number)
+  }
 }
 
 export function toFile(settings: AppSettings): Record<string, unknown> {

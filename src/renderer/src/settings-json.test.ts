@@ -11,7 +11,7 @@ test('o JSON mostrado só tem preferências: sem segredos, caminhos nem estado',
   } as AppSettings
   const text = shownJson(settings)
   assert.deepEqual(Object.keys(JSON.parse(text)).sort(), [
-    'allowAllThreads', 'codeMode', 'conciseOutput', 'idleCompact', 'idleCompactMinTokens', 'idleCompactMinutes', 'keepAwake', 'notifications', 'theme', 'threadManager', 'version'
+    'allowAllThreads', 'codeMode', 'conciseOutput', 'idleCompact', 'idleCompactMinTokens', 'idleCompactMinutes', 'keepAwake', 'memoryReservePct', 'notifications', 'theme', 'threadManager', 'version'
   ])
   for (const secret of ['p-secreto', '4545', '/Users/', 'sk-123']) assert.ok(!text.includes(secret), secret)
 })

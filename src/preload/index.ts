@@ -43,6 +43,7 @@ const api: BrandyApi = {
   cancelThread: (a) => ipcRenderer.invoke('thread:cancel', a),
   cancelCoordinator: (a) => ipcRenderer.invoke('coordinator:cancel', a),
   interruptThread: (a) => ipcRenderer.invoke('thread:interrupt', a),
+  parkThread: (a) => ipcRenderer.invoke('thread:park', a),
   approveTool: (a) => ipcRenderer.invoke('thread:approve', a),
   reportThread: (a) => ipcRenderer.invoke('thread:report', a),
   resolveThread: (a) => ipcRenderer.invoke('thread:resolve', a),

@@ -5,6 +5,7 @@ import { addUsage, runOnce } from './run.ts'
 import { APP_COMMANDS, helpText } from './commands.ts'
 import type { Engine } from './engine.ts'
 import { compactCoordinator } from './compact.ts'
+import { gateStarted } from './engine-pump.ts'
 import { runSkillCommand, skillKind } from './skill-commands.ts'
 
 /** `/clear`, `/compact`, `/help` and `/skill-*` here; any other command runs raw in a Claude thread, which expands it. */
@@ -31,7 +32,9 @@ export function runSlash(e: Engine, p: Project, cmd: { name: string; args: strin
     if (!e.installed().has('claude')) return note('Comandos com / precisam do Claude Code instalado.', true)
     const nt = e.createThread(p, { title: `/${name}`, objective: text, agent: 'claude', effort: 'medium', why: 'comando / do usuário' }, randomUUID(), atts)
     p.messages.push(e.msg('coordinator', `Rodando \`/${name}\` numa thread do Claude.`, { threads: [nt.id] }))
-    return e.startThread(p, nt, text, true, atts)
+    e.startThread(p, nt, text, true, atts)
+    // started outside the queue: the gate still measures it and holds the next start while it warms up
+    return gateStarted(e, nt)
   }
   log.push(e.msg('user', raw))
   if (cmd.name === 'help') return note(helpText(e.commands(p.id)))

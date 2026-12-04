@@ -1,6 +1,6 @@
 import { ASK_RULE } from './ask-rule.ts'
 import type { AgentId, Effort, Project, Thread, Tier } from '../shared/types.ts'
-import { AGENT_NAMES, MAX_ACTIVE_THREADS } from '../shared/types.ts'
+import { AGENT_NAMES, MAX_TASKS_PER_TURN } from '../shared/types.ts'
 import { MEMORY_REL, MEMORY_RULES, MEMORY_SCHEMA, STABLE_UNCHANGED, parseNotes, stableBlock, threadBlock, volatileBlock, type MemoryNote } from './memory.ts'
 import { COORDINATOR_RULES, REPLY_FORMAT } from './coordinator-rules.ts'
 import { threadLine } from './thread-status.ts'
@@ -194,7 +194,7 @@ export function parsePlan(
   const tasks: PlannedTask[] = []
   const fallback = [...installed.keys()][0]
   if (Array.isArray(raw.tasks)) {
-    for (const t of raw.tasks.slice(0, MAX_ACTIVE_THREADS)) {
+    for (const t of raw.tasks.slice(0, MAX_TASKS_PER_TURN)) {
       if (!t || typeof t.title !== 'string' || typeof t.objective !== 'string') continue
       const agent: AgentId | undefined = installed.has(t.agent) ? t.agent : fallback
       if (!agent) continue

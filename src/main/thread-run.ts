@@ -35,6 +35,8 @@ export interface RunHost {
   finished(p: Project, t: Thread, direct: boolean): void
   /** start what is queued */
   pump(p: Project): void
+  /** the thread stopped running (no turn follows this one): start what is queued in every project */
+  ended?(t: Thread): void
 }
 
 type Run = (t: Thread, opts: RunOpts, onEvent: (e: AgentEvent) => void) => { handle: RunHandle; result: Promise<RunResult> }
@@ -194,6 +196,8 @@ export function runThread(host: RunHost, p: Project, t: Thread, prompt: string, 
       }
       host.touch()
     }
-    host.pump(p)
+    // the slot it gave back may let any project's queue go
+    if (host.ended) host.ended(t)
+    else host.pump(p)
   })
 }

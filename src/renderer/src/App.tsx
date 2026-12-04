@@ -223,6 +223,7 @@ export function App() {
           applyQueue={state.applyQueue}
           machine={state.machine}
           settings={state.settings}
+          memory={state.memory}
           activeId={general ? '' : project?.id ?? ''}
           generalActive={general}
           onGeneral={() => setGeneral(true)}
