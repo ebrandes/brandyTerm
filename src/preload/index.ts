@@ -124,6 +124,7 @@ const api: BrandyApi = {
     stop: () => ipcRenderer.invoke('general:stop'),
     archived: () => ipcRenderer.invoke('general:archived')
   },
+  onMenu: (cb) => listen('menu:command', cb),
   notify: {
     setView: (view) => ipcRenderer.invoke('notify:view', view),
     takeTarget: () => ipcRenderer.invoke('notify:take-target'),

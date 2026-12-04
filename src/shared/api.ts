@@ -1,4 +1,5 @@
 import type { ThemeId } from './themes.ts'
+import type { MenuCommand } from './menu-command.ts'
 import type { StopResult } from './proc-stop-labels.ts'
 import type { LogArea, LogSummary, LogsRead } from './logs.ts'
 import type { UpdateApi } from './update.ts'
@@ -170,6 +171,8 @@ export interface BrandyApi {
     /** main re-reads the file for the values; stdio entries need trusted */
     import(args: { names: string[]; trusted: boolean }): Promise<{ imported: string[] }>
   }
+  /** a native menu item or its accelerator was used */
+  onMenu(cb: (c: MenuCommand) => void): () => void
   /** native notifications of this machine */
   notify: {
     /** what the window is showing (null: something covers it), so what is in sight is not notified */

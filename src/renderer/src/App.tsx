@@ -19,6 +19,7 @@ import { RemoteViewHost } from './components/RemoteViewHost'
 import { closeArtifact, useArtifact } from './artifacts'
 import { useNotifications } from './useNotifications'
 import { useShell } from './useShell'
+import { useMenuCommands } from './useMenuCommands'
 import { railItems } from './rail-items'
 import { api } from './api'
 import { Perf, countRender } from './perf'
@@ -64,15 +65,11 @@ export function App() {
   const [revealed, setRevealed] = useState<string>()
   const closeBoard = useCallback(() => setBoard(false), [])
 
-  // Cmd/Ctrl+B opens the agents board, also when the side panel is hidden on narrow windows
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === '`' && activeRef.current) {
         e.preventDefault()
         toggleTerminal(activeRef.current)
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
-        e.preventDefault()
-        setBoard((v) => !v)
       }
     }
     window.addEventListener('keydown', key)
@@ -186,6 +183,14 @@ export function App() {
     const id = await api.openFolder(machineId)
     if (id) selectProject(id)
   }
+
+  useMenuCommands({
+    open: shell.drawer.open,
+    toggle: shell.drawer.toggle,
+    general: () => setGeneral(true),
+    openFolder: () => void openFolder(),
+    settings: openSettings
+  })
 
   const askProject = ask ? state?.projects.find((p) => p.id === ask.id) : undefined
   const connectorNames = useMemo(

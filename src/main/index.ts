@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeImage, powerSaveBlocker, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, nativeImage, powerSaveBlocker, protocol, session, shell } from 'electron'
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Engine } from './engine.ts'
@@ -57,6 +57,7 @@ import { hiddenOn, hideApp, keepHidden } from './hidden.ts'
 import { createStatePush } from './state-push.ts'
 import { loadWindowTheme } from './window-theme.ts'
 import { registerWindowThemeIpc } from './window-theme-ipc.ts'
+import { menuTemplate } from './app-menu.ts'
 
 const isMac = process.platform === 'darwin'
 
@@ -268,6 +269,13 @@ app.whenReady().then(async () => {
   if (isMac && icon && !hiddenOn) app.dock?.setIcon(nativeImage.createFromPath(icon))
   createWindow()
   perfMark('createWindow')
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({
+    mac: isMac,
+    dev: !app.isPackaged,
+    send: (c) => {
+      if (win && !win.isDestroyed()) win.webContents.send('menu:command', c)
+    }
+  })))
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
