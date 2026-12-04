@@ -1,0 +1,19 @@
+/* Memory indicator in the sidebar foot: ok is neutral, tight amber, critical red, unknown gray */
+.memory-meter { --mem: var(--muted); margin-bottom: 8px; font-size: 12px; }
+.memory-meter.mem-tight { --mem: var(--amber); }
+.memory-meter.mem-critical { --mem: var(--red); }
+.memory-meter.mem-unknown { --mem: var(--faint); }
+.memory-main { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; color: var(--mem); text-align: left; }
+.memory-main:hover { background: var(--card); }
+.memory-bar { flex: 1; height: 5px; border-radius: 999px; background: var(--line-hi); overflow: hidden; }
+.memory-bar span { display: block; height: 100%; background: var(--mem); border-radius: inherit; }
+.memory-label { flex: none; font-variant-numeric: tabular-nums; }
+.memory-list { padding: 4px 6px 2px; display: flex; flex-direction: column; gap: 4px; }
+.memory-row { display: flex; align-items: baseline; gap: 8px; color: var(--text-dim); }
+.memory-row-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memory-row-name small { margin-left: 6px; color: var(--faint); font-size: 11px; }
+.memory-row-gb { flex: none; font-variant-numeric: tabular-nums; }
+.memory-empty { color: var(--faint); }
+.memory-park { width: 100%; margin-top: 4px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; border: 1px solid color-mix(in srgb, var(--red) 40%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--red) 8%, transparent); color: var(--red-text); font-size: 12px; text-align: left; }
+.memory-park:hover { background: color-mix(in srgb, var(--red) 16%, transparent); }
+.memory-park small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

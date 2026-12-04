@@ -14,6 +14,8 @@
 .settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 24px; padding: 7px 0; font-size: 13.5px; }
 .settings-row small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .settings-row input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.settings-row input[type="number"] { width: 64px; height: 30px; margin: 0; padding: 0 8px; background: var(--card); color: var(--text); border: 1px solid var(--line-hi); border-radius: 8px; font: inherit; font-size: 13px; }
+.settings-row:has(input[type="number"]) { align-items: center; }
 .settings-row:has(select) { align-items: center; }
 .settings-row select { min-width: 160px; height: 30px; background: var(--card); color: var(--text); border: 1px solid var(--line-hi); border-radius: 8px; font: inherit; font-size: 13px; padding: 0 8px; }
 
