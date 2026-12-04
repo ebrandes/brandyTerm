@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { AppState, Project } from '../types'
 import type { SectionId } from '../../../shared/drawer-sections.ts'
+import type { RemoteStatus } from '../../../shared/remote/status.ts'
 import { DEFAULT_LIBRARY } from '../../../shared/skills.ts'
 import { AgentsSection } from './AgentsSection'
 import { ConnectorsSection } from '../connectors/ConnectorsSection'
@@ -19,12 +20,14 @@ interface Props {
   state: AppState
   /** the project in view; undefined while the general chat is open */
   viewed?: Project
+  /** the remote server's live status (App asks for it once) */
+  remote: RemoteStatus
 }
 
 const empty = (text: string) => <p className="drawer-empty">{text}</p>
 
 /** The panel of one drawer section: today's sidebar panels, the same props the sidebar gives them. */
-export function DrawerPanel({ section, state, viewed }: Props) {
+export function DrawerPanel({ section, state, viewed, remote }: Props) {
   const [openPlugin, setOpenPlugin] = useState<string | null>(null)
   const viewing = viewed?.machine?.remote ? viewed.machine : undefined
   const added = state.userPlugins?.list.filter((p) => p.added) ?? []
@@ -74,7 +77,7 @@ export function DrawerPanel({ section, state, viewed }: Props) {
       return archived.length ? <ArchivedProjects projects={archived} /> : empty('Nenhum projeto arquivado.')
     }
     case 'remoto':
-      return <RemotePanel machine={state.machine} settings={state.settings} />
+      return <RemotePanel machine={state.machine} settings={state.settings} status={remote} />
     case 'conta':
       return (
         <>

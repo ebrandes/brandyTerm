@@ -98,7 +98,7 @@ function createWindow(): void {
     icon: iconPath(),
     titleBarStyle: 'hidden',
     ...(isMac
-      ? { trafficLightPosition: { x: 18, y: 16 } }
+      ? { trafficLightPosition: { x: 6, y: 16 } }
       : { titleBarOverlay: { color: colors.background, symbolColor: colors.symbol, height: 40 } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

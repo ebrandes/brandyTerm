@@ -1,6 +1,5 @@
 /* General chat (GeneralChat.tsx): the main column without a project, so it also takes the panel's space */
-.general-chat { grid-column: 3 / -1; }
-@media (max-width: 1150px) { .general-chat { grid-column: 2 / -1; } }
+.general-chat { grid-column: 2 / -1; }
 .general-chat .chat-scroll, .general-chat .composer-wrap, .general-chat .chat-header { width: 100%; max-width: 980px; align-self: center; }
 
 .gen-agents { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -28,8 +27,5 @@
 .gen-older { align-self: center; flex: none; color: var(--muted); }
 .gen-archive { display: flex; flex-direction: column; gap: 22px; padding-bottom: 18px; border-bottom: 1px dashed var(--line-hi); opacity: .75; }
 
-/* sidebar entry, above "Projetos"; it sits under the Windows title bar strip, so it opts out of dragging */
-.general-entry { -webkit-app-region: no-drag; margin-bottom: 14px; }
-.general-entry .project-main { width: 100%; }
 /* the "Abrir o chat geral" button of the empty screen keeps its own width */
 .empty-hero .gen-secondary { justify-self: center; }

@@ -2,9 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKey, t
 import { Search } from 'lucide-react'
 import type { AppState, Project } from '../types'
 import { SECTIONS, type SectionId } from '../../../shared/drawer-sections.ts'
-import { DEFAULT_REMOTE } from '../../../shared/remote/remote-settings.ts'
-import { attention } from '../drawer-attention'
-import { useRemoteStatus } from '../remote/useRemoteStatus'
+import type { RemoteStatus } from '../../../shared/remote/status.ts'
 import type { Drawer as DrawerControl } from '../useDrawer'
 import { SideFlat } from './SideSection'
 import { DrawerNav } from './DrawerNav'
@@ -17,12 +15,16 @@ interface Props {
   project: Project | undefined
   general: boolean
   drawer: DrawerControl
+  /** sections that need a look (computed once in App, which also feeds the rail's dot) */
+  flagged: SectionId[]
+  /** the remote server's live status, asked for once in App */
+  remote: RemoteStatus
 }
 
 /** The floating menu beside the rail: a column of sections and today's panels, one at a time. */
-export function Drawer({ state, project, general, drawer }: Props) {
+export function Drawer({ state, project, general, drawer, flagged, remote }: Props) {
   if (!drawer.section) return null
-  return <OpenDrawer state={state} viewed={general ? undefined : project} section={drawer.section} drawer={drawer} />
+  return <OpenDrawer state={state} viewed={general ? undefined : project} section={drawer.section} drawer={drawer} flagged={flagged} remote={remote} />
 }
 
 /** Hides the `[data-row]` lines of `root` that do not contain `query`; follows rows added or rewritten later. */
@@ -46,12 +48,11 @@ interface OpenProps {
   viewed?: Project
   section: SectionId
   drawer: DrawerControl
+  flagged: SectionId[]
+  remote: RemoteStatus
 }
 
-function OpenDrawer({ state, viewed, section, drawer }: OpenProps) {
-  const remote = { ...DEFAULT_REMOTE, ...state.settings?.remote }
-  // the server's live status is not in AppState: asked for here, as the remote panel does
-  const status = useRemoteStatus(remote.enabled, remote.port)
+function OpenDrawer({ state, viewed, section, drawer, flagged, remote }: OpenProps) {
   const [query, setQuery] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -95,7 +96,7 @@ function OpenDrawer({ state, viewed, section, drawer }: OpenProps) {
       <section className="drawer" aria-label="Menu">
         <DrawerNav
           section={section}
-          flagged={attention(state, status)}
+          flagged={flagged}
           queue={state.applyQueue?.items.length ?? 0}
           onPick={drawer.open}
         />
@@ -117,7 +118,7 @@ function OpenDrawer({ state, viewed, section, drawer }: OpenProps) {
           </label>
           <div className="drawer-body" ref={body}>
             <SideFlat.Provider value={flat}>
-              <DrawerPanel key={section} section={section} state={state} viewed={viewed} />
+              <DrawerPanel key={section} section={section} state={state} viewed={viewed} remote={remote} />
             </SideFlat.Provider>
           </div>
         </div>

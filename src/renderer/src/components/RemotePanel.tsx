@@ -1,7 +1,7 @@
 import type { AppSettings } from '../../../shared/types.ts'
 import type { MachineInfo } from '../../../shared/remote/machine.ts'
 import { DEFAULT_REMOTE } from '../../../shared/remote/remote-settings.ts'
-import { failedText, portFailed } from '../../../shared/remote/status.ts'
+import { failedText, portFailed, type RemoteStatus } from '../../../shared/remote/status.ts'
 import { RemoteMachineName } from './RemoteMachineName'
 import { RemotePairing } from './RemotePairing'
 import { RemoteNetwork } from './RemoteNetwork'
@@ -9,7 +9,6 @@ import { RemoteDevices } from './RemoteDevices'
 import { RemoteGrants } from './RemoteGrants'
 import { RemoteOpenPath } from './RemoteOpenPath'
 import { api } from '../api'
-import { useRemoteStatus } from '../remote/useRemoteStatus'
 import { report } from '../notice'
 import { remoteLabel } from '../side-summary'
 import { remoteFailed } from '../drawer-attention'
@@ -19,10 +18,16 @@ import './remote-panel.css'
 
 const TIP = 'Acesso remoto (rede local): deixa os aparelhos pareados verem e comandarem os projetos desta máquina; parear dois computadores liga isto nos dois. Só aceita aparelhos que você pareou'
 
-/** Sidebar block "Acesso remoto": opens this machine to paired computers and manages the pairing. */
-export function RemotePanel({ machine, settings }: { machine?: MachineInfo; settings?: AppSettings }) {
+interface Props {
+  machine?: MachineInfo
+  settings?: AppSettings
+  /** what the server really does, asked for once in App (useRemoteStatus) and shared with the rail */
+  status: RemoteStatus
+}
+
+/** Drawer section "Acesso remoto": opens this machine to paired computers and manages the pairing. */
+export function RemotePanel({ machine, settings, status }: Props) {
   const remote = { ...DEFAULT_REMOTE, ...settings?.remote }
-  const status = useRemoteStatus(remote.enabled, remote.port)
   const failed = remoteFailed(remote.enabled, status)
   const dot = failed ? 'dot-err' : remote.enabled && status.state === 'on' ? 'dot-ok' : 'dot-off'
   const label = remoteLabel(remote.enabled, status.state)

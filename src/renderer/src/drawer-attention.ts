@@ -21,8 +21,8 @@ export const accountsBlocked = (a: Pick<AccountsState, 'list'> | undefined, nowM
   (a?.list ?? []).some((x) => accountFlag(x, nowMs) !== undefined)
 
 /**
- * Sections to flag, in drawer order. The server's live status is not part of AppState (the panel asks for it
- * on its own), so the caller passes it. "Agentes" flags by `agentNeedsAction` (a new rule: the panel itself shows no warning in its header).
+ * Sections to flag, in drawer order. The server's live status is not part of AppState (App asks for it once,
+ * in useShell), so the caller passes it. "Agentes" flags by `agentNeedsAction` (a new rule: the panel itself shows no warning in its header).
  */
 export function attention(s: AppState, remote?: RemoteStatus, nowMs: number = Date.now()): SectionId[] {
   const out: SectionId[] = []

@@ -4,7 +4,7 @@ import type { ActionResult } from '../../../shared/api.ts'
 import { busyReason } from '../../../shared/project-busy.ts'
 import { report, showNotice } from '../notice'
 import { api } from '../api'
-import type { ProjectAsk } from './ProjectRow'
+import type { ProjectAsk } from './project-menu-items'
 
 interface Props {
   ask: { kind: ProjectAsk; project: Project } | null
