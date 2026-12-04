@@ -25,7 +25,7 @@ test('any other MCP server counts under its name', () => {
 })
 
 test("the gateway's own tools and ordinary tools are not uses", () => {
-  for (const name of ['mcp__brandy__list_connectors', 'mcp__brandy__connector_tools', 'mcp__brandy__app_status', 'mcp__brandy__queue_apply', 'mcp__brandy__browser_open', 'Bash', 'Read', 'REPL'])
+  for (const name of ['mcp__brandy__list_connectors', 'mcp__brandy__connector_tools', 'mcp__brandy__app_status', 'mcp__brandy__queue_apply', 'mcp__brandy__open_thread', 'Bash', 'Read', 'REPL'])
     assert.deepEqual(usageOf(name, { name: 'x' }), [])
 })
 
