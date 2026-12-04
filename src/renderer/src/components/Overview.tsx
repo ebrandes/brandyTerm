@@ -40,7 +40,7 @@ export function Overview(props: Props) {
       <header className="overview-header">
         <div className="overview-title">
           <h2>Visão do projeto</h2>
-          <button className="icon-btn" onClick={onBoard} aria-label="Abrir quadro dos agentes" title="Quadro dos agentes (⌘B)">
+          <button className="icon-btn" onClick={onBoard} aria-label="Abrir quadro dos agentes" title="Quadro dos agentes">
             <LayoutGrid size={15} />
           </button>
         </div>
