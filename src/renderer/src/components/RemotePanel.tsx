@@ -50,7 +50,7 @@ export function RemotePanel({ machine, settings, status }: Props) {
     />
   )
   return (
-    <SideSection id="remote" title="Acesso remoto" summary={summary} hint={failed && status.state === 'failed' ? portFailed(status.port) : `Acesso remoto: ${label}`} actions={power}>
+    <SideSection id="remote" summary={summary} hint={failed && status.state === 'failed' ? portFailed(status.port) : `Acesso remoto: ${label}`} actions={power}>
       <div className="rp-body">
         {failed && status.state === 'failed' && <p className="rp-error">{failedText(status.port, status.error)}</p>}
         <RemoteMachineName machine={machine} />

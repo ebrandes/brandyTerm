@@ -110,14 +110,10 @@ export function AccountsPanel({ state }: { state: AccountsState }) {
   }, [])
   const now = Date.now()
   const row = (a: ClaudeAccount) => <AccountRow key={a.id} a={a} all={state.list} active={a.id === state.activeId} now={now} />
-  const current = state.list.find((a) => a.id === state.activeId) ?? state.list[0]
   return (
     <div className="accounts">
       <SideSection
         id="accounts"
-        title="Contas Claude"
-        defaultOpen
-        peek={current && row(current)}
         actions={
           <button className="icon-btn sm" onClick={() => setAdding(true)} title="Adicionar conta" aria-label="Adicionar conta">
             <Plus size={14} />

@@ -29,7 +29,6 @@ export function PluginSection({ kind, builtIn, added, projectId, children }: Pro
     <>
       <SideSection
         id={tool ? 'tools' : 'plugins'}
-        title={tool ? 'Ferramentas' : 'Plugins'}
         summary={count}
         hint={tool ? plural(count, 'ferramenta', 'ferramentas') : plural(count, 'plugin', 'plugins')}
         tools={

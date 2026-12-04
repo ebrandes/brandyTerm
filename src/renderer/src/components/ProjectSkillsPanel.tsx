@@ -44,7 +44,6 @@ export function ProjectSkillsPanel({ view, added, projectId, projectName, librar
   return (
     <SideSection
       id="skills"
-      title="Skills"
       summary={<span className={view.missing.length ? 'warn' : undefined}>{skillsSummary(view)}</span>}
       hint={skillsHint(view, projectName)}
       tools={
