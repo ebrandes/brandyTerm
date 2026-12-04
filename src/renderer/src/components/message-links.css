@@ -16,9 +16,13 @@ a.file-link.missing,
 a.file-link.missing > code { color: var(--red-soft); text-decoration: underline dashed; text-underline-offset: 3px; cursor: help; }
 a.file-link.missing:hover,
 a.file-link.missing:hover > code { color: var(--red-soft); }
+a.file-link.blocked,
+a.file-link.blocked > code { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+a.file-link.blocked:hover,
+a.file-link.blocked:hover > code { color: var(--muted); }
 .file-link-error { margin-left: 6px; font-size: 12px; color: var(--danger-hover); overflow-wrap: anywhere; }
 /* outside Markdown (summaries, cards) the link brings its own look */
-a.file-link:not(.missing, .rich a) { color: var(--md-link); text-decoration: underline; text-underline-offset: 3px; }
+a.file-link:not(.missing, .blocked, .rich a) { color: var(--md-link); text-decoration: underline; text-underline-offset: 3px; }
 a.file-link > code { font-family: var(--mono, monospace); }
 /* the card's title button covers the whole card: links stay above it */
 .tcard a.file-link { position: relative; z-index: 1; }

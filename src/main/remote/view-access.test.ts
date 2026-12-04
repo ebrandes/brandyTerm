@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { viewAccess } from './view-access.ts'
 import { ViewGrants } from './view-grants.ts'
+import { DOT_FOLDER, SYSTEM_FOLDER, UNSHOWN_TYPE } from './view-refusal.ts'
 import { VIEW_CHUNK, type ViewFile, type ViewRoot } from '../../shared/remote/view.ts'
 import type { Project } from '../../shared/types.ts'
 
@@ -189,13 +190,44 @@ test('resolveMany: project files are confirmed; outside paths are offered withou
       at('films/grimly/dist/previa.js'), at('.ssh/foto.png'), '../films/solto.png', 'secret/hidden.png', 7
     ]
   })
-  assert.deepEqual(r.map(x => x && [x.path, !!x.remote?.needsGrant, x.canOpen]), [
-    [at('proj/out/video.mp4'), false, false], null,
-    [at('films/grimly/index.html'), true, false], [at('films/nada/nada.mp4'), true, false],
-    null, null, null, null, null
+  assert.deepEqual(r.map(x => x && [x.path, !!x.remote?.needsGrant, x.canOpen, x.remote?.blocked ?? null]), [
+    [at('proj/out/video.mp4'), false, false, null], null,
+    [at('films/grimly/index.html'), true, false, null], [at('films/nada/nada.mp4'), true, false, null],
+    [at('films/grimly/dist/previa.js'), false, false, UNSHOWN_TYPE], [at('.ssh/foto.png'), false, false, DOT_FOLDER],
+    null, null, null
   ])
   assert.deepEqual(v.resolveMany('devA', { projectId: 'hid', paths: ['h.png'] }), [null])
   assert.deepEqual(v.resolveMany('devA', { projectId: 'p1', paths: 'x' }), [])
+})
+
+test('resolveMany: a path never sent says why, from its text alone, and is never offered for a grant', () => {
+  const { at, v } = setup()
+  const r = v.resolveMany('devA', {
+    projectId: 'p1',
+    paths: [
+      at('AppData/Local/Temp/tasks/b.output'), at('AppData/Local/x.png'), at('Library/nada/y.mp4'),
+      'out/.cache/z.png', 'notes/plan.md', '.env', 'plan.md', at('films/sem-arquivo.output')
+    ]
+  })
+  assert.deepEqual(r.map(x => x && [x.remote?.blocked ?? null, !!x.remote?.needsGrant]), [
+    [SYSTEM_FOLDER, false], [SYSTEM_FOLDER, false], [SYSTEM_FOLDER, false],
+    [DOT_FOLDER, false], [UNSHOWN_TYPE, false],
+    // a lone name is not unmistakably a path: no reason, no mark
+    null, null,
+    [UNSHOWN_TYPE, false]
+  ])
+})
+
+test('resolveMany: a project inside a dot folder still resolves its files', () => {
+  const { at, put, projects, grants, base, home } = setup()
+  put('.work/app/out/a.png')
+  const v = viewAccess({
+    projects: () => [...projects, { id: 'dot', path: at('.work/app') } as unknown as Project], grants,
+    userData: () => join(base, 'userdata'), home: () => home
+  })
+  const [hit] = v.resolveMany('devA', { projectId: 'dot', paths: ['out/a.png'] })
+  assert.equal(hit?.remote?.blocked, undefined)
+  assert.equal(hit?.path, at('.work/app/out/a.png'))
 })
 
 test('resolveMany: a relative path also starts at a folder cited before, inside what is allowed', () => {

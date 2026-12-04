@@ -16,6 +16,8 @@ import { FORBIDDEN, assertOpenable, chain, fsIdentity, resolved, type Identity }
 import { HIDDEN } from './host-filter.ts'
 import { hiddenFromRemote } from './hidden.ts'
 import { mimeOf } from './mime.ts'
+import { refusal } from './view-refusal.ts'
+import { surePath } from '../../shared/path-detect.ts'
 import type { Grant, ViewGrants } from './view-grants.ts'
 
 export const NOT_GRANTED = 'Pasta não liberada'
@@ -188,21 +190,28 @@ export function viewAccess(deps: ViewDeps) {
         cited.unshift(dirname(path))
         return { path, kind: 'file', canOpen: false, remote: {} }
       }
+      /** a link that says why it cannot be viewed, instead of passing for a missing file */
+      const blocked = (path: string, reason: string): ResolvedPath => ({ path, kind: 'file', canOpen: false, remote: { blocked: reason } })
 
       return list.map(raw => {
         const clean = cleanPath(raw, home())
-        // only what the viewer can show becomes a link
-        if (!clean || viewKind(mimeOf(clean)) === 'other') return null
+        if (!clean) return null
+        // a reason is given only to what is unmistakably a path, as a missing mark would be
+        const sure = surePath(String(raw))
         if (!isAbsolute(clean)) {
           if (clean.split(sep).includes('..')) return null
+          const why = refusal(clean, home(), clean)
+          if (why) return sure ? blocked(clean, why) : null
           for (const dir of [own.dir, ...new Set(cited)]) {
             const found = confirm(join(dir, clean))
             if (found) return found
           }
           return null
         }
-        if (within(bases, clean)) return confirm(clean)
-        if (dotted(clean)) return null
+        const hit = within(bases, clean)
+        const why = refusal(clean, home(), hit?.rel)
+        if (why) return sure ? blocked(clean, why) : null
+        if (hit) return confirm(clean)
         cited.unshift(dirname(clean))
         return { path: clean, kind: 'file', canOpen: false, remote: { needsGrant: true } }
       })

@@ -20,6 +20,8 @@ export interface RemoteTarget {
   machineId?: string
   /** outside the allowed folders: viewing it asks for a grant first */
   needsGrant?: boolean
+  /** never sent to another machine, and why (told from the path alone: the disk is not looked at) */
+  blocked?: string
 }
 
 /** "project id" of a place without a project folder: only absolute and home paths resolve there */
