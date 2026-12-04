@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { attention, hasPendingLogin, remoteFailed, accountsBlocked } from './drawer-attention.ts'
+import { attention, agentNeedsAction, hasPendingLogin, remoteFailed, accountsBlocked } from './drawer-attention.ts'
 import type { AppState } from '../../shared/types.ts'
 
 const state = (extra: Partial<AppState> = {}) => ({ projects: [], agents: [], plugins: [], ...extra }) as AppState
@@ -42,4 +42,13 @@ test('conta com erro ou no limite avisa conta', () => {
 test('segue a ordem das seções', () => {
   const s = state({ connectors: { list: [], logins: [login] }, accounts: { list: [acct({ error: 'e' })], activeId: 'a', autoSwitch: true }, settings: { remote: { enabled: true } } as never })
   assert.deepEqual(attention(s, { state: 'failed', port: 1, error: 'x' }, NOW), ['conectores', 'remoto', 'conta'])
+})
+
+test('agentes: CLI achado mas não utilizável, ou instalado sem login, avisam', () => {
+  const agent = (a: object) => state({ agents: [{ id: 'claude', name: 'Claude', installed: false, note: '', ...a }] as never })
+  assert.deepEqual(attention(agent({ found: true }), undefined, NOW), ['agentes'])
+  assert.deepEqual(attention(agent({ installed: true, loggedIn: false }), undefined, NOW), ['agentes'])
+  assert.deepEqual(attention(agent({ installed: false }), undefined, NOW), [])
+  assert.deepEqual(attention(agent({ installed: true }), undefined, NOW), [])
+  assert.equal(agentNeedsAction({ installed: false, found: false, loggedIn: false }), false)
 })
