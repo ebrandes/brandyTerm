@@ -13,7 +13,7 @@ export interface MemoryGateDeps {
   now?(): number
   /** the view changed */
   onChange(): void
-  /** memory just became critical; the heaviest running thread */
+  /** memory is critical at this sample; the heaviest running thread */
   onCritical(heaviest: { threadId: string; mb: number }): void
   /** a start that was refused may go now */
   repumpAll(): void
@@ -114,9 +114,10 @@ export class MemoryGate {
       }
       if (now - t.start >= WARMUP_MS) t.warming = false
     }
-    const was = this.level
     this.level = r ? levelOf(r.totalMB, r.availableMB, this.deps.reservePct()) : 'unknown'
-    if (this.level === 'critical' && was !== 'critical') {
+    // at every critical sample, not only the first: the listener keeps one warning per spell and
+    // tries again while it has not got one out
+    if (this.level === 'critical') {
       const heaviest = this.view().threads[0]
       if (heaviest) this.deps.onCritical(heaviest)
     }
@@ -133,7 +134,7 @@ export class MemoryGate {
     const warming = [...this.threads.values()].some((t) => t.warming && now - t.start < WARMUP_MS)
     const r = this.stale ? undefined : this.reading
     if (!r) return warming ? { ok: false, reason: 'warming' } : running < UNKNOWN_CAP ? { ok: true } : { ok: false, reason: 'unknown-cap' }
-    return admit({ totalMB: r.totalMB, availableMB: r.availableMB, reservePct: this.deps.reservePct(), warming })
+    return admit({ totalMB: r.totalMB, availableMB: r.availableMB, reservePct: this.deps.reservePct(), warming, running })
   }
 
   private notify(): void {

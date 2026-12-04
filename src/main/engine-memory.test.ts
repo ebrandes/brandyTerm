@@ -23,14 +23,15 @@ function setup(projects = [proj('A', [th('a1'), th('a2')]), proj('B', [th('b1'),
   const handles = new Map<string, RunHandle>()
   const started: string[] = []
   let changes = 0
+  let touches = 0
   // the engine's role, as engine.ts plays it
   const host = {
     state,
     handles,
     emit: () => (changes++, true),
-    pump: (p: Project) => pumpProject(pumpHost, p),
+    pump: (p: Project, quiet?: boolean) => pumpProject(pumpHost, p, quiet),
     msg: (author: Message['author'], text: string, extra?: Partial<Message>) => ({ id: text, author, time: '', text, ...extra }) as Message,
-    touch: () => syncMemory(host, host.gate),
+    touch: () => (touches++, syncMemory(host, host.gate)),
     gate: undefined as unknown as MemoryGate
   }
   const pumpHost: EnginePumpHost = {
@@ -42,7 +43,7 @@ function setup(projects = [proj('A', [th('a1'), th('a2')]), proj('B', [th('b1'),
       handles.set(t.id, { done: new Promise(() => {}), cancel() {} })
     },
     msg: (author, text) => ({ id: text, author, time: '', text }) as Message,
-    touch: () => syncMemory(host, host.gate),
+    touch: () => (touches++, syncMemory(host, host.gate)),
     approvals: {} as ThreadApprovals,
     pump: (p) => host.pump(p),
     get gate() {
@@ -54,18 +55,20 @@ function setup(projects = [proj('A', [th('a1'), th('a2')]), proj('B', [th('b1'),
       return clock.reading
     } })
   const wait = (id: string) => state.projects.flatMap((p) => p.threads).find((t) => t.id === id)!.wait
-  return { host, pumpHost, handles, clock, started, wait, changes: () => changes }
+  return { host, pumpHost, handles, clock, started, wait, changes: () => changes, touches: () => touches }
 }
 
 test('two queues stopped by memory: when it frees, each project starts one, the second after the next sample', async () => {
   const s = setup()
+  // critical memory: not even the first thread starts
+  s.clock.reading = { totalMB: 16 * GB, availableMB: GB, procs: [] }
   try {
-    // little memory: both queues stop and say why
+    // both queues stop and say why
     await s.host.gate.sample()
     for (const p of s.host.state.projects) s.host.pump(p)
     assert.deepEqual(s.started, [])
     assert.deepEqual(['a1', 'a2', 'b1', 'b2'].map(s.wait), ['memory', 'memory', 'memory', 'memory'])
-    assert.equal(s.host.state.memory?.level, 'tight')
+    assert.equal(s.host.state.memory?.level, 'critical')
     // memory frees: the sample repumps every project, and the first start warms the gate up
     s.clock.reading = { totalMB: 16 * GB, availableMB: 12 * GB, procs: [] }
     await s.host.gate.sample()
@@ -196,6 +199,51 @@ test('one warning per critical spell: an unreadable sample does not end it, gett
     s.clock.reading = reading
     await s.host.gate.sample()
     assert.equal(s.warnings().length, 2)
+  } finally {
+    s.host.gate.setLive(false)
+  }
+})
+
+test('with nothing running, a tight machine starts the first thread and holds the rest', async () => {
+  const s = setup()
+  try {
+    // 2 GB free of 16 GB: under reserve + weight, above the critical line
+    await s.host.gate.sample()
+    for (const p of s.host.state.projects) s.host.pump(p)
+    assert.deepEqual(s.started, ['a1'])
+    assert.equal(s.host.state.memory?.level, 'tight')
+    // once the warmup is over, the next one waits for memory
+    s.clock.now += WARMUP_MS
+    await s.host.gate.sample()
+    pumpAll(s.host)
+    assert.deepEqual(s.started, ['a1'])
+    assert.deepEqual(['a2', 'b1', 'b2'].map(s.wait), ['memory', 'memory', 'memory'])
+  } finally {
+    s.host.gate.setLive(false)
+  }
+})
+
+test('pumping every project writes the state once', () => {
+  const s = setup([proj('A', []), proj('B', []), proj('C', [])])
+  const before = s.touches()
+  pumpAll(s.host)
+  assert.equal(s.touches() - before, 1)
+})
+
+test('a warning that found no thread is tried again at the next critical sample', async () => {
+  // a1 is measured by the gate before its project lists it
+  const s = setup([proj('A', [])])
+  s.clock.reading = { totalMB: 16 * GB, availableMB: GB, procs: [{ pid: 11, ppid: 1, rssKB: 2 * GB * 1024 }] }
+  try {
+    s.host.gate.started('a1', () => 11)
+    await s.host.gate.sample()
+    const warnings = () => s.host.state.projects[0].messages.length
+    assert.equal(warnings(), 0)
+    s.host.state.projects[0].threads.push(th('a1', 'running'))
+    await s.host.gate.sample()
+    assert.equal(warnings(), 1)
+    await s.host.gate.sample()
+    assert.equal(warnings(), 1)
   } finally {
     s.host.gate.setLive(false)
   }

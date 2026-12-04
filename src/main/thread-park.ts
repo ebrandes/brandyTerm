@@ -2,6 +2,8 @@ import type { Project, Thread } from '../shared/types.ts'
 import { RESUME_TEXT, type InterruptHost } from './thread-interrupt.ts'
 import { clearTools } from './run-tools.ts'
 import { clearUses } from './thread-usage.ts'
+import { takeBatch } from './message-queue.ts'
+import { deliverBatch } from './thread-queue.ts'
 
 /**
  * "Interromper e retomar depois", the user's answer to critical memory: stops the turn in progress
@@ -45,10 +47,12 @@ export function parkThread(host: ParkHost, projectId: string, threadId: string):
 }
 
 /**
- * How the queue starts a parked thread: in its session, told it was interrupted. While its request
- * waits for the synthesis, the end of the new turn still counts for it (as in interruptAndSend).
+ * How the queue starts a parked thread: in its session, told it was interrupted, with the messages
+ * that were waiting at the park (as in interruptAndSend). While its request waits for the synthesis,
+ * the end of the new turn still counts for it.
  */
-export function resumeParked(host: Pick<InterruptHost, 'startThread'>, p: Project, t: Thread): void {
+export function resumeParked(host: Pick<InterruptHost, 'startThread' | 'msg'>, p: Project, t: Thread): void {
   t.parked = undefined
-  host.startThread(p, t, RESUME_TEXT, p.synthesized.includes(t.requestId))
+  const turn = deliverBatch(host.msg.bind(host), p, t, takeBatch(t), RESUME_TEXT)
+  host.startThread(p, t, turn.prompt, p.synthesized.includes(t.requestId), turn.attachments)
 }

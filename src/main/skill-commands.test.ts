@@ -15,7 +15,10 @@ import { skillsPaths } from './skills/paths.ts'
 function fakeEngine(o: { claude?: boolean } = {}) {
   const created: PlannedTask[] = []
   const started: { t: Thread; prompt: string; direct: boolean; skillsTask?: string }[] = []
+  const gated: string[] = []
   const e = {
+    handles: new Map(),
+    gate: { started: (id: string) => void gated.push(id) },
     msg: (author: Message['author'], text: string, extra?: Partial<Message>) => ({ id: 'm', author, text, createdAt: '', ...extra }) as Message,
     touch() {},
     installed: () => new Map(o.claude === false ? [] : [['claude', []]]),
@@ -29,7 +32,7 @@ function fakeEngine(o: { claude?: boolean } = {}) {
       started.push({ t, prompt, direct, skillsTask: t.skillsTask })
     },
   }
-  return { e: e as unknown as Engine, created, started }
+  return { e: e as unknown as Engine, created, started, gated }
 }
 
 function setup(t: { after(fn: () => void): void }, o: { pull?: number; path?: string | null } = {}) {
@@ -84,6 +87,8 @@ test('/skill-init pulls the library and starts a skills thread with the catalog 
   assert.equal(s.prompt.includes('so-outro@x'), false)
   assert.equal(s.prompt.includes('npx skills find'), false)
   assert.deepEqual(f.p.messages.map((m) => m.author), ['user', 'coordinator'])
+  // started outside the queue, the thread is still tracked by the memory gate
+  assert.deepEqual(f.gated, ['t1'])
 })
 
 test('a library that could not update becomes a note, and the thread still starts', (t) => {

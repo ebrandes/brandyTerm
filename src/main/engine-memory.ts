@@ -10,7 +10,8 @@ import { MANAGER_HEAD } from './thread-manager.ts'
 export interface GateHost {
   state: AppState
   handles: Map<string, RunHandle>
-  pump(p: Project): void
+  /** `quiet`: no state write at the end, the caller makes one */
+  pump(p: Project, quiet?: boolean): void
   emit(event: 'change'): boolean
   msg(author: Message['author'], text: string, extra?: Partial<Message>): Message
   touch(): void
@@ -77,9 +78,10 @@ function showMemory(host: GateHost, gate: MemoryGate): void {
 
 /**
  * Pumps every project, the ones with fewer running threads first: a start warms the gate up,
- * so the project that just got one does not also take the next.
+ * so the project that just got one does not also take the next. One state write for them all.
  */
-export function pumpAll(host: Pick<GateHost, 'state' | 'handles' | 'pump'>): void {
+export function pumpAll(host: Pick<GateHost, 'state' | 'handles' | 'pump' | 'touch'>): void {
   const running = (p: Project) => runningCount(host.handles, [p])
-  for (const p of [...host.state.projects].sort((a, b) => running(a) - running(b))) host.pump(p)
+  for (const p of [...host.state.projects].sort((a, b) => running(a) - running(b))) host.pump(p, true)
+  host.touch()
 }

@@ -37,8 +37,11 @@ export function startByUser(host: Pick<EnginePumpHost, 'gate' | 'handles' | 'sta
   }
 }
 
-/** Starts the queued threads of one project, waking idle ones that have messages waiting, while the memory gate admits. */
-export function pumpProject(host: EnginePumpHost, p: Project): void {
+/**
+ * Starts the queued threads of one project, waking idle ones that have messages waiting, while the memory gate admits.
+ * `quiet`: no state write at the end (pumpAll makes one for every project).
+ */
+export function pumpProject(host: EnginePumpHost, p: Project, quiet = false): void {
   // the gate decides for the whole machine: the running threads of every project count
   const admit = () => host.gate.request(runningCount(host.handles, host.state.projects))
   const started = (t: Thread) => gateStarted(host, t)
@@ -50,7 +53,9 @@ export function pumpProject(host: EnginePumpHost, p: Project): void {
       start: (q, t) => (t.parked ? resumeParked(host, q, t) : host.startThread(q, t, firstPrompt(q, t), false, t.attachments)),
       started,
       fail: (q, text, t) => void q.messages.push(host.msg('system', text, t ? { threads: [t.id] } : undefined)),
-      touch: () => host.touch(),
+      touch: () => {
+        if (!quiet) host.touch()
+      },
       wake: (q) =>
         wakeIdle(q, admit, (a, text, extra) => host.msg(a, text, extra), (t, prompt, files) => {
           host.startThread(q, t, prompt, q.synthesized.includes(t.requestId), files)

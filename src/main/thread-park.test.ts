@@ -96,3 +96,20 @@ test('the pump resumes a parked thread in its session with the resume text', asy
   assert.deepEqual([r.runs[1].opts.prompt, r.runs[1].opts.sessionId], [RESUME_TEXT, 's1'])
   assert.deepEqual([r.t.state, r.t.parked, r.t.wait], ['running', undefined, undefined])
 })
+
+test('the resumed run takes the messages queued at the park; held ones stay held', async () => {
+  const r = rig()
+  r.runs[0].emit({ kind: 'session', sessionId: 's1' })
+  enqueueMessage(r.t, { text: 'e o cadastro também' })
+  const held = enqueueMessage(r.t, { text: 'segurada' })
+  held.state = 'held'
+  r.park()
+  r.runs[0].end({ done: { kind: 'done', ok: false, text: '', error: 'cancelado' }, usage })
+  await settle()
+  pumpProject(r.host, r.p)
+  assert.equal(r.runs.length, 2)
+  assert.ok(r.runs[1].opts.prompt.includes('e o cadastro também'))
+  assert.ok(!r.runs[1].opts.prompt.includes('segurada'))
+  assert.equal(r.t.messages.at(-1)?.text, 'e o cadastro também')
+  assert.deepEqual(r.t.queued?.map((q) => [q.text, q.state]), [['segurada', 'held']])
+})

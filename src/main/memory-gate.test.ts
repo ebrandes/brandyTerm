@@ -100,6 +100,7 @@ test('without room the next thread waits for memory', async () => {
 
 test('a wait is repumped once a sample finds memory freed, and not before', async () => {
   const { gate, state, read } = setup()
+  state.running = 2
   read(3 * GB)
   await gate.sample()
   gate.request(2)
@@ -143,7 +144,7 @@ test('admitted requests never repump', async () => {
   assert.equal(state.repumps, 0)
 })
 
-test('entering critical warns once with the heaviest thread', async () => {
+test('every critical sample names the heaviest thread; other levels name none', async () => {
   const { gate, state, read } = setup()
   gate.started('leve', () => 10)
   gate.started('pesada', () => 20)
@@ -153,23 +154,50 @@ test('entering critical warns once with the heaviest thread', async () => {
   read(1 * GB, { 10: 300, 20: 2600 })
   await gate.sample()
   assert.deepEqual(state.critical, [{ threadId: 'pesada', mb: 2600 }])
+  // still critical: named again, the listener decides whether to warn
   read(900, { 10: 300, 20: 2700 })
   await gate.sample()
-  assert.equal(state.critical.length, 1)
-  // leaving and coming back warns again
+  assert.deepEqual(state.critical.at(-1), { threadId: 'pesada', mb: 2700 })
+  assert.equal(state.critical.length, 2)
   read(8 * GB, { 10: 300, 20: 2700 })
-  await gate.sample()
-  read(1 * GB, { 10: 300, 20: 2700 })
   await gate.sample()
   assert.equal(state.critical.length, 2)
 })
 
-test('critical with no thread to name warns nobody', async () => {
+test('critical with no thread to name names nobody, until a thread is there', async () => {
   const { gate, state, read } = setup()
   read(1 * GB)
   await gate.sample()
   assert.deepEqual(state.critical, [])
   assert.equal(gate.view().level, 'critical')
+  gate.started('t1', () => 10)
+  read(1 * GB, { 10: 500 })
+  await gate.sample()
+  assert.deepEqual(state.critical, [{ threadId: 't1', mb: 500 }])
+})
+
+test('with nothing running, a tight machine admits the first thread; critical memory holds it', async () => {
+  const { gate, read } = setup()
+  // 8 GB Mac, 1.5 GB free: below reserve + weight (3 GB), above the 8% critical line
+  read(1536, {}, 8 * GB)
+  await gate.sample()
+  assert.equal(gate.view().level, 'tight')
+  assert.deepEqual(gate.request(0), { ok: true })
+  assert.deepEqual(gate.request(1), { ok: false, reason: 'memory' })
+  read(512, {}, 8 * GB)
+  await gate.sample()
+  assert.deepEqual(gate.request(0), { ok: false, reason: 'memory' })
+})
+
+test('a wait refused for memory is repumped once nothing runs anymore', async () => {
+  const { gate, state, read } = setup()
+  state.running = 1
+  read(1536, {}, 8 * GB)
+  await gate.sample()
+  assert.deepEqual(gate.request(1), { ok: false, reason: 'memory' })
+  state.running = 0
+  await gate.sample()
+  assert.equal(state.repumps, 1)
 })
 
 test('the view lists started threads by memory, rounded, heaviest first', async () => {

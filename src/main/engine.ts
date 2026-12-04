@@ -307,8 +307,8 @@ export class Engine extends EventEmitter {
     return t
   }
 
-  pump(p: Project): void {
-    pumpProject(this, p)
+  pump(p: Project, quiet = false): void {
+    pumpProject(this, p, quiet)
   }
 
   pumpAll(): void {

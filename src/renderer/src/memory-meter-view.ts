@@ -19,6 +19,30 @@ export interface MeterView {
   parkable?: MeterRow
 }
 
+/** a paired machine's memory, with the projects that own its threads */
+export interface RemoteMeter {
+  id: string
+  name: string
+  memory: MemoryView
+  projects: Project[]
+}
+
+/**
+ * One meter per paired machine that is online and reports memory: each machine runs its own queue,
+ * and its critical warning points to the park button on its meter.
+ */
+export function remoteMeters(projects: Project[]): RemoteMeter[] {
+  const out: RemoteMeter[] = []
+  for (const p of projects) {
+    const m = p.machine
+    if (!m?.remote || !m.online || !m.memory) continue
+    const have = out.find((x) => x.id === m.id)
+    if (have) have.projects.push(p)
+    else out.push({ id: m.id, name: m.name, memory: m.memory, projects: [p] })
+  }
+  return out
+}
+
 const gbText = (mb: number) => `${(mb / 1024).toFixed(1).replace('.', ',')} GB`
 
 /** What the memory indicator shows, from the machine's reading and the projects that own the threads. */

@@ -22,6 +22,7 @@ import { showGroups, type MachineGroup } from '../machine-groups'
 import { AgentsSection } from './AgentsSection'
 import { Logo } from './Logo'
 import { MemoryMeter } from './MemoryMeter'
+import { remoteMeters } from '../memory-meter-view'
 import type { MemoryView } from '../../../shared/memory-admit.ts'
 import { api } from '../api'
 import './machine.css'
@@ -172,6 +173,9 @@ export function Sidebar({ projects, groups, agents, plugins, accounts, userPlugi
       </div>
       <div className="side-foot">
         <MemoryMeter memory={memory} projects={projects} />
+        {remoteMeters(projects).map((m) => (
+          <MemoryMeter key={m.id} memory={m.memory} projects={m.projects} machine={m.name} />
+        ))}
         {accounts && <AccountsPanel state={accounts} />}
         <UsageReportButton />
       </div>

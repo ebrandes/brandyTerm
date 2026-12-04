@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseId, remoteId, routeCall, splitIds } from './route.ts'
 import { mergeStates } from './merge.ts'
+import { meterView, remoteMeters } from '../memory-meter-view.ts'
 import type { AppState, Project } from '../../../shared/types.ts'
 import type { RemoteHostInfo } from '../../../shared/remote/machine.ts'
 
@@ -50,4 +51,20 @@ test('routeCall: non-string project id and unscoped channels stay local', () => 
 test('splitIds groups by machine; non-strings stay local', () => {
   const g = splitIds(['a', '@m1/b', '@m1/c', 7])
   assert.deepEqual([...g], [[null, ['a', 7]], ['m1', ['b', 'c']]])
+})
+
+test('a host\'s memory rides on its machine: one meter per online host, its park button aimed at the host\'s project', () => {
+  const memory = { level: 'critical' as const, totalMB: 8192, availableMB: 400, threads: [{ threadId: 'h1', mb: 3000 }] }
+  const remote = { projects: [{ id: 'p1', name: 'Site', threads: [{ id: 'h1', title: 'Pesada', state: 'running' }], messages: [] } as unknown as Project], agents: [], plugins: [], memory }
+  const m = mergeStates(state(['a']), [{ info: host('m1'), state: remote }, { info: host('m2', { online: false }), state: { ...remote, projects: [proj('z')] } }])
+  // the local view stays the local one
+  assert.equal(m.memory, undefined)
+  assert.deepEqual(m.projects[1].machine?.memory, memory)
+  const meters = remoteMeters(m.projects)
+  // the offline host's last reading is not shown
+  assert.deepEqual(meters.map((x) => [x.id, x.name, x.projects.map((p) => p.id)]), [['m1', 'm1', ['@m1/p1']]])
+  // the park call goes with the routed id, which sends it to that host
+  const park = meterView(meters[0].memory, meters[0].projects).parkable
+  assert.deepEqual([park?.projectId, park?.threadId], ['@m1/p1', 'h1'])
+  assert.deepEqual(parseId(park!.projectId), { machineId: 'm1', projectId: 'p1' })
 })

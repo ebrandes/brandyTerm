@@ -55,3 +55,26 @@ test('/clear on a running thread is refused and leaves everything alone', () => 
   assert.equal(f.runs.length, 0)
   assert.equal(t.messages.at(-1)?.text, 'A thread está executando; espere terminar.')
 })
+
+test('a / command with no thread starts a Claude thread that the memory gate tracks', () => {
+  const p = project(thread())
+  const started: string[] = []
+  const gated: string[] = []
+  const e = {
+    msg: (author: Message['author'], text: string, x?: Partial<Message>) => ({ id: 'm', author, text, time: '', ...x }) as Message,
+    touch() {},
+    commands: () => [],
+    installed: () => new Map([['claude', []]]),
+    createThread(q: Project, task: { title: string }) {
+      const nt = { id: 'nova', title: task.title, agent: 'claude' } as Thread
+      q.threads.push(nt)
+      return nt
+    },
+    startThread: (_p: Project, t: Thread) => void started.push(t.id),
+    handles: new Map(),
+    gate: { started: (id: string) => void gated.push(id) }
+  } as unknown as Engine
+  slash(e, p, undefined, 'brainstorming')
+  assert.deepEqual(started, ['nova'])
+  assert.deepEqual(gated, ['nova'])
+})

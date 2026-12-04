@@ -8,6 +8,7 @@
 .memory-bar { flex: 1; height: 5px; border-radius: 999px; background: var(--line-hi); overflow: hidden; }
 .memory-bar span { display: block; height: 100%; background: var(--mem); border-radius: inherit; }
 .memory-label { flex: none; font-variant-numeric: tabular-nums; }
+.memory-machine { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
 .memory-list { padding: 4px 6px 2px; display: flex; flex-direction: column; gap: 4px; }
 .memory-row { display: flex; align-items: baseline; gap: 8px; color: var(--text-dim); }
 .memory-row-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

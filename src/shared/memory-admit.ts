@@ -35,8 +35,14 @@ export function clampReservePct(v: unknown): number {
 
 const reserveMB = (totalMB: number, reservePct: number): number => Math.max((totalMB * reservePct) / 100, MIN_RESERVE_MB)
 
-export function admit(i: { totalMB: number; availableMB: number; reservePct: number; warming: boolean }): { ok: true } | { ok: false; reason: WaitReason } {
+/**
+ * `running`: threads holding a slot, all projects together. With none running, only critical memory
+ * holds the first one: otherwise a machine that always sits below reserve + weight (an 8 GB Mac in
+ * normal use) would never start anything.
+ */
+export function admit(i: { totalMB: number; availableMB: number; reservePct: number; warming: boolean; running: number }): { ok: true } | { ok: false; reason: WaitReason } {
   if (i.warming) return { ok: false, reason: 'warming' }
+  if (i.running === 0 && levelOf(i.totalMB, i.availableMB, i.reservePct) !== 'critical') return { ok: true }
   return i.availableMB - THREAD_WEIGHT_MB >= reserveMB(i.totalMB, i.reservePct) ? { ok: true } : { ok: false, reason: 'memory' }
 }
 

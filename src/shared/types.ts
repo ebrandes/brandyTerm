@@ -292,8 +292,8 @@ export interface Project {
   allowAll?: boolean
   /** the user archived the project: listed under "Arquivados" at the end of the sidebar (the folder is untouched) */
   archivedAt?: string
-  /** the machine that owns it (`agents`: another one's), set only in the renderer's merged state */
-  machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string; agents?: AgentInfo[]; agentAction?: AgentActionReport }
+  /** the machine that owns it (`agents`, `memory`: another one's), set only in the renderer's merged state */
+  machine?: { id: string; name: string; os: MachineOs; remote: boolean; online: boolean; since?: string; agents?: AgentInfo[]; agentAction?: AgentActionReport; memory?: MemoryView }
 }
 
 /** One archived thread, as listed on demand by the board (no messages). */
