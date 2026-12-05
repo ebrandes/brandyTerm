@@ -67,6 +67,7 @@
 - Segurança: revogar token Claude exposto; token Telegram em plugin; Electron 33 sem suporte.
 - Fila por memória: testar no Windows e com memória crítica real (aviso do Gerente e botão).
 - Ads/GA: OAuth 403. README: GIF e TODO_BMC_USER.
+- Atualizar main local com os commits do GitHub (adiado); exige reiniciar o app, sem npm install; conflito em memoria.md → ficar com a versão do GitHub.
 
 ## Recente
 - Antes de 2026-12-03: threads conversando, remoto bilateral, visualizador, chat geral com pesquisa web.
@@ -78,3 +79,6 @@
 - 2026-12-03: botão Instalar/Atualizar por agente feito, verificado no Mac; na fila.
 - 2026-12-03: pedido commit + push de todas as alterações locais; thread aberta.
 - 2026-12-04: fila de threads por memória (feat/fila-memoria): 9 threads juntas no Mac, escalonadas; reserva 50% segurou com "memória cheia".
+- 2026-12-03: pedido novo git pull completo da main (thread 'Git pull completo da main').
+- 2026-12-04: git pull da main consultado e adiado a pedido; main 5 atrás, nada alterado.
+- 2026-12-04: pedido commitar pendências + push da main (thread 'Commitar pendências e push da main').
