@@ -16,6 +16,7 @@
 - Links de arquivo: `/api/...` entre crases pode aparecer inexistente; caminho com espaços só entre crases ou link; máquina fora do ar = nada inexistente.
 - Prefixo de modelo: com !codex-* e coordenador Claude só threads mudam; Codex aceita xhigh/max; troca relê sem cache no turno e no seguinte; na fila vale o último prefixo.
 - Instaladores: Claude `npm i -g @anthropic-ai/claude-code@latest`, Codex `npm i -g @openai/codex` (Node); Antigravity install.sh/.ps1 de antigravity.google/cli; atualizar com `claude|codex|agy update`. CLI novo detectado sem reiniciar.
+- .DS_Store está no .gitignore.
 
 ## Decisões
 - UI limpa, sem toasts. 'Permitindo tudo' sempre visível (segurança). Spinner = executando; âmbar = aguarda você.
@@ -67,10 +68,9 @@
 - Segurança: revogar token Claude exposto; token Telegram em plugin; Electron 33 sem suporte.
 - Fila por memória: testar no Windows e com memória crítica real (aviso do Gerente e botão).
 - Ads/GA: OAuth 403. README: GIF e TODO_BMC_USER.
-- Atualizar main local com os commits do GitHub (adiado); exige reiniciar o app, sem npm install; conflito em memoria.md → ficar com a versão do GitHub.
+- Seletor e Instalar/Atualizar já estão na main (push feito): falta só reabrir o app e testar no Mac e no Windows real; o commit/push e a aprovação na fila deixam de ser pendências.
 
 ## Recente
-- Antes de 2026-12-03: threads conversando, remoto bilateral, visualizador, chat geral com pesquisa web.
 - 2026-12-03: caminhos de arquivo viraram links com menu; modal com anterior/próximo/zoom.
 - 2026-12-03: biblioteca de skills baixa sozinha; atalho !modelo-esforço (sem teste no app).
 - 2026-12-03: pesquisa da pipeline 3D entregue.
@@ -78,7 +78,9 @@
 - 2026-12-03: commit ae468af integra barra lateral, prévias, chat geral e prefixo.
 - 2026-12-03: botão Instalar/Atualizar por agente feito, verificado no Mac; na fila.
 - 2026-12-03: pedido commit + push de todas as alterações locais; thread aberta.
+- 2026-12-03: commit + push feito; origin/main em 66d627b com seletor, Instalar/Atualizar, .DS_Store ignorado; 2427 testes ok; fila vazia.
 - 2026-12-04: fila de threads por memória (feat/fila-memoria): 9 threads juntas no Mac, escalonadas; reserva 50% segurou com "memória cheia".
 - 2026-12-03: pedido novo git pull completo da main (thread 'Git pull completo da main').
 - 2026-12-04: git pull da main consultado e adiado a pedido; main 5 atrás, nada alterado.
 - 2026-12-04: pedido commitar pendências + push da main (thread 'Commitar pendências e push da main').
+- 2026-12-05: main do Mac atualizada com o GitHub (97551b7) e pendências locais (memoria.md, package-lock) commitadas e enviadas.
